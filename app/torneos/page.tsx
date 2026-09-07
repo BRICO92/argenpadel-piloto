@@ -1,5 +1,16 @@
-"use client";
 import Link from "next/link";
-import { Trophy, CalendarDays, Shuffle, ChevronRight, Search } from "lucide-react";
+import { Trophy, CalendarDays, Shuffle, ChevronRight, Search, Flag } from "lucide-react";
 import styles from "./torneos.module.css";
-export default function Torneos(){return <main className={styles.page}><header><Link href="/" className={styles.back}>← Volver</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><div/></header><section className={styles.hero}><div><div className="eyebrow">PILOTO · SELECCIONAR FORMATO</div><h1>Elegí el tipo de <em>torneo</em></h1><p>Los dos formatos tienen reglas y recorridos independientes para evitar mezclar clasificaciones.</p></div></section><section className={styles.grid}><Link href="/torneo-atp" className={styles.card}><CalendarDays size={30}/><span>TORNEO LARGO</span><h2>Tipo ATP</h2><p>Una fecha por día. Cuadro por categoría, respetando el ranking y protegiendo a los mejores para que no se enfrenten al comienzo.</p><div><b>Ranking → siembra → cuadro</b><ChevronRight/></div></Link><Link href="/americano" className={styles.card}><Shuffle size={30}/><span>UNA SOLA JORNADA</span><h2>Americano</h2><p>Armado más flexible y aleatorio dentro de la categoría. Etapas, duelos, resultados y puntos acumulados automáticamente.</p><div><b>Etapas → tabla → cruces</b><ChevronRight/></div></Link></section><div className={styles.search}><Search size={18}/><span>Buscá por torneo, categoría, jugador o fecha.</span></div><footer>ARGENPADEL · Piloto dividido por formato</footer></main>}
+
+export default function Torneos(){
+ return <main className={styles.page}>
+  <header><Link href="/" className={styles.back}>← Volver</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><div/></header>
+  <section className={styles.hero}><div><div className="eyebrow">ARGENPADEL · CIRCUITOS</div><h1>Elegí el tipo de <em>competencia</em></h1><p>Dos experiencias deportivas independientes: el Circuito Argentino de Pádel (CAP) para torneos de cuadro y el Americano para una sola jornada.</p></div></section>
+  <section className={styles.grid}>
+   <Link href="/cap" className={styles.card}><Flag size={30}/><span>CIRCUITO ARGENTINO DE PÁDEL · CAP</span><h2>CAP</h2><p>Calendario de fechas, categorías, ranking, siembra, cuadros por parejas, puntos por fase, evolución de temporada y campeón del torneo.</p><div><b>Ranking → siembra → cuadro → puntos</b><ChevronRight/></div></Link>
+   <Link href="/americano" className={styles.card}><Shuffle size={30}/><span>UNA SOLA JORNADA</span><h2>Americano</h2><p>Parejas fijas, etapas, duelos, Live Score, clasificación por puntos y cruces finales.</p><div><b>Etapas → tabla → cruces</b><ChevronRight/></div></Link>
+  </section>
+  <section className={styles.search}><Search size={18}/><span>Buscá por torneo, categoría, jugador, pareja o fecha.</span></section>
+  <footer>ARGENPADEL · CAP + Americano · ranking, rivalidades y experiencia competitiva</footer>
+ </main>
+}
