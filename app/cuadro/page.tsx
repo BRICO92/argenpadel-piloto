@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
 import { ArrowLeft, Trophy, ListOrdered, ChevronRight, Medal } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styles from "./cuadro.module.css";
 
 type Player={id:number,name:string,level:string,rating:number,wins:number,points:number};
+type FirstRoundMatch={a:Player;b:Player;seedA:number;seedB:number};
+type NextRoundMatch={a:string;b:string};
+type BracketMatch=FirstRoundMatch|NextRoundMatch;
 
 const fallback:Player[]=[
  {id:1,name:"Juan Pérez / Pedro Gómez",level:"6ta",rating:1542,wins:6,points:96},
@@ -19,29 +22,30 @@ const fallback:Player[]=[
 
 const STORAGE="argenpadel-piloto-v4";
 const roundNames=(size:number)=>size===16?["Octavos de final","Cuartos de final","Semifinales","Final"]:size===8?["Cuartos de final","Semifinales","Final"]:["Semifinales","Final"];
-const seedOrder=(ranking:Player[],size:number)=>{
+const seedOrder=(ranking:Player[],size:number):FirstRoundMatch[]=>{
  const selected=ranking.slice(0,size);
- const pairs:Player[][]=[];
- for(let i=0;i<size/2;i++) pairs.push([selected[i],selected[size-1-i]]);
+ const pairs:FirstRoundMatch[]=[];
+ for(let i=0;i<size/2;i++) pairs.push({a:selected[i],b:selected[size-1-i],seedA:i+1,seedB:size-i});
  return pairs;
 };
 
 export default function Cuadro(){
- const ranking=useMemo(()=>{
+ const [storedPlayers,setStoredPlayers]=useState<Player[]|null>(null);
+ useEffect(()=>{
   try{
    const d=JSON.parse(localStorage.getItem(STORAGE)||"{}");
-   const list=Array.isArray(d.players)&&d.players.length?d.players:fallback;
-   return [...list].sort((a,b)=>b.points-a.points||b.wins-a.wins||b.rating-a.rating);
-  }catch{return fallback}
+   if(Array.isArray(d.players)&&d.players.length) setStoredPlayers(d.players);
+  }catch{}
  },[]);
+ const ranking=useMemo(()=>[...(storedPlayers?.length?storedPlayers:fallback)].sort((a,b)=>b.points-a.points||b.wins-a.wins||b.rating-a.rating),[storedPlayers]);
  const size=ranking.length>=16?16:ranking.length>=8?8:4;
  const names=roundNames(size);
  const first=seedOrder(ranking,size);
- const later=names.slice(1).map((_,roundIndex)=>{
-  const count=size/2**(roundIndex+2);
+ const later:NextRoundMatch[][]=names.slice(1).map((_,roundIndex)=>{
+  const count=Math.floor(size/2**(roundIndex+2));
   return Array.from({length:Math.max(1,count)},(_,i)=>({a:`Ganador cruce ${i*2+1}`,b:`Ganador cruce ${i*2+2}`}));
  });
- const rounds=[first.map((p,i)=>({a:p[0],b:p[1],seedA:i+1,seedB:size-i})),...later];
+ const rounds:BracketMatch[][]=[first,...later];
 
  return <main className={styles.page}>
   <header>
@@ -69,20 +73,25 @@ export default function Cuadro(){
     {rounds.map((round,ri)=><section className={`${styles.round} ${ri===rounds.length-1?styles.finalRound:""}`} key={names[ri]}>
      <div className={styles.roundHeader}><span>{String(ri+1).padStart(2,"0")}</span><strong>{names[ri]}</strong><small>{round.length} {round.length===1?"cruce":"cruces"}</small></div>
      <div className={styles.roundMatches}>
-      {round.map((match,mi)=><div className={styles.match} key={`${ri}-${mi}`}>
-       <div className={styles.matchLabel}>{ri===0?`SIEMBRA ${match.seedA} vs ${match.seedB}`:`CRUCE ${mi+1}`}</div>
-       <div className={styles.team}>
-        <span className={styles.seed}>{ri===0?match.seedA:""}</span>
-        <strong>{typeof match.a==="string"?match.a:match.a.name}</strong>
-        <b>{typeof match.a==="string"?"":match.a.points}</b>
-       </div>
-       <div className={styles.team}>
-        <span className={styles.seed}>{ri===0?match.seedB:""}</span>
-        <strong>{typeof match.b==="string"?match.b:match.b.name}</strong>
-        <b>{typeof match.b==="string"?"":match.b.points}</b>
-       </div>
-       {ri<rounds.length-1&&<ChevronRight className={styles.connectorIcon} size={17}/>} 
-      </div>)}
+      {round.map((match,mi)=>{
+       const firstRound=ri===0 && "seedA" in match;
+       const matchA=match.a;
+       const matchB=match.b;
+       return <div className={styles.match} key={`${ri}-${mi}`}>
+        <div className={styles.matchLabel}>{firstRound?`SIEMBRA ${match.seedA} vs ${match.seedB}`:`CRUCE ${mi+1}`}</div>
+        <div className={styles.team}>
+         <span className={styles.seed}>{firstRound?match.seedA:""}</span>
+         <strong>{typeof matchA==="string"?matchA:matchA.name}</strong>
+         <b>{typeof matchA==="string"?"":matchA.points}</b>
+        </div>
+        <div className={styles.team}>
+         <span className={styles.seed}>{firstRound?match.seedB:""}</span>
+         <strong>{typeof matchB==="string"?matchB:matchB.name}</strong>
+         <b>{typeof matchB==="string"?"":matchB.points}</b>
+        </div>
+        {ri<rounds.length-1&&<ChevronRight className={styles.connectorIcon} size={17}/>} 
+       </div>;
+      })}
      </div>
     </section>)}
    </div>
