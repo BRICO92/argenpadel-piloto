@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { Trophy, CalendarDays, Shuffle, ChevronRight, Search, Flag } from "lucide-react";
+import { Trophy, CalendarDays, Shuffle, ChevronRight, Search, Flag, Layers3 } from "lucide-react";
 import styles from "./torneos.module.css";
 
 export default function Torneos(){
  return <main className={styles.page}>
-  <header><Link href="/" className={styles.back}>← Volver</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><div/></header>
-  <section className={styles.hero}><div><div className="eyebrow">ARGENPADEL · CIRCUITOS</div><h1>Elegí el tipo de <em>competencia</em></h1><p>Dos experiencias deportivas independientes: el Circuito Argentino de Pádel (CAP) para torneos de cuadro y el Americano para una sola jornada.</p></div></section>
+  <header><Link href="/" className={styles.back}>← Volver</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><Link href="/torneo-demo" className={styles.back}>Ver torneo demo →</Link></header>
+  <section className={styles.hero}><div><div className="eyebrow">ARGENPADEL · TORNEOS</div><h1>Elegí el tipo de <em>competencia</em></h1><p>Desde una jornada Americano hasta torneos por categoría y nuevos formatos por suma de nivel.</p></div></section>
   <section className={styles.grid}>
-   <Link href="/cap" className={styles.card}><Flag size={30}/><span>CIRCUITO ARGENTINO DE PÁDEL · CAP</span><h2>CAP</h2><p>Calendario de fechas, categorías, ranking, siembra, cuadros por parejas, puntos por fase, evolución de temporada y campeón del torneo.</p><div><b>Ranking → siembra → cuadro → puntos</b><ChevronRight/></div></Link>
-   <Link href="/americano" className={styles.card}><Shuffle size={30}/><span>UNA SOLA JORNADA</span><h2>Americano</h2><p>Parejas fijas, etapas, duelos, Live Score, clasificación por puntos y cruces finales.</p><div><b>Etapas → tabla → cruces</b><ChevronRight/></div></Link>
+   <Link href="/torneo-demo" className={styles.card}><Trophy size={30}/><span>TORNEO PÚBLICO · DEMO</span><h2>Open Club Padel</h2><p>Entrá al torneo para ver resumen, resultados y una pestaña exclusiva con todas las parejas, sus jugadores, categorías y estadísticas.</p><div><b>Ver torneo → parejas → estadísticas</b><ChevronRight/></div></Link>
+   <Link href="/americano" className={styles.card}><Shuffle size={30}/><span>UNA SOLA JORNADA</span><h2>Americano</h2><p>Parejas fijas, etapas, Live Score, clasificación por puntos y cruces finales.</p><div><b>Etapas → tabla → cruces</b><ChevronRight/></div></Link>
+   <Link href="/nuevo-torneo" className={styles.card}><Layers3 size={30}/><span>NUEVO FORMATO</span><h2>SUMA 10 → SUMA 15</h2><p>La pareja se define por la suma de las categorías individuales. Ejemplo: 5ta + 5ta = SUMA 10; 6ta + 7ma = SUMA 13.</p><div><b>Elegir suma y validar parejas</b><ChevronRight/></div></Link>
+   <Link href="/cap" className={styles.card}><Flag size={30}/><span>CIRCUITO ARGENTINO DE PÁDEL · CAP</span><h2>CAP</h2><p>Calendario, ranking, siembra, cuadros por parejas, puntos por fase, temporada y campeón.</p><div><b>Ranking → siembra → cuadro → puntos</b><ChevronRight/></div></Link>
   </section>
   <section className={styles.search}><Search size={18}/><span>Buscá por torneo, categoría, jugador, pareja o fecha.</span></section>
-  <footer>ARGENPADEL · CAP + Americano · ranking, rivalidades y experiencia competitiva</footer>
+  <footer>ARGENPADEL · Torneos · Parejas · Estadísticas · CAP · SUMA 10–15</footer>
  </main>
 }
