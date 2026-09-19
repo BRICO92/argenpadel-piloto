@@ -44,6 +44,6 @@ export default function TorneoDemo(){
     <div className={styles.longRules}><div><span>TORNEOS LARGOS · REGLA DIFERENTE</span><h3>El sistema cambia cuando la competencia se extiende</h3></div><p>En los torneos largos, los sets se definen con tie-break cuando corresponde. <b>El set decisivo se juega sin tie-break</b>. La clasificación puede incorporar victorias, diferencia de sets y diferencia de games según el reglamento publicado para esa competencia.</p></div>
     <div className={styles.rulesNote}><BookOpen size={17}/><span>El reglamento visible pertenece a este torneo y debe ser consultado antes de competir. Si la organización modifica una condición, la versión publicada en esta ficha es la referencia vigente.</span></div>
   </section>
-  <footer>ARGENPADEL · Torneo público · Resultados · Parejas · Estadísticas · PadelIQ</footer>
+  <footer>ARGENPADEL • Torneo público • Resultados • Parejas • Estadísticas • PadelIQ</footer>
  </main>
 }
