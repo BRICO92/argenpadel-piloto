@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 import Link from "next/link";
-import { CalendarDays, Camera, Home, LayoutDashboard, Medal, Search, Shuffle, Trophy, Users, Zap } from "lucide-react";
+import { BookOpen, CalendarDays, Camera, Home, LayoutDashboard, Medal, Search, Shuffle, Trophy, Users, Zap } from "lucide-react";
 import "./quick-sidebar.css";
 
 const items=[
@@ -15,6 +15,7 @@ const items=[
   {href:"/galeria",label:"Galería",icon:Camera},
   {href:"/cap",label:"CAP",icon:Medal},
   {href:"/nuevo-torneo",label:"Administración",icon:LayoutDashboard},
+  {href:"/manual-admin",label:"Manual de administración",icon:BookOpen},
 ];
 
 export default function QuickSidebar(){
