@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Trophy, CalendarDays, Shuffle, ChevronRight, Search, Flag, Layers3, CircleDot, Users } from "lucide-react";
+import { Trophy, CalendarDays, Shuffle, ChevronRight, Search, Flag, Layers3, CircleDot, Users, Camera } from "lucide-react";
 import styles from "./torneos.module.css";
 
 export default function Torneos(){
@@ -12,6 +12,7 @@ export default function Torneos(){
    <Link href="/nuevo-torneo" className={styles.card}><Layers3 size={30}/><span>NUEVO FORMATO</span><h2>SUMA 10 → SUMA 15</h2><p>La pareja se define por la suma de las categorías individuales. Ejemplo: 5ta + 5ta = SUMA 10; 6ta + 7ma = SUMA 13.</p><div><b>Elegir suma y validar parejas</b><ChevronRight/></div></Link>
    <Link href="/cap" className={styles.card}><Flag size={30}/><span>CIRCUITO ARGENTINO DE PÁDEL · CAP</span><h2>CAP</h2><p>Calendario, ranking, siembra, cuadros por parejas, puntos por fase, temporada y campeón.</p><div><b>Ranking → siembra → cuadro → puntos</b><ChevronRight/></div></Link>\n   <Link href="/canchas" className={styles.card}><Shuffle size={30}/><span>MODALIDAD RECREATIVA</span><h2>CANCHA ABIERTA</h2><p>Te anotás individualmente, jugás con distintos compañeros y rivales y rotás de manera pareja. Sin ranking, sin campeón: jugar, aprender y divertirse.</p><div><b>Rotaciones → todos juegan → comunidad</b><ChevronRight/></div></Link>\n   <Link href="/partidos-abiertos" className={styles.card}><Users size={30}/><span>JUGAR · COMPETITIVO</span><h2>PARTIDOS ABIERTOS</h2><p>Partidos con lugares disponibles para completar 4 jugadores, con nivel, horario y cancha visibles.</p><div><b>Ver partidos → sumarte → jugar</b><ChevronRight/></div></Link>\n   <Link href="/reservas" className={styles.card}><CalendarDays size={30}/><span>PREDIO · PLAN PRO</span><h2>RESERVAS DE CANCHA</h2><p>Disponibilidad de turnos del predio, nombre de quien reservó y contacto directo por WhatsApp para alquilar.</p><div><b>Disponibilidad → reservar → WhatsApp</b><ChevronRight/></div></Link>
   </section>
+  <Link href="/galeria" className={styles.card}><Camera size={30}/><span>FOTOS · CLUB</span><h2>GALERÍA</h2><p>Fotos de torneos, jugadores, predio, público y patrocinadores. Compartí o descargá tus momentos con marca ARGENPADEL.</p><div><b>Ver galería → compartir → descargar</b><ChevronRight/></div></Link>
   <section className={styles.search}><Search size={18}/><span>Buscá por torneo, categoría, jugador, pareja o fecha.</span></section>
   <footer>ARGENPADEL · Torneos · Parejas · Estadísticas · CAP · SUMA 10–15</footer>
  </main>
