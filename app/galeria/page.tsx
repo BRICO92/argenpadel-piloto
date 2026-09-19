@@ -1,0 +1,49 @@
+"use client";
+import Link from "next/link";
+import { Camera, Download, Share2, Trophy, Filter, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import styles from "./galeria.module.css";
+
+type GalleryCategory="TORNEO"|"JUGADORES"|"PREDIO"|"PUBLICO"|"PATROCINADORES";
+type Photo={id:string;src:string;category:GalleryCategory;title:string};
+const labels:Record<GalleryCategory,string>={TORNEO:"Fotos de torneo",JUGADORES:"Jugadores",PREDIO:"Predio",PUBLICO:"Público",PATROCINADORES:"Patrocinadores"};
+const defaults:Photo[]=[
+ {id:"t1",src:"https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=1400&q=88",category:"TORNEO",title:"Acción en cancha"},
+ {id:"j1",src:"https://images.unsplash.com/photo-1554068865-24cecd4e34b8?auto=format&fit=crop&w=1400&q=88",category:"JUGADORES",title:"Jugadores ARGENPADEL"},
+ {id:"p1",src:"https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1400&q=88",category:"PREDIO",title:"Nuestro predio"},
+ {id:"u1",src:"https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&w=1400&q=88",category:"PUBLICO",title:"El público"},
+ {id:"s1",src:"https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1400&q=88",category:"PATROCINADORES",title:"Nuestros patrocinadores"}
+];
+
+async function makeBrandedImage(src:string, strength:"share"|"download"){
+ return new Promise<Blob>((resolve,reject)=>{
+  const img=new Image(); img.crossOrigin="anonymous"; img.onload=()=>{
+   const canvas=document.createElement("canvas"); canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
+   const ctx=canvas.getContext("2d"); if(!ctx)return reject(new Error("canvas"));
+   ctx.drawImage(img,0,0);
+   const size=Math.max(18,Math.round(canvas.width*.024)); const pad=Math.round(size*.9);
+   ctx.save(); ctx.font=`800 ${size}px Arial`; ctx.textAlign="right"; ctx.textBaseline="bottom";
+   ctx.fillStyle=strength==="download"?"rgba(255,255,255,.42)":"rgba(255,255,255,.14)";
+   ctx.shadowColor="rgba(0,0,0,.25)";ctx.shadowBlur=3;
+   ctx.fillText("ARGENPADEL",canvas.width-pad,canvas.height-pad);ctx.restore();
+   canvas.toBlob(b=>b?resolve(b):reject(new Error("blob")),"image/jpeg",.92);
+  }; img.onerror=()=>reject(new Error("image")); img.src=src;
+ });
+}
+
+export default function Galeria(){
+ const [photos,setPhotos]=useState<Photo[]>(defaults); const [filter,setFilter]=useState<GalleryCategory|"TODAS">("TODAS"); const [notice,setNotice]=useState("");
+ useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-home-gallery");if(raw){const saved=JSON.parse(raw) as Record<GalleryCategory,string[]>;const extra:Photo[]=[];(Object.keys(labels) as GalleryCategory[]).forEach(cat=>(saved[cat]||[]).forEach((src,i)=>extra.push({id:cat+"-"+i+"-"+src.slice(-12),src,category:cat,title:labels[cat]})));if(extra.length)setPhotos(extra)}}catch{}},[]);
+ const visible=useMemo(()=>filter==="TODAS"?photos:photos.filter(p=>p.category===filter),[photos,filter]);
+ const download=async(p:Photo)=>{try{const blob=await makeBrandedImage(p.src,"download");const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`argenpadel-${p.id}.jpg`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice("Foto descargada con marca ARGENPADEL.");}catch{window.open(p.src,"_blank");setNotice("La foto se abrió en una pestaña nueva.")}};
+ const share=async(p:Photo)=>{try{const blob=await makeBrandedImage(p.src,"share");const file=new File([blob],`argenpadel-${p.id}.jpg`,{type:"image/jpeg"});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({title:"ARGENPADEL",text:"Foto compartida desde ARGENPADEL 🎾",files:[file]});setNotice("Foto lista para compartir.");return}await navigator.clipboard?.writeText(window.location.href);setNotice("En este dispositivo la foto no admite compartir directo; copiamos el enlace de la galería.");}catch{}};
+ return <main className={styles.page}>
+  <header><Link href="/" className={styles.back}>← Inicio</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/torneos" className={styles.back}>Torneos →</Link></header>
+  <section className={styles.hero}><div className={styles.eyebrow}>ARGENPADEL · FOTOS</div><h1>GALERÍA <em>DEL CLUB</em></h1><p>Descargá tus fotos o compartilas directamente. Al compartir, la marca ARGENPADEL queda más suave para que la foto viaje con la app sin tapar el momento.</p></section>
+  <section className={styles.controls}><Filter size={16}/>{(["TODAS",...Object.keys(labels)] as const).map(x=><button key={x} className={filter===x?styles.active:""} onClick={()=>setFilter(x as GalleryCategory|"TODAS")}>{x==="TODAS"?"Todas":labels[x as GalleryCategory]}</button>)}</section>
+  <section className={styles.grid}>{visible.map(p=><article className={styles.card} key={p.id}><div className={styles.imageWrap}><img src={p.src} alt={p.title}/><span>{labels[p.category]}</span></div><div className={styles.body}><strong>{p.title}</strong><div className={styles.actions}><button onClick={()=>share(p)}><Share2 size={15}/> Compartir</button><button onClick={()=>download(p)}><Download size={15}/> Descargar</button></div></div></article>)}</section>
+  {notice&&<div className={styles.notice} onClick={()=>setNotice("")}>{notice}</div>}
+  <section className={styles.explain}><Camera size={20}/><div><b>Marca de agua inteligente</b><span>Compartida: ARGENPADEL sutil. Descargada: un poco más visible. La idea es que compartir sea la opción natural y que cada foto también haga visible la plataforma.</span></div><ChevronRight/></section>
+  <footer>ARGENPADEL · GALERÍA · Compartí el momento</footer>
+ </main>;
+}
