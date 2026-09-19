@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { supabase } from "../../lib/supabase";
 import Link from "next/link";
 import { ArrowLeft, Trophy, ChevronRight, Check, CalendarDays, Users, Medal, Layers3, Images } from "lucide-react";
 import styles from "./nuevo.module.css";
