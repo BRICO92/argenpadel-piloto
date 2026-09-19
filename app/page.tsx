@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, MapPin, Search, Trophy, Plus, CalendarDays, ShieldCheck, Share2, Medal, Ticket, Camera } from "lucide-react";
 import "./home-premium.css";
+import "./home-gallery.css";
 
 const tournaments = [
   { name: "Open Club Padel", type: "AMERICANO", detail: "6ta · 16 parejas", place: "Open Club Padel", status: "EN JUEGO", href: "/torneo-demo", image: "https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=1200&q=82" },
