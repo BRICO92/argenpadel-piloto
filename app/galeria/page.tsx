@@ -44,6 +44,6 @@ export default function Galeria(){
   <section className={styles.grid}>{visible.map(p=><article className={styles.card} key={p.id}><div className={styles.imageWrap}><img src={p.src} alt={p.title}/><span>{labels[p.category]}</span></div><div className={styles.body}><strong>{p.title}</strong><div className={styles.actions}><button onClick={()=>share(p)}><Share2 size={15}/> Compartir</button><button onClick={()=>download(p)}><Download size={15}/> Descargar</button></div></div></article>)}</section>
   {notice&&<div className={styles.notice} onClick={()=>setNotice("")}>{notice}</div>}
   <section className={styles.explain}><Camera size={20}/><div><b>Marca de agua inteligente</b><span>Compartida: ARGENPADEL sutil. Descargada: un poco más visible. La idea es que compartir sea la opción natural y que cada foto también haga visible la plataforma.</span></div><ChevronRight/></section>
-  <footer>ARGENPADEL · GALERÍA · Compartí el momento</footer>
+  <footer className={styles.footer}>ARGENPADEL · GALERÍA · Compartí el momento</footer>
  </main>;
 }
