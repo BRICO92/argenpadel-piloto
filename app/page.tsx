@@ -5,7 +5,7 @@ import { ChevronRight, MapPin, Search, Trophy, Plus, CalendarDays, ShieldCheck, 
 import "./home-premium.css";
 
 const tournaments = [
-  { name: "Open Club Padel", type: "AMERICANO", detail: "6ta · 16 parejas", place: "Open Club Padel", status: "EN JUEGO", href: "/americano", image: "https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=1200&q=82" },
+  { name: "Open Club Padel", type: "AMERICANO", detail: "6ta · 16 parejas", place: "Open Club Padel", status: "EN JUEGO", href: "/torneo-demo", image: "https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=1200&q=82" },
   { name: "Padel Zone", type: "COMPETICIÓN", detail: "5ta · 8 parejas", place: "Padel Zone", status: "EN JUEGO", href: "/torneos", image: "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1200&q=82" },
   { name: "La Quinta Padel", type: "CAP", detail: "7ma · 12 parejas", place: "La Quinta Padel", status: "PRÓXIMO", href: "/cap", image: "https://images.unsplash.com/photo-1612534847738-b3af9bc31f0c?auto=format&fit=crop&w=1200&q=82" }
 ];
