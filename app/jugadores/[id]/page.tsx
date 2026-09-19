@@ -1,12 +1,17 @@
 "use client";
 import Link from "next/link";
 import { ArrowLeft, Trophy, Share2, Users, TrendingUp, Target, Medal, CalendarDays } from "lucide-react";
+import { useEffect, useState } from "react";
+import { supabase } from "../../../lib/supabase";
 import styles from "./perfil.module.css";
 const players=[["Juan Pérez","5ta",1542],["Pedro Gómez","5ta",1518],["Carlos Díaz","6ta",1498],["Martín López","6ta",1487],["Nicolás Ruiz","6ta",1479],["Lucas Fernández","7ma",1465],["Tomás Silva","5ta",1458],["Santiago Torres","7ma",1441]];
 const tournaments=[["Open Club Padel","Americano · 6ta","Campeón","+42","120"],["Copa Open","Competición · 5ta","Semifinal","+18","70"],["Etapa 3","Competición · 5ta","Cuartos","+9","35"],["Liga Club","Liga semanal · 5ta","Finalista","+24","90"]];
 const matches=[["Victoria","6-4 · 6-3","Díaz / López","14/09/2026"],["Victoria","6-2 · 4-6 · STB","Ruiz / Fernández","07/09/2026"],["Derrota","4-6 · 6-7","Silva / Torres","31/08/2026"],["Victoria","6-3 · 6-4","Sosa / Benítez","24/08/2026"]];
 export default function JugadorProfile({params}:{params:{id:string}}){
- const idx=Math.max(0,Math.min(players.length-1,Number(params.id)-1)); const p=players[idx]??players[0]; const name=p[0] as string; const category=p[1] as string; const iq=p[2] as number; const pj=48,pg=31,pp=17,dg=42,win=64.6;
+ const idx=Math.max(0,Math.min(players.length-1,Number(params.id)-1)); const p=players[idx]??players[0];
+ const [live,setLive]=useState<{name:string;category:string;iq:number;pj:number;pg:number}|null>(null);
+ useEffect(()=>{let active=true;(async()=>{if(!supabase)return;const {data:profiles}=await supabase.from("profiles").select("id,display_name").eq("is_active",true);const profile=profiles?.[Number(params.id)-1];if(!profile)return;const {data:e}=await supabase.from("elo_ratings").select("current_elo,matches_played,wins,current_category_id").eq("user_id",profile.id).maybeSingle();let categoryName="Sin categoría";if(e?.current_category_id){const {data:cat}=await supabase.from("competition_categories").select("name").eq("id",e.current_category_id).maybeSingle();categoryName=cat?.name||categoryName}if(active&&e)setLive({name:profile.display_name||"Jugador",category:categoryName,iq:Number(e.current_elo||1200),pj:Number(e.matches_played||0),pg:Number(e.wins||0)})})();return()=>{active=false}},[params.id]);
+ const name=live?.name??(p[0] as string); const category=live?.category??(p[1] as string); const iq=live?.iq??(p[2] as number); const pj=live?.pj??48,pg=live?.pg??31,pp=Math.max(0,pj-pg),dg=42,win=pj?Math.round(pg/pj*1000)/10:0;
  const share=async()=>{try{if(navigator.share)await navigator.share({title:name+" · ARGENPADEL",text:"Ficha deportiva de "+name,url:window.location.href});else await navigator.clipboard.writeText(window.location.href)}catch{}};
  return <main className={styles.page}><header><Link href="/jugadores" className={styles.back}><ArrowLeft size={17}/> Jugadores</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><button className={styles.share} onClick={share}><Share2 size={16}/> Compartir</button></header>
  <section className={styles.hero}><div className={styles.identity}><div className={styles.avatar}>{name.split(" ").map((x:string)=>x[0]).join("")}</div><div><span className={styles.kicker}>FICHA DE JUGADOR</span><h1>{name}</h1><p>{category} · Caballeros · Open Club Padel</p><div className={styles.badges}><span>PADELIQ {iq}</span><span>RANKING #{idx+1}</span><span>TOP {Math.min(3,idx+1)} · {category}</span></div></div></div><div className={styles.trend}><TrendingUp size={18}/><b>+3</b><span>puestos en últimos torneos</span></div></section>
