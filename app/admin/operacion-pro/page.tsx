@@ -1,0 +1,31 @@
+"use client";
+import Link from "next/link";
+import { Activity, BarChart3, CalendarDays, CircleDot, Clock3, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import styles from "./operacion.module.css";
+
+type Slot={id:string;date:string;time:string;court:string;status:"LIBRE"|"RESERVADA";name?:string;surname?:string};
+type Recurring={id:string;court:string;time:string;days:string;from:string;to:string;responsible:string};
+const base:Slot[]=[{id:"1",date:"HOY",time:"18:00",court:"Cancha 1",status:"LIBRE"},{id:"2",date:"HOY",time:"19:30",court:"Cancha 1",status:"RESERVADA",name:"Martín",surname:"López"},{id:"3",date:"HOY",time:"18:00",court:"Cancha 2",status:"RESERVADA",name:"Sofía",surname:"Gómez"},{id:"4",date:"HOY",time:"19:30",court:"Cancha 2",status:"LIBRE"},{id:"5",date:"HOY",time:"18:00",court:"Cancha 3",status:"LIBRE"},{id:"6",date:"HOY",time:"19:30",court:"Cancha 3",status:"LIBRE"}];
+const recurring:Recurring[]=[{id:"r1",court:"Cancha 1",time:"20:00",days:"Todos los martes",from:"01/09/2026",to:"15/12/2026",responsible:"Club 360"},{id:"r2",court:"Cancha 2",time:"19:30",days:"Todos los jueves",from:"03/09/2026",to:"17/12/2026",responsible:"Martín López"}];
+
+export default function OperacionPro(){
+ const [slots,setSlots]=useState<Slot[]>(base);
+ const [wa,setWa]=useState("5491112345678");
+ useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-court-slots");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setSlots(p)}const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{}},[]);
+ const reserved=useMemo(()=>slots.filter(s=>s.status==="RESERVADA").length,[slots]);
+ const free=slots.length-reserved;
+ const occupancy=slots.length?Math.round(reserved/slots.length*100):0;
+ return <main className={styles.page}>
+  <header><Link href="/nuevo-torneo">← Administración</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/admin/canchas">Agenda de canchas →</Link></header>
+  <section className={styles.hero}><div className={styles.eyebrow}>PLAN PRO · OPERACIÓN</div><h1>El club, <em>de un vistazo.</em></h1><p>Una mesa central para ver reservas, actividades, partidos abiertos, torneos y los números que importan.</p></section>
+  <section className={styles.kpis}><div><CircleDot/><span>OCUPACIÓN</span><strong>{occupancy}%</strong><small>agenda cargada</small></div><div><CalendarDays/><span>RESERVAS HOY</span><strong>{reserved}</strong><small>{free} turnos libres</small></div><div><Users/><span>JUGADORES ACTIVOS</span><strong>48</strong><small>últimos 30 días</small></div><div><BarChart3/><span>INGRESOS</span><strong>$480K</strong><small>mes actual</small></div></section>
+  <section className={styles.grid}>
+   <article className={styles.panel}><div className={styles.panelHead}><div><div className={styles.eyebrow}>AGENDA</div><h2>Estado de canchas</h2></div><Link href="/admin/canchas">Abrir agenda <ChevronRight size={15}/></Link></div>{slots.map(s=><div className={styles.row} key={s.id}><div><b>{s.court}</b><span>{s.date} · {s.time}</span></div><strong className={s.status==="RESERVADA"?styles.busy:styles.available}>{s.status==="RESERVADA"?(s.name+" "+s.surname):"LIBRE"}</strong></div>)}</article>
+   <article className={styles.panel}><div className={styles.panelHead}><div><div className={styles.eyebrow}>ACTIVIDADES</div><h2>Qué está pasando</h2></div></div><Link className={styles.activity} href="/canchas"><CircleDot/><div><b>Cancha Abierta</b><span>Sábado · rotación recreativa · 8 lugares</span></div><ChevronRight/></Link><Link className={styles.activity} href="/partidos-abiertos"><Users/><div><b>Partido Abierto</b><span>2 partidos con lugares disponibles</span></div><ChevronRight/></Link><Link className={styles.activity} href="/torneos"><Trophy/><div><b>Torneos</b><span>1 en juego · 2 próximos</span></div><ChevronRight/></Link></article>
+   <article className={styles.panel}><div className={styles.panelHead}><div><div className={styles.eyebrow}>TURNOS FIJOS</div><h2>Reservas recurrentes</h2></div><Repeat2/></div>{recurring.map(r=><div className={styles.recurring} key={r.id}><b>{r.court} · {r.time}</b><span>{r.days}</span><small>{r.from} → {r.to} · {r.responsible}</small></div>)}</article>
+   <article className={styles.panel}><div className={styles.panelHead}><div><div className={styles.eyebrow}>NEGOCIO</div><h2>Métricas útiles</h2></div><BarChart3/></div><div className={styles.metrics}><div><span>Hora más pedida</span><b>19:30</b></div><div><span>Cancha más usada</span><b>Cancha 1</b></div><div><span>Horario con baja ocupación</span><b>16:00</b></div><div><span>Ingresos por torneos</span><b>$160K</b></div><div><span>Jugadores frecuentes</span><b>12</b></div><div><span>Consultas WhatsApp</span><b>37</b></div></div><a className={styles.whatsapp} href={"https://wa.me/"+wa} target="_blank" rel="noreferrer"><MessageCircle size={16}/> Abrir WhatsApp del club</a></article>
+  </section>
+  <footer>ARGENPADEL PRO · Operación · Canchas · Actividades · Negocio</footer>
+ </main>
+}
