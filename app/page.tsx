@@ -58,7 +58,7 @@ export default function Home() {
             <div className="apQuick">
               <Link href="/torneos" className="primary"><span><Trophy size={19} /><small>EXPLORAR</small>Ver torneos</span><ChevronRight /></Link>
               <Link href="/nuevo-torneo"><span><Plus size={19} /><small>ADMINISTRADOR</small>Crear torneo</span><ChevronRight /></Link>
-              <Link href="/buscar"><span><Search size={19} /><small>ENCONTRÁ</small>Buscar jugador</span><ChevronRight /></Link>
+              <Link href="/jugadores"><span><Search size={19} /><small>RANKING</small>Jugadores y parejas</span><ChevronRight /></Link>
             </div>
           </div>
           <div className="apHeroBadge">
