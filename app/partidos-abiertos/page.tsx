@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CalendarDays, MapPin, Users, Plus, MessageCircle, Trophy, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import styles from "./partidos.module.css";
+import { supabase } from "../../lib/supabase";
 
 type OpenMatch={id:string;date:string;time:string;court:string;level:string;club:string;players:string[];spots:number;status:"ABIERTO"|"COMPLETO"};
 const demo:OpenMatch[]=[
@@ -13,9 +14,9 @@ const demo:OpenMatch[]=[
 
 export default function PartidosAbiertos(){
  const [matches,setMatches]=useState<OpenMatch[]>(demo);
- useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-open-matches");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setMatches(p)}}catch{}},[]);
+ useEffect(()=>{(async()=>{try{if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key","open_matches").maybeSingle();if(Array.isArray(data?.data?.matches)&&data.data.matches.length){setMatches(data.data.matches);return}}const raw=localStorage.getItem("argenpadel-open-matches");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setMatches(p)}}catch{}})()},[]);
  const open=useMemo(()=>matches.filter(m=>m.status==="ABIERTO"),[matches]);
- const join=(id:string)=>{const next=matches.map(m=>{if(m.id!==id||m.status!=="ABIERTO")return m;const players=[...m.players,"Jugador invitado"];const spots=Math.max(0,m.spots-1);return {...m,players,spots,status:spots===0?"COMPLETO":"ABIERTO"} as OpenMatch});setMatches(next);localStorage.setItem("argenpadel-open-matches",JSON.stringify(next));};
+ const join=(id:string)=>{const next=matches.map(m=>{if(m.id!==id||m.status!=="ABIERTO")return m;const players=[...m.players,"Jugador invitado"];const spots=Math.max(0,m.spots-1);return {...m,players,spots,status:spots===0?"COMPLETO":"ABIERTO"} as OpenMatch});setMatches(next);localStorage.setItem("argenpadel-open-matches",JSON.stringify(next));if(supabase)void supabase.from("app_shared_state").upsert({state_key:"open_matches",data:{matches:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});};
  return <main className={styles.page}>
   <header><Link href="/torneos">← Torneos</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/canchas">Cancha Abierta →</Link></header>
   <section className={styles.hero}><div className={styles.eyebrow}>JUGAR · PARTIDOS ABIERTOS</div><h1>Te falta gente. <em>El partido ya está.</em></h1><p>Creá un partido competitivo o sumate a uno que ya tenga lugares. Elegimos el nivel para que el encuentro tenga sentido.</p><div className={styles.actions}><button><Plus size={17}/> Crear partido abierto</button><Link href="/reservas"><CalendarDays size={17}/> Ver canchas disponibles</Link></div></section>
