@@ -19,7 +19,7 @@ const items=[
 
 export default function QuickSidebar(){
  const [open,setOpen]=useState(false);
- return <aside className={`apQuickSidebar ${open?"open":""}`} aria-label="Acceso rápido"> className="apQuickSidebar" aria-label="Acceso rápido">
+ return <aside className={`apQuickSidebar ${open?"open":""}`} aria-label="Acceso rápido">
   <button className="apQuickSidebarToggle" onClick={()=>setOpen(v=>!v)} aria-label={open?"Minimizar acceso rápido":"Abrir acceso rápido"} title={open?"Minimizar":"Acceso rápido"}><Search size={17}/><span>{open?"×":"☰"}</span></button><div className="apQuickSidebarTitle"><Search size={15}/><span>ACCESO RÁPIDO</span></div>
   <nav>{items.map(({href,label,icon:Icon})=><Link key={href} href={href} title={label}><Icon size={17}/><span>{label}</span></Link>)}</nav>
  </aside>;
