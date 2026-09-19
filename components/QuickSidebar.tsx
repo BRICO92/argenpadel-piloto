@@ -2,11 +2,11 @@
 import { useState } from "react";
 
 import Link from "next/link";
-import { BookOpen, CalendarDays, Camera, Home, LayoutDashboard, Medal, Search, Shuffle, Trophy, Users, Zap } from "lucide-react";
+import { BookOpen, CalendarDays, Camera, Landmark, LayoutDashboard, Medal, Search, Shuffle, Trophy, Users, Zap } from "lucide-react";
 import "./quick-sidebar.css";
 
 const items=[
-  {href:"/",label:"Inicio",icon:Home},
+  {href:"/",label:"HOME",icon:Landmark},
   {href:"/torneos",label:"Torneos",icon:Trophy},
   {href:"/jugadores",label:"Jugadores",icon:Users},
   {href:"/partidos-abiertos",label:"Partidos abiertos",icon:Zap},
