@@ -60,3 +60,7 @@ create index if not exists financial_transactions_source_type_idx
 
 create index if not exists financial_transactions_transaction_date_idx
   on public.financial_transactions(transaction_date);
+
+-- Medio de pago para separar caja física y cuenta bancaria.
+alter table public.financial_transactions add column if not exists payment_method text not null default 'EFECTIVO' check (payment_method in ('EFECTIVO','TRANSFERENCIA_BANCARIA'));
+create index if not exists financial_transactions_payment_method_idx on public.financial_transactions(payment_method);
