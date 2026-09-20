@@ -36,3 +36,10 @@ drop policy if exists financial_transactions_read on public.financial_transactio
 create policy financial_transactions_read on public.financial_transactions for select using (true);
 drop policy if exists financial_transactions_write on public.financial_transactions;
 create policy financial_transactions_write on public.financial_transactions for all using (true) with check (true);
+
+alter table public.club_financial_config
+  add column if not exists public_show_court_prices boolean not null default true,
+  add column if not exists public_show_tournament_price boolean not null default true,
+  add column if not exists public_show_open_match_price boolean not null default true,
+  add column if not exists public_show_prize boolean not null default true,
+  add column if not exists public_show_registration_price boolean not null default true;
