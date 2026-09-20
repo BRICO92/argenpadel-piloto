@@ -12,12 +12,13 @@ const pairs:Pair[]=Array.from({length:8},(_,i)=>{const a=players[i*2],b=players[
 const rankPlayers=[...players].sort((a,b)=>b.elo-a.elo);
 import { useEffect } from "react";
 import { supabase } from "../../lib/supabase";
+import type { PadelIQState } from "../../lib/padeliq-engine";
 export default function Jugadores(){
  const [tab,setTab]=useState<"parejas"|"ranking">("parejas");
  const [q,setQ]=useState("");
- const [livePlayers,setLivePlayers]=useState<Player[]|null>(null);
+ const [livePlayers,setLivePlayers]=useState<Player[]|null>(null); const [pilotIQ,setPilotIQ]=useState<PadelIQState>({});
  const [loading,setLoading]=useState(true);
- useEffect(()=>{let active=true;(async()=>{if(!supabase){setLoading(false);return}
+ useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-piloto-padeliq");if(raw)setPilotIQ(JSON.parse(raw)||{})}catch{}},[]); useEffect(()=>{let active=true;(async()=>{if(!supabase){setLoading(false);return}
   const {data:profiles,error}=await supabase.from("profiles").select("id,display_name,first_name,last_name,avatar_url").eq("is_active",true).order("display_name");
   if(error||!profiles?.length){setLoading(false);return}
   const {data:elos}=await supabase.from("elo_ratings").select("user_id,current_elo,matches_played,wins,losses,current_category_id").in("user_id",profiles.map(p=>p.id));
@@ -27,7 +28,7 @@ export default function Jugadores(){
   const mapped:Player[]=profiles.map((p,i)=>{const e=(elos??[]).find(x=>x.user_id===p.id);const pj=e?.matches_played??0,pg=e?.wins??0;return{id:i+1,name:p.display_name,category:e?.current_category_id?catsById.get(e.current_category_id)||"Sin categoría":"Sin categoría",elo:Number(e?.current_elo??1200),pj,pg,dg:0,winRate:pj?Math.round(pg/pj*100):0,strength:[]}}).sort((a,b)=>b.elo-a.elo);
   if(active)setLivePlayers(mapped); setLoading(false);
  })();return()=>{active=false}},[]);
- const currentPlayers=livePlayers?.length?livePlayers:players;
+ const currentPlayers=(livePlayers?.length?livePlayers:players).map((p,i)=>{const iq=pilotIQ[String(p.id)];return iq?{...p,elo:iq.rating,pj:iq.matches,pg:iq.wins,dg:iq.gf-iq.gc,winRate:iq.matches?Math.round(iq.wins/iq.matches*100):0}:p;});
  const currentPairs=livePlayers?.length?Array.from({length:Math.floor(livePlayers.length/2)},(_,i)=>{const a=livePlayers[i*2],b=livePlayers[i*2+1];return{id:i+1,a,b,elo:Math.round((a.elo+b.elo)/2),pj:0,pg:0,dg:0}}):pairs;
  const filtered=currentPairs.filter(p=>`${p.a.name} ${p.b.name}`.toLowerCase().includes(q.toLowerCase()));
  const rankPlayers=[...currentPlayers].sort((a,b)=>b.elo-a.elo);
