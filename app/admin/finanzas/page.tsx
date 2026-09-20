@@ -6,7 +6,7 @@ import styles from "./finanzas.module.css";
 import { supabase } from "../../../lib/supabase";
 type Tx={id:string;kind:"INGRESO"|"EGRESO";category:string;concept:string;amount:number;date:string;duration?:60|90};
 type Visibility={public_show_court_prices:boolean;public_show_tournament_price:boolean;public_show_open_match_price:boolean;public_show_prize:boolean;public_show_registration_price:boolean};
-type Config={club_name:string;court_cost_60:number;court_cost_90:number;court_price_60:number;court_price_90:number;tournament_entry_price:number;open_match_player_price:number;open_match_court_cost_60:number;open_match_court_cost_90:number};
+type Config={id?:string;club_name:string;court_cost_60:number;court_cost_90:number;court_price_60:number;court_price_90:number;tournament_entry_price:number;open_match_player_price:number;open_match_court_cost_60:number;open_match_court_cost_90:number};
 const demo:Tx[]=[
 {id:"1",kind:"INGRESO",category:"CANCHA",concept:"Reserva cancha 1 · 60 min",amount:18000,date:"2026-09-14",duration:60},
 {id:"2",kind:"INGRESO",category:"INSCRIPCIÓN",concept:"Torneo Americano · 8 parejas",amount:160000,date:"2026-09-14"},
@@ -18,7 +18,7 @@ export default function Finanzas(){
 const [config,setConfig]=useState<Config>({club_name:"Club",court_cost_60:7000,court_cost_90:10000,court_price_60:18000,court_price_90:25000,tournament_entry_price:20000,open_match_player_price:8000,open_match_court_cost_60:7000,open_match_court_cost_90:10000});
 const [saving,setSaving]=useState(false); const [movementSaving,setMovementSaving]=useState(false);
 useEffect(()=>{(async()=>{if(!supabase)return;const {data}=await supabase.from("club_financial_config").select("*").limit(1).maybeSingle();if(data)setConfig(v=>({...v,...data}));})();},[]);
-const saveConfig=async()=>{setSaving(true);try{if(supabase)await supabase.from("club_financial_config").upsert({...config,...visibility,updated_at:new Date().toISOString()},{onConflict:"id"});}finally{setSaving(false)}};
+const saveConfig=async()=>{setSaving(true);try{if(supabase)await supabase.from("club_financial_config").upsert({...config,...visibility,updated_at:new Date().toISOString()});}finally{setSaving(false)}};
 const addMovement=async()=>{if(!movement.concept||movement.amount<=0)return;setMovementSaving(true);try{const row={kind:movement.kind,category:movement.category,concept:movement.concept,amount:movement.amount,duration_minutes:movement.duration?Number(movement.duration):null,transaction_date:new Date().toISOString().slice(0,10)};if(supabase){const {data}=await supabase.from("financial_transactions").insert(row).select().single();if(data)setTx(v=>[{id:data.id,kind:data.kind,category:data.category,concept:data.concept,amount:Number(data.amount),date:data.transaction_date,duration:data.duration_minutes||undefined},...v]);}else setTx(v=>[{id:crypto.randomUUID(),...movement,date:new Date().toISOString().slice(0,10),duration:movement.duration?Number(movement.duration) as 60|90:undefined},...v]);setMovement({kind:movement.kind,category:"OTROS",concept:"",amount:0,duration:""});}finally{setMovementSaving(false)}};
 const [tx,setTx]=useState<Tx[]>(demo); const [period,setPeriod]=useState("MES");
 const [visibility,setVisibility]=useState<Visibility>({public_show_court_prices:true,public_show_tournament_price:true,public_show_open_match_price:true,public_show_prize:true,public_show_registration_price:true});
