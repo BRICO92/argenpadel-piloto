@@ -1,0 +1,38 @@
+-- ARGENPADEL · métricas financieras del club/predio
+create table if not exists public.club_financial_config (
+  id uuid primary key default gen_random_uuid(),
+  club_name text not null default 'Club',
+  currency text not null default 'ARS',
+  court_cost_60 numeric(12,2) not null default 0,
+  court_cost_90 numeric(12,2) not null default 0,
+  court_price_60 numeric(12,2) not null default 0,
+  court_price_90 numeric(12,2) not null default 0,
+  tournament_entry_price numeric(12,2) not null default 0,
+  open_match_player_price numeric(12,2) not null default 0,
+  open_match_court_cost_60 numeric(12,2) not null default 0,
+  open_match_court_cost_90 numeric(12,2) not null default 0,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.financial_transactions (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('INGRESO','EGRESO')),
+  category text not null,
+  concept text not null,
+  amount numeric(12,2) not null check (amount >= 0),
+  transaction_date date not null default current_date,
+  duration_minutes integer check (duration_minutes in (60,90)),
+  court text,
+  tournament_id uuid,
+  notes text,
+  created_at timestamptz not null default now()
+);
+alter table public.club_financial_config enable row level security;
+alter table public.financial_transactions enable row level security;
+drop policy if exists club_financial_config_read on public.club_financial_config;
+create policy club_financial_config_read on public.club_financial_config for select using (true);
+drop policy if exists club_financial_config_write on public.club_financial_config;
+create policy club_financial_config_write on public.club_financial_config for all using (true) with check (true);
+drop policy if exists financial_transactions_read on public.financial_transactions;
+create policy financial_transactions_read on public.financial_transactions for select using (true);
+drop policy if exists financial_transactions_write on public.financial_transactions;
+create policy financial_transactions_write on public.financial_transactions for all using (true) with check (true);
