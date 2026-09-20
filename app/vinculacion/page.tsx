@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Trophy, UserPlus, Users, Check, ChevronRight, Share2, ExternalLink, Search, UserRoundPlus, CircleCheck } from "lucide-react";
 import styles from "./vinculacion.module.css";
 
-type Player={id:number,name:string,level:string,hand:string,age:number,phone:string,email:string,instagram:string,facebook:string}; type KitColor="BLANCO"|"NEGRO"|"AZUL"|"ROJO"; const kitColors:KitColor[]=["BLANCO","NEGRO","AZUL","ROJO"];
+type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA"; type Player={id:number,name:string,level:string,hand:string,age:number,phone:string,email:string,instagram:string,facebook:string}; type KitColor="BLANCO"|"NEGRO"|"AZUL"|"ROJO"; const kitColors:KitColor[]=["BLANCO","NEGRO","AZUL","ROJO"];
 const names=["Juan Pérez","Pedro Gómez","Carlos Díaz","Martín López","Nicolás Ruiz","Lucas Fernández","Tomás Silva","Santiago Torres","Agustín Sosa","Federico Benítez","Matías Acosta","Gonzalo Peralta","Franco Molina","Ezequiel Ríos","Ramiro Castro","Sebastián Vidal","Pablo Medina","Facundo Navarro","Leandro Suárez","Diego Acuña","Mariano Ferreyra","Iván Cabrera","Bruno Méndez","Alan Romero","Gastón Vera","Emiliano Roldán","Julián Ortiz","Nahuel Correa","Maximiliano Paz","Rodrigo Arias","Andrés Luna","Cristian Bravo"];
 const players:Player[]=names.map((name,i)=>({id:i+1,name,level:"6ta",hand:i%3===0?"Izquierda":"Derecha",age:27+(i%11),phone:`+54 9 11 5555-${String(1001+i)}`,email:`jugador${i+1}@demo.com`,instagram:`@${name.toLowerCase().replace(/[^a-záéíóúñ]+/g,"").replace(/[áà]/g,"a").replace(/[éè]/g,"e").replace(/í|ì/g,"i").replace(/ó|ò/g,"o").replace(/ú|ù/g,"u").replace(/ñ/g,"n")}`,facebook:`jugador.${i+1}`}));
 
@@ -14,7 +14,7 @@ export default function Vinculacion(){
  const [pairs,setPairs]=useState<[number,number][]>([]);
  const [expanded,setExpanded]=useState<number|null>(null);
  const [query,setQuery]=useState("");
- const [paid,setPaid]=useState<number[]>([]); const [pairColors,setPairColors]=useState<Record<number,{local:KitColor;visitante:KitColor}>>(()=>{try{const raw=localStorage.getItem("argenpadel-piloto-pair-colors");const parsed=raw?JSON.parse(raw):{};return parsed&&typeof parsed==="object"?parsed:{}}catch{return {}}});
+ const [paid,setPaid]=useState<number[]>([]); const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>("EFECTIVO"); const [pairColors,setPairColors]=useState<Record<number,{local:KitColor;visitante:KitColor}>>(()=>{try{const raw=localStorage.getItem("argenpadel-piloto-pair-colors");const parsed=raw?JSON.parse(raw):{};return parsed&&typeof parsed==="object"?parsed:{}}catch{return {}}});
  const config=useMemo(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}")}catch{return {}}},[]);
  const syncState=async(key:string,data:unknown)=>{if(supabase){await supabase.from("app_shared_state").upsert({state_key:key,data,updated_at:new Date().toISOString()},{onConflict:"state_key"});}}; const sumaTarget=Number(config.suma)||null; const isSuma=config.type==="SUMA"; const [pairCount]=useState(()=>{try{const raw=localStorage.getItem("argenpadel-pilot-config");const n=raw?Number(JSON.parse(raw)?.pairCount):8;return [4,8,16].includes(n)?n:8}catch{return 8}});
  const playerCapacity=pairCount*2;
@@ -22,7 +22,18 @@ export default function Vinculacion(){
  const filteredPlayers=useMemo(()=>players.filter(p=>p.name.toLowerCase().includes(query.toLowerCase())||p.email.toLowerCase().includes(query.toLowerCase())),[query]);
  const selectedPlayers=useMemo(()=>players.filter(p=>selected.includes(p.id)),[selected]);
  const toggle=(id:number)=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):(paid.includes(id)&&s.length<playerCapacity?[...s,id]:s));
- const markPaid=(id:number)=>{setPaid(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);setSelected(s=>s.filter(x=>x!==id));};
+ const markPaid=async(id:number)=>{
+ const already=paid.includes(id);
+ if(already){setPaid(s=>s.filter(x=>x!==id));setSelected(s=>s.filter(x=>x!==id));return}
+ setPaid(s=>[...s,id]);setSelected(s=>s.filter(x=>x!==id));
+ if(supabase){
+  const cfgRow=await supabase.from("club_financial_config").select("tournament_entry_price").limit(1).maybeSingle();
+  const amount=Number(cfgRow.data?.tournament_entry_price||0);
+  const sourceKey="TOURNAMENT_REGISTRATION-"+id+"-"+(config.name||"PILOTO");
+  const existing=await supabase.from("financial_transactions").select("id").eq("source_key",sourceKey).limit(1).maybeSingle();
+  if(!existing.data&&amount>0) await supabase.from("financial_transactions").insert({kind:"INGRESO",category:"INSCRIPCION_TORNEO",concept:"Inscripción torneo · "+players.find(p=>p.id===id)?.name,amount,payment_method:paymentMethod,transaction_date:new Date().toISOString().slice(0,10),source_type:"TOURNAMENT_REGISTRATION",source_id:String(id),source_key:sourceKey});
+ }
+};
  const levelValue=(level:string)=>{const n=parseInt(level,10);return Number.isFinite(n)?n:null}; const levelA=selectedPlayers.length===2?levelValue(selectedPlayers[0].level):null; const levelB=selectedPlayers.length===2?levelValue(selectedPlayers[1].level):null; const pairIsValid=selectedPlayers.length===2&&selectedPlayers.every(p=>paid.includes(p.id))&&(!isSuma||(levelA!==null&&levelB!==null&&levelA+levelB===sumaTarget)); const addPair=()=>{if(pairIsValid){setPairs(current=>[...current,[selectedPlayers[0].id,selectedPlayers[1].id]]);setSelected([])}};
  const removePair=(i:number)=>setPairs(current=>current.filter((_,n)=>n!==i));
  const ready=pairs.length===pairCount;
@@ -36,7 +47,7 @@ export default function Vinculacion(){
    <section className={styles.panel}>
     <div className={styles.head}><div><div className="eyebrow">FICHAS EXISTENTES</div><h2>Buscar e inscribir</h2></div><span>{paid.length}/{playerCapacity} inscriptos</span></div>
     <div style={{display:"flex",gap:8,alignItems:"center",border:"1px solid var(--line,#ddd)",borderRadius:12,padding:"9px 12px",marginBottom:12}}><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar por nombre o email" style={{border:0,outline:0,background:"transparent",width:"100%",fontSize:15}} /></div>
-    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}><button type="button" className="secondary" onClick={startDemoPairs}>Cargar parejas demo</button><span className={styles.muted}>La inscripción no gestiona pagos: el administrador solo confirma quién ya abonó.</span></div>
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:14}}><label style={{fontSize:12,fontWeight:700}}>MEDIO DE PAGO<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as PaymentMethod)}><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA_BANCARIA">Transferencia bancaria</option></select></label><button type="button" className="secondary" onClick={startDemoPairs}>Cargar parejas demo</button><span className={styles.muted}>La inscripción no gestiona pagos: el administrador solo confirma quién ya abonó.</span></div>
     <div className={styles.players}>{filteredPlayers.map(p=>{const isSelected=selected.includes(p.id);const isUsed=usedIds.includes(p.id);const isPaid=paid.includes(p.id);return <div key={p.id} className={`${styles.player} ${isSelected?styles.selected:""} ${isUsed?styles.used:""}`} style={{display:"flex",alignItems:"center",gap:8}}>
       <button type="button" onClick={()=>toggle(p.id)} disabled={isUsed||!isPaid} title={!isPaid?"Confirmá la inscripción antes de formar la pareja":"Seleccionar jugador"} style={{display:"flex",alignItems:"center",gap:10,flex:1,border:0,background:"transparent",textAlign:"left",cursor:isUsed||!isPaid?"default":"pointer",opacity:!isPaid?.72:1}}><span className={styles.avatar}>{p.name.split(" ").map(x=>x[0]).join("")}</span><span><strong>{p.name}</strong><small>{p.level} · {p.hand} · {p.age} años{!isPaid?" · Pendiente de inscripción":" · Inscripto"}</small></span>{isSelected&&<Check/>}{isUsed&&<CircleCheck size={17}/>}</button>
       <button type="button" className="help" onClick={()=>setExpanded(expanded===p.id?null:p.id)} aria-label={`Ver ficha de ${p.name}`}><ExternalLink size={15}/></button>
