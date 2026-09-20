@@ -14,8 +14,8 @@ export default function Torneos(){
    <Link href="/canchas" className={styles.card}><Shuffle size={30}/><span>MODALIDAD RECREATIVA</span><h2>CANCHA ABIERTA</h2><p>Te anotás individualmente, jugás con distintos compañeros y rivales y rotás de manera pareja. Sin ranking, sin campeón: jugar, aprender y divertirse.</p><div><b>Rotaciones → todos juegan → comunidad</b><ChevronRight/></div></Link>
    <Link href="/partidos-abiertos" className={styles.card}><Users size={30}/><span>JUGAR · COMPETITIVO</span><h2>PARTIDOS ABIERTOS</h2><p>Partidos con lugares disponibles para completar 4 jugadores, con nivel, horario y cancha visibles.</p><div><b>Ver partidos → sumarte → jugar</b><ChevronRight/></div></Link>
    <Link href="/reservas" className={styles.card}><CalendarDays size={30}/><span>PREDIO · PLAN PRO</span><h2>RESERVAS DE CANCHA</h2><p>Disponibilidad de turnos del predio, nombre de quien reservó y contacto directo por WhatsApp para alquilar.</p><div><b>Disponibilidad → reservar → WhatsApp</b><ChevronRight/></div></Link>
-  </section>
    <Link href="/galeria" className={styles.card}><Camera size={30}/><span>FOTOS · CLUB</span><h2>GALERÍA</h2><p>Fotos de torneos, jugadores, predio, público y patrocinadores. Compartí o descargá tus momentos con marca ARGENPADEL.</p><div><b>Ver galería → compartir → descargar</b><ChevronRight/></div></Link>
+  </section>
   <section className={styles.search}><Search size={18}/><span>Buscá por torneo, categoría, jugador, pareja o fecha.</span></section>
   <footer>ARGENPADEL · Torneos · Parejas · Estadísticas · CAP · SUMA 10–15</footer>
  </main>
