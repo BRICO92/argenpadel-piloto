@@ -64,3 +64,10 @@ create index if not exists financial_transactions_transaction_date_idx
 -- Medio de pago para separar caja física y cuenta bancaria.
 alter table public.financial_transactions add column if not exists payment_method text not null default 'EFECTIVO' check (payment_method in ('EFECTIVO','TRANSFERENCIA_BANCARIA'));
 create index if not exists financial_transactions_payment_method_idx on public.financial_transactions(payment_method);
+
+-- Cierres y arqueos de caja.
+create table if not exists public.cash_closings (id uuid primary key default gen_random_uuid(), closing_date date not null default current_date, expected_cash numeric(12,2) not null default 0, counted_cash numeric(12,2) not null default 0, difference numeric(12,2) not null default 0, notes text, created_at timestamptz not null default now());
+alter table public.cash_closings enable row level security;
+drop policy if exists cash_closings_read on public.cash_closings; create policy cash_closings_read on public.cash_closings for select using (true);
+drop policy if exists cash_closings_write on public.cash_closings; create policy cash_closings_write on public.cash_closings for all using (true) with check (true);
+create index if not exists cash_closings_date_idx on public.cash_closings(closing_date);
