@@ -44,3 +44,19 @@ alter table public.club_financial_config
   add column if not exists public_show_open_match_price boolean not null default true,
   add column if not exists public_show_prize boolean not null default true,
   add column if not exists public_show_registration_price boolean not null default true;
+
+-- Automatización financiera: cada movimiento puede quedar vinculado a su origen.
+alter table public.financial_transactions
+  add column if not exists source_type text,
+  add column if not exists source_id text,
+  add column if not exists source_key text;
+
+create unique index if not exists financial_transactions_source_key_uidx
+  on public.financial_transactions(source_key)
+  where source_key is not null;
+
+create index if not exists financial_transactions_source_type_idx
+  on public.financial_transactions(source_type);
+
+create index if not exists financial_transactions_transaction_date_idx
+  on public.financial_transactions(transaction_date);
