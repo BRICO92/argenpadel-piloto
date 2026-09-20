@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { Activity, BarChart3, CalendarDays, CircleDot, Clock3, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { readSharedState } from "@/lib/shared-state";
+import { supabase } from "../../../lib/supabase";
+import { readSharedState } from "../../../lib/shared-state";
 import styles from "./operacion.module.css";
 
 type Slot={id:string;date:string;time:string;court:string;status:"LIBRE"|"RESERVADA";name?:string;surname?:string};
