@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowLeft, BarChart3, CalendarDays, CircleDollarSign, Court, Trophy, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowLeft, BarChart3, CalendarDays, CircleDollarSign, Trophy, TrendingDown, TrendingUp } from "lucide-react";
 import styles from "./finanzas.module.css";
 type Tx={id:string;kind:"INGRESO"|"EGRESO";category:string;concept:string;amount:number;date:string;duration?:60|90};
 const demo:Tx[]=[
@@ -27,7 +27,7 @@ return <main className={styles.page}>
 <div><CircleDollarSign/><span>INGRESOS</span><strong>{money(income)}</strong><small>cancha + inscripciones + partidos</small></div>
 <div><TrendingDown/><span>EGRESOS</span><strong>{money(expense)}</strong><small>costos registrados</small></div>
 <div className={balance>=0?styles.positive:styles.negative}><BarChart3/><span>BALANCE</span><strong>{money(balance)}</strong><small>{margin}% margen sobre ingresos</small></div>
-<div><Court/><span>COSTO CANCHAS</span><strong>{money(courtCosts)}</strong><small>60 / 90 minutos</small></div>
+<div><CalendarDays/><span>COSTO CANCHAS</span><strong>{money(courtCosts)}</strong><small>60 / 90 minutos</small></div>
 </section>
 <section className={styles.grid}>
 <article className={styles.panel}><div className={styles.head}><div><div className={styles.eyebrow}>INGRESOS</div><h2>De dónde entra el dinero</h2></div><TrendingUp/></div>
