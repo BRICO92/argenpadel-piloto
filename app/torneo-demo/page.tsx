@@ -20,7 +20,7 @@ const demo:Pair[]=[
 
 export default function TorneoDemo(){
  const [tab,setTab]=useState<"resumen"|"parejas"|"reglamento">("resumen");
- const [pairs,setPairs]=useState<Pair[]>(demo); const [pairColors,setPairColors]=useState<Record<string,{local:string;visitante:string}>>({}); const [prize,setPrize]=useState<{description:string;sponsor:string;image:string;sponsorLogo:string}>({description:"Paletas + voucher deportivo",sponsor:"Open Club Padel",image:"",sponsorLogo:""});
+ const [pairs,setPairs]=useState<Pair[]>(demo); const [pairColors,setPairColors]=useState<Record<string,{local:string;visitante:string}>>({}); const [prize,setPrize]=useState<{description:string;sponsor:string;cost:number;image:string;sponsorLogo:string}>({description:"Paletas + voucher deportivo",sponsor:"Open Club Padel",cost:0,image:"",sponsorLogo:""}); const [prizeRecorded,setPrizeRecorded]=useState(false);
  useEffect(()=>{try{const f=JSON.parse(localStorage.getItem("argenpadel-piloto-fixture")||"{}");if(Array.isArray(f.pairs)&&f.pairs.length){setPairs(f.pairs.map((p:{id:number,name:string},i:number)=>({...demo[i%demo.length],id:p.id,name:p.name,a:p.name.split(" / ")[0],b:p.name.split(" / ")[1]||"Jugador 2"})))}}catch{}},[]);
  useEffect(()=>{try{const c=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");if(c.prize)setPrize({...prize,...c.prize});const pc=JSON.parse(localStorage.getItem("argenpadel-piloto-pair-colors")||"{}");if(pc)setPairColors(pc)}catch{}},[]); const leaders=useMemo(()=>[...pairs].sort((a,b)=>b.pg-a.pg||b.rating-a.rating),[pairs]);
  return <main className={styles.page}>
