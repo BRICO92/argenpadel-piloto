@@ -11,6 +11,7 @@ create table if not exists public.club_financial_config (
   open_match_player_price numeric(12,2) not null default 0,
   open_match_court_cost_60 numeric(12,2) not null default 0,
   open_match_court_cost_90 numeric(12,2) not null default 0,
+  singleton_key text not null default 'main' unique,
   updated_at timestamptz not null default now()
 );
 create table if not exists public.financial_transactions (
