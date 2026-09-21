@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import styles from "./torneo.module.css";
 import { buildPadelIQState } from "../../lib/padeliq-engine";
+import { buildTournamentRanking } from "../../lib/tournament-ranking";
 
 const pairs = [
   { id: 1, name: "Juan Pérez / Pedro Gómez", pos: 1, pts: 18, record: "4 ganados · 1 perdido", form: ["V", "V", "V", "P", "V"] },
@@ -104,13 +105,12 @@ export default function TorneoCentral() {
         if (fixturePairs.length) {
           const iqState = buildPadelIQState(fixturePairs.map((p:any)=>Number(p.id)), results.filter((r:any)=>r.status === "FINALIZADO"));
           setLiveIQ(Object.fromEntries(Object.entries(iqState).map(([id,p]:any)=>[id,Number(p.rating||1500)])));
-          const stats = fixturePairs.map((p:any) => {
-            const played = results.filter((r:any) => r.status === "FINALIZADO" && (r.pairA === p.id || r.pairB === p.id));
-            const wins = played.filter((r:any) => (r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)).length;
-            const losses = played.length - wins;
-            const pts = wins * 3 + played.reduce((n:number,r:any) => n + (r.pairA === p.id ? Number(r.scoreA||0) : Number(r.scoreB||0)),0);
-            return {...p, pts, wins, losses, played};
-          }).sort((a:any,b:any) => b.pts-a.pts || b.wins-a.wins);
+          const ranking = buildTournamentRanking(fixturePairs.map((p:any)=>({id:Number(p.id),name:p.name})), results.filter((r:any)=>r.status === "FINALIZADO").map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
+          const stats = ranking.map((r:any) => {
+            const p = fixturePairs.find((x:any)=>Number(x.id)===r.id) || {id:r.id,name:r.team};
+            const played = results.filter((x:any) => x.status === "FINALIZADO" && (Number(x.pairA)===r.id || Number(x.pairB)===r.id));
+            return {...p, pts:r.pts, wins:r.w, losses:r.l, played, dg:r.dg};
+          });
           setLivePairs(stats.map((p:any,i:number) => {
             const form = p.played.slice().sort((a:any,b:any) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r:any) => ((r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)) ? "V" : "P");
             return {id:p.id,name:p.name,pos:i+1,pts:p.pts,record:`${p.wins} ganados · ${p.losses} perdidos`,form,iq:iqState[String(p.id)]?.rating || 1500};
