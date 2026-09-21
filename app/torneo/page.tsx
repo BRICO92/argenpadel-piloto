@@ -32,7 +32,7 @@ const menu = [
 
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
-  const [livePairs, setLivePairs] = useState(pairs);
+  const [livePairs, setLivePairs] = useState<Array<any>>(pairs);
   const [liveMatches, setLiveMatches] = useState(matches);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
   const [liveTournament, setLiveTournament] = useState<any>(null);
