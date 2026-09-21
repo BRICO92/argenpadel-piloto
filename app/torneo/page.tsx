@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "../../lib/supabase";
 import {
   ArrowLeft, Trophy, Radio, Table2, GitBranch, Users,
   Camera, ChevronRight, Share2, CalendarDays, MapPin, HelpCircle, Clock3, Swords
@@ -29,6 +30,45 @@ const menu = [
 
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
+  const [livePairs, setLivePairs] = useState(pairs);
+  const [liveMatches, setLiveMatches] = useState(matches);
+
+  useEffect(() => {
+    let cancelled = false;
+    const hydrate = async () => {
+      try {
+        let state:any = null;
+        if (supabase) {
+          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_state").maybeSingle();
+          state = data?.data || null;
+        }
+        if (!state) {
+          const raw = localStorage.getItem("argenpadel-piloto-tournament-state");
+          state = raw ? JSON.parse(raw) : null;
+        }
+        if (!state || cancelled) return;
+        const fixturePairs = state.fixture?.pairs || [];
+        const results = Array.isArray(state.results) ? state.results : [];
+        if (fixturePairs.length) {
+          const stats = fixturePairs.map((p:any) => {
+            const played = results.filter((r:any) => r.status === "FINALIZADO" && (r.pairA === p.id || r.pairB === p.id));
+            const wins = played.filter((r:any) => (r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)).length;
+            const losses = played.length - wins;
+            const pts = wins * 3 + played.reduce((n:number,r:any) => n + (r.pairA === p.id ? Number(r.scoreA||0) : Number(r.scoreB||0)),0);
+            return {...p, pts, wins, losses, played};
+          }).sort((a:any,b:any) => b.pts-a.pts || b.wins-a.wins);
+          setLivePairs(stats.map((p:any,i:number) => ({id:p.id,name:p.name,pos:i+1,pts:p.pts,record:`${p.wins} ganados · ${p.losses} perdidos`,form:[]})));
+        }
+        const schedule = Array.isArray(state.schedule) ? state.schedule : [];
+        const upcoming = schedule.filter((s:any) => s.status !== "FINALIZADO").slice(0,4);
+        if (upcoming.length) {
+          setLiveMatches(upcoming.map((m:any) => ({time:m.time || "--:--",court:`Cancha ${m.court || "-"}`,a:m.a || "Pareja A",b:m.b || "Pareja B",live:m.status === "EN_JUEGO"})));
+        }
+      } catch {}
+    };
+    hydrate();
+    return () => { cancelled = true; };
+  }, []);
 
   const shareTournament = async () => {
     const url = window.location.href;
