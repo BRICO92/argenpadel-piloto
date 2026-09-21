@@ -71,9 +71,23 @@ export default function TorneoCentral() {
           setLiveChampion(state.knockout.champion || null);
         }
         const schedule = Array.isArray(state.schedule) ? state.schedule : [];
-        const upcoming = schedule.filter((s:any) => s.status !== "FINALIZADO").slice(0,4);
+        const pairName = (id:number | undefined, fallback:string) => {
+          if (id === undefined || id === null) return fallback;
+          return fixturePairs.find((p:any) => p.id === id)?.name || fallback;
+        };
+        const upcoming = schedule
+          .filter((s:any) => s.status !== "FINALIZADO")
+          .sort((a:any,b:any) => `${a.date || ""} ${a.time || ""}`.localeCompare(`${b.date || ""} ${b.time || ""}`))
+          .slice(0,4);
         if (upcoming.length) {
-          setLiveMatches(upcoming.map((m:any) => ({time:m.time || "--:--",court:`Cancha ${m.court || "-"}`,a:m.a || "Pareja A",b:m.b || "Pareja B",live:m.status === "EN_JUEGO"})));
+          setLiveMatches(upcoming.map((m:any) => ({
+            time:m.time || "--:--",
+            date:m.date || "",
+            court:`Cancha ${m.court || "-"}`,
+            a:m.a || pairName(m.aId,"Pareja A"),
+            b:m.b || pairName(m.bId,"Pareja B"),
+            live:m.status === "EN_JUEGO"
+          })));
         }
       } catch {}
     };
