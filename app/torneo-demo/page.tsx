@@ -36,7 +36,8 @@ export default function TorneoDemo(){
      gender:String(meta.gender||"MASCULINO"),
      category:meta.category||null,
      pairCount:Number(meta.pairCount)||null,
-     createdAt:String(meta.createdAt||meta.id||""),\n     suma:Number(meta.suma)||null
+     createdAt:String(meta.createdAt||meta.id||""),
+     suma:Number(meta.suma)||null
    });
  }catch{}})()},[]);
  useEffect(()=>{try{const f=JSON.parse(localStorage.getItem("argenpadel-piloto-fixture")||"{}");if(Array.isArray(f.pairs)&&f.pairs.length){setPairs(f.pairs.map((p:{id:number,name:string},i:number)=>({...demo[i%demo.length],id:p.id,name:p.name,a:p.name.split(" / ")[0],b:p.name.split(" / ")[1]||"Jugador 2"})))}}catch{}},[]);
