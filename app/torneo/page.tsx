@@ -128,7 +128,7 @@ export default function TorneoCentral() {
         </div>
         <div className={styles.nextMatch}>
           <span>AHORA / PRÓXIMO</span>
-          <b>{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "20 min"}</b>
+          <b>{liveMatches[0]?.date ? `${liveMatches[0].date} · ` : ""}{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "20 min"}</b>
           <strong>{liveMatches[0]?.a || "Pareja pendiente"}</strong>
           <small>vs {liveMatches[0]?.b || "Rival pendiente"}</small>
           <Link href={liveMatches[0]?.live ? "/etapa-clasificacion" : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
