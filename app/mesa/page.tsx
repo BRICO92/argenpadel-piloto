@@ -28,7 +28,7 @@ export default function Mesa(){
    const pending=(knockout?.rounds||[]).flatMap((round:{a:{name:string}|null;b:{name:string}|null;winner:number|null}[],ri:number)=>round.filter(m=>m.a&&m.b&&m.winner===null).map((m)=>({date:"",time:"",court:1,a:m.a!.name,b:m.b!.name,aId:m.a!.id,bId:m.b!.id})));
    setViewDate(today());
    let saved=Array.isArray(canonical?.schedule)?canonical.schedule:null;if(!saved){if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_schedule").maybeSingle();saved=Array.isArray(data?.data?.matches)?data.data.matches:null;}if(!saved)saved=JSON.parse(localStorage.getItem("argenpadel-piloto-schedule")||"null");}
-   const completed=(knockout?.rounds||[]).flatMap((round:{a:{id:number;name:string}|null;b:{id:number;name:string}|null;winner:number|null}[])=>round.filter(m=>m.a&&m.b&&m.winner!==null).map(m=>`${m.a!.id}|${m.b!.id}`));
+   const completed=(knockout?.rounds||[]).flatMap((round:{a:{id?:number;name:string}|null;b:{id?:number;name:string}|null;winner:number|null}[])=>round.filter(m=>m.a&&m.b&&m.winner!==null).map(m=>`${m.a!.id??m.a!.name}|${m.b!.id??m.b!.name}`));
    const completedSet=new Set(completed.flatMap((k:string)=>{const [a,b]=k.split("|");return [k,`${b}|${a}`]}));
    const base=Array.isArray(saved)&&saved.length?saved.map((m:Match)=>{const aId=m.aId??f.pairs.find((p:{id:number;name:string})=>p.name===m.a)?.id;const bId=m.bId??f.pairs.find((p:{id:number;name:string})=>p.name===m.b)?.id;return {...m,date:m.date||today(),aId,bId}}):generated;
    const activeBase=base.filter((m:Match)=>!completedSet.has(`${m.aId??m.a}|${m.bId??m.b}`));
