@@ -9,20 +9,6 @@ const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
   "2": { name: "Pareja 2", category: "6ta · Masculino", members: ["Jugador 3", "Jugador 4"] }
 };
-use client";
-
-import Link from "next/link";
-import { ArrowLeft, Trophy, Users, Share2, ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
-import { supabase } from "../../../lib/supabase";
-
-const data = {
-  "1": { name: "Juan Pérez / Pedro Gómez", category: "6ta · Masculino", padelIQ: 1528, points: 420, rank: 1, wins: 14, losses: 4, meetings: 7, titles: 2, form: ["V","V","V","P","V"], members: ["Juan Pérez", "Pedro Gómez"] },
-  "2": { name: "Carlos Díaz / Martín López", category: "6ta · Masculino", padelIQ: 1492, points: 365, rank: 2, wins: 12, losses: 6, meetings: 6, titles: 1, form: ["V","P","V","V","P"], members: ["Carlos Díaz", "Martín López"] },
-  "3": { name: "Nicolás Ruiz / Lucas Fernández", category: "6ta · Masculino", padelIQ: 1472, points: 318, rank: 3, wins: 10, losses: 8, meetings: 5, titles: 0, form: ["P","V","V","P","V"], members: ["Nicolás Ruiz", "Lucas Fernández"] },
-  "4": { name: "Tomás Silva / Santiago Torres", category: "6ta · Masculino", padelIQ: 1451, points: 274, rank: 4, wins: 9, losses: 9, meetings: 4, titles: 0, form: ["V","P","P","V","P"], members: ["Tomás Silva", "Santiago Torres"] },
-};
-
 export default function ParejaProfile({ params }: { params: { id: string } }) {
   const [pair, setPair] = useState<any>(fallback[params.id as keyof typeof fallback] ?? fallback["1"]);
   const [stats, setStats] = useState({wins:0,losses:0,meetings:0,points:0,form:[] as string[]});
