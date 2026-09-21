@@ -33,7 +33,7 @@ const menu = [
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
   const [livePairs, setLivePairs] = useState<Array<any>>(pairs);
-  const [liveMatches, setLiveMatches] = useState(matches);
+  const [liveMatches, setLiveMatches] = useState<Array<{date?: string; time: string; court: string; a: string; b: string; live: boolean; source?: "CLASIFICACION"|"CUADRO"}>>(matches);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
   const [liveTournament, setLiveTournament] = useState<any>(null);
   const [liveChampion, setLiveChampion] = useState<any>(null);
@@ -181,7 +181,7 @@ export default function TorneoCentral() {
           <b>{liveMatches[0]?.date ? `${liveMatches[0].date} · ` : ""}{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "20 min"}</b>
           <strong>{liveMatches[0]?.a || "Pareja pendiente"}</strong>
           <small>vs {liveMatches[0]?.b || "Rival pendiente"}</small>
-          <Link href={liveMatches[0]?.live ? "/etapa-clasificacion" : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
+          <Link href={liveMatches[0]?.live ? (liveMatches[0]?.source === "CUADRO" ? "/cuadro" : "/etapa-clasificacion") : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
         </div>
         {liveChampion && <div className={styles.championCard}><span>CAMPEONES</span><strong>{liveChampion.name}</strong><small>El torneo ya está finalizado.</small></div>}
       </section>
@@ -215,7 +215,7 @@ export default function TorneoCentral() {
           </section>
           <section className={styles.panel}>
             <div className={styles.panelHead}><div><div className="eyebrow">AHORA</div><h2>Qué se juega</h2></div><button type="button" onClick={() => setActive("partidos")}>Ver →</button></div>
-            {liveMatches.map((m, i) => <div className={styles.match} key={i}><div><strong>{m.time}</strong><span>{m.court} · 20 min</span></div><p>{m.a}<br/><b>vs</b><br/>{m.b}</p>{m.live ? <Link href="/etapa-clasificacion" className={styles.liveTag}>EN VIVO</Link> : <span className={styles.scheduled}>SIGUIENTE</span>}</div>)}
+            {liveMatches.map((m, i) => <div className={styles.match} key={i}><div><strong>{m.time}</strong><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><p>{m.a}<br/><b>vs</b><br/>{m.b}</p>{m.live ? <Link href="/etapa-clasificacion" className={styles.liveTag}>EN VIVO</Link> : <span className={styles.scheduled}>SIGUIENTE</span>}</div>)}
           </section>
         </div>
       </section>}
