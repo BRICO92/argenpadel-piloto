@@ -16,7 +16,7 @@ const pairs = [
   { id: 4, name: "Tomás Silva / Santiago Torres", pos: 4, pts: 11, record: "2 ganados · 3 perdidos", form: ["V", "P", "P", "V", "P"] },
 ];
 
-const matches = [
+const matches: Array<{date?: string; time: string; court: string; a: string; b: string; live: boolean}> = [
   { time: "20:30", court: "Cancha 2", a: "Juan Pérez / Pedro Gómez", b: "Nicolás Ruiz / Lucas Fernández", live: true },
   { time: "21:00", court: "Cancha 1", a: "Carlos Díaz / Martín López", b: "Tomás Silva / Santiago Torres", live: false },
 ];
