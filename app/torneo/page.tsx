@@ -229,7 +229,7 @@ export default function TorneoCentral() {
           <div className={styles.panel}><div className="eyebrow">CUADRO ATP</div><h2>Quién sigue</h2><p className={styles.lead}>El cuadro se actualiza con los ganadores de cada cruce.</p><div className={styles.publicBracket}>
             {(liveKnockout?.rounds || []).map((round:any[], ri:number) => (
               <div className={styles.publicRoundColumn} key={ri}>
-                <strong>{ri === 0 ? "CUARTOS" : ri === 1 ? "SEMIS" : ri === 2 ? "FINAL" : `RONDA ${ri + 1}`}</strong>
+                <strong>{(liveKnockout?.rounds?.length === 4 ? ["OCTAVOS","CUARTOS","SEMIS","FINAL"] : liveKnockout?.rounds?.length === 3 ? ["CUARTOS","SEMIS","FINAL"] : ["SEMIS","FINAL"])[ri] || `RONDA ${ri + 1}`}</strong>
                 {round.map((m:any, mi:number) => (
                   <div className={styles.publicMatch} key={mi}>
                     <span>{m.a?.name || "Esperando rival"} <b>{m.scoreA > 0 || m.scoreB > 0 ? m.scoreA : ""}</b></span>
