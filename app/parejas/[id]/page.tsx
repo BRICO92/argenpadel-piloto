@@ -5,6 +5,7 @@ import { ArrowLeft, Trophy, Users, Share2, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
+import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 
 const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
@@ -51,7 +52,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
         });
         const pairName=(pid:number)=>state.fixture.pairs.find((x:any)=>Number(x.id)===pid)?.name || `Pareja ${pid}`;
         setPair({name:p.name,category:state.tournament?.category ? `${state.tournament.category} · Masculino` : "6ta · Masculino",members:String(p.name).split("/").map((x:string)=>x.trim())});
-        const allRows = pairIds.map((pid:number) => { const pResults = results.filter((r:any)=>Number(r.pairA)===pid || Number(r.pairB)===pid); const winsPid = pResults.filter((r:any)=>(Number(r.pairA)===pid && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===pid && Number(r.scoreB)>Number(r.scoreA))).length; const ptsPid = pResults.reduce((n:number,r:any)=>n + (Number(r.pairA)===pid ? Number(r.scoreA||0) : Number(r.scoreB||0)),0) + winsPid*3; return {id:pid,pts:ptsPid,wins:winsPid}; }).sort((a:any,b:any)=>b.pts-a.pts || b.wins-a.wins); setRank((allRows.findIndex((x:any)=>x.id===id)+1)||1); const schedule = Array.isArray(state?.schedule) ? state.schedule : []; const next = schedule.filter((m:any)=>m.status!=="FINALIZADO" && (Number(m.aId)===id || Number(m.bId)===id)).sort((a:any,b:any)=>(String(a.date||"")+String(a.time||"")).localeCompare(String(b.date||"")+String(b.time||"")))[0]; setNextMatch(next||null); setStats({wins,losses:played.length-wins,meetings:played.length,points,form,padelIQ:iq?.rating ?? 1500,lastChange:iq?.lastChange ?? 0});
+        const allRows = buildTournamentRanking(pairIds.map((pid:number)=>({id:pid,name:pairName(pid)})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status}))); setRank((allRows.findIndex((x:any)=>x.id===id)+1)||1); const schedule = Array.isArray(state?.schedule) ? state.schedule : []; const next = schedule.filter((m:any)=>m.status!=="FINALIZADO" && (Number(m.aId)===id || Number(m.bId)===id)).sort((a:any,b:any)=>(String(a.date||"")+String(a.time||"")).localeCompare(String(b.date||"")+String(b.time||"")))[0]; setNextMatch(next||null); setStats({wins,losses:played.length-wins,meetings:played.length,points,form,padelIQ:iq?.rating ?? 1500,lastChange:iq?.lastChange ?? 0});
         setRivalries(groups.sort((a,b)=>b.matches.length-a.matches.length).map(g=>({...g,name:pairName(g.rival),last:g.matches[g.matches.length-1]})));
       } catch {}
     })();
