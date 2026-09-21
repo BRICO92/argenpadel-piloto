@@ -33,7 +33,8 @@ const menu = [
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
   const [livePairs, setLivePairs] = useState<Array<any>>(pairs);
-  const [liveMatches, setLiveMatches] = useState<Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; source?: "CLASIFICACION"|"CUADRO"}>>(matches);
+  const [liveMatches, setLiveMatches] = useState<Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: "CLASIFICACION"|"CUADRO"}>>(matches);
+  const [liveResults, setLiveResults] = useState<Array<any>>([]);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
   const [liveTournament, setLiveTournament] = useState<any>(null);
   const [liveChampion, setLiveChampion] = useState<any>(null);
@@ -58,6 +59,7 @@ export default function TorneoCentral() {
         if (state.tournament) setLiveTournament(state.tournament);
         const fixturePairs = state.fixture?.pairs || [];
         const results = Array.isArray(state.results) ? state.results : [];
+        setLiveResults(results.filter((r:any) => r.status === "FINALIZADO").slice().sort((a:any,b:any) => Number(b.id||0)-Number(a.id||0)).slice(0,6));
 
         if (fixturePairs.length) {
           const players = fixturePairs.flatMap((p:any) =>
@@ -138,6 +140,7 @@ export default function TorneoCentral() {
             a:m.a || pairName(m.aId,"Pareja A"),
             b:m.b || pairName(m.bId,"Pareja B"),
             live:m.status === "EN_JUEGO",
+            status:m.status || (m.date && m.time ? "PROGRAMADO" : "PENDIENTE"),
             source:m.source
           })));
         }
@@ -222,7 +225,7 @@ export default function TorneoCentral() {
         </div>
       </section>}
 
-      {active === "partidos" && <section className={styles.content}><div className={styles.panel}><div className="eyebrow">PARTIDOS</div><h2>Ahora y próximos</h2><p className={styles.lead}>Entrá acá cuando quieras saber qué pareja juega, a qué hora y en qué cancha.</p>{liveMatches.map((m, i) => <div className={styles.fullMatch} key={i}><div><b>{m.time}</b><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><div><strong>{m.a}</strong><small>vs</small><strong>{m.b}</strong></div>{m.live ? <Link href={m.source === "CUADRO" ? `/cuadro?match=${m.id || ""}` : `/etapa-clasificacion?match=${m.id || ""}`} className={styles.primary}>Ver en vivo</Link> : <Link href="/mesa" className={styles.secondary}>Ver agenda</Link>}</div>)}</div></section>}
+      {active === "partidos" && <section className={styles.content}><div className={styles.panel}><div className="eyebrow">PARTIDOS</div><h2>Ahora y próximos</h2><p className={styles.lead}>Entrá acá cuando quieras saber qué pareja juega, a qué hora y en qué cancha.</p>{liveMatches.map((m, i) => <div className={styles.fullMatch} key={i}><div><b>{m.time}</b><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><div><strong>{m.a}</strong><small>vs</small><strong>{m.b}</strong></div><span className={m.status === "EN_JUEGO" ? styles.liveTag : styles.scheduled}>{m.status === "EN_JUEGO" ? "EN VIVO" : m.status === "PROGRAMADO" ? "PROGRAMADO" : "PENDIENTE"}</span>{m.live ? <Link href={m.source === "CUADRO" ? `/cuadro?match=${m.id || ""}` : `/etapa-clasificacion?match=${m.id || ""}`} className={styles.primary}>Ver en vivo</Link> : <Link href="/mesa" className={styles.secondary}>Ver agenda</Link>}</div>)}</div><div className={styles.panel}><div className="eyebrow">HISTORIAL</div><h2>Últimos resultados</h2>{liveResults.length ? liveResults.map((r:any,i:number) => <div className={styles.fullMatch} key={i}><div><b>Finalizado</b><span>{r.tbA !== undefined && r.tbB !== undefined ? `Super tie-break ${r.tbA}-${r.tbB}` : "Resultado oficial"}</span></div><div><strong>{r.pairA}</strong><span>{r.scoreA} — {r.scoreB}</span><strong>{r.pairB}</strong></div><span className={styles.scheduled}>FINALIZADO</span></div>) : <p className={styles.lead}>Todavía no hay resultados finalizados para mostrar.</p>}</div></section>}
 
       {active === "clasificacion" && <section className={styles.content}>
         <div className={styles.columns}>
