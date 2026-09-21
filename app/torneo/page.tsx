@@ -59,9 +59,9 @@ export default function TorneoCentral() {
             return {...p, pts, wins, losses, played};
           }).sort((a:any,b:any) => b.pts-a.pts || b.wins-a.wins);
           setLivePairs(stats.map((p:any,i:number) => {
-            const form = played.slice().sort((a:any,b:any) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r:any) => ((r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)) ? "V" : "P");
+            const form = p.played.slice().sort((a:any,b:any) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r:any) => ((r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)) ? "V" : "P");
             return {id:p.id,name:p.name,pos:i+1,pts:p.pts,record:`${p.wins} ganados · ${p.losses} perdidos`,form};
-          })));
+          }));
         }
         if (state.knockout?.rounds) setLiveKnockout(state.knockout);
         const schedule = Array.isArray(state.schedule) ? state.schedule : [];
