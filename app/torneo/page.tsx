@@ -34,6 +34,7 @@ export default function TorneoCentral() {
   const [liveMatches, setLiveMatches] = useState(matches);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
   const [liveTournament, setLiveTournament] = useState<any>(null);
+  const [liveChampion, setLiveChampion] = useState<any>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,7 +66,10 @@ export default function TorneoCentral() {
             return {id:p.id,name:p.name,pos:i+1,pts:p.pts,record:`${p.wins} ganados · ${p.losses} perdidos`,form};
           }));
         }
-        if (state.knockout?.rounds) setLiveKnockout(state.knockout);
+        if (state.knockout?.rounds) {
+          setLiveKnockout(state.knockout);
+          setLiveChampion(state.knockout.champion || null);
+        }
         const schedule = Array.isArray(state.schedule) ? state.schedule : [];
         const upcoming = schedule.filter((s:any) => s.status !== "FINALIZADO").slice(0,4);
         if (upcoming.length) {
@@ -105,7 +109,7 @@ export default function TorneoCentral() {
           <div className={styles.meta}>
             <span><CalendarDays size={15} /> {liveTournament?.date || "Fecha del torneo pendiente"}</span>
             <span><MapPin size={15} /> {liveTournament?.club || "Club Central"}{liveTournament?.city ? ` · ${liveTournament.city}` : ""}</span>
-            <span className={styles.status}><Radio size={14} /> {liveTournament?.status || (liveKnockout?.closed ? "FINALIZADO" : "EN JUEGO")}</span>
+            <span className={styles.status}><Radio size={14} /> {liveKnockout?.closed || liveChampion ? "FINALIZADO" : (liveTournament?.status || "EN JUEGO")}</span>
           </div>
         </div>
         <div className={styles.nextMatch}>
@@ -115,6 +119,7 @@ export default function TorneoCentral() {
           <small>vs {liveMatches[0]?.b || "Rival pendiente"}</small>
           <Link href={liveMatches[0]?.live ? "/etapa-clasificacion" : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
         </div>
+        {liveChampion && <div className={styles.championCard}><span>CAMPEONES</span><strong>{liveChampion.name}</strong><small>El torneo ya está finalizado.</small></div>}
       </section>
 
       <section className={styles.explainer} aria-label="Cómo funciona el torneo">
