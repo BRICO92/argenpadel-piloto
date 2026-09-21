@@ -18,7 +18,7 @@ const pairs = [
   { id: 4, name: "Tomás Silva / Santiago Torres", pos: 4, pts: 11, record: "2 ganados · 3 perdidos", form: ["V", "P", "P", "V", "P"] },
 ];
 
-const matches: Array<{date?: string; time: string; court: string; a: string; b: string; live: boolean}> = [
+const matches: Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; source?: "CLASIFICACION"|"CUADRO"}> = [
   { time: "20:30", court: "Cancha 2", a: "Juan Pérez / Pedro Gómez", b: "Nicolás Ruiz / Lucas Fernández", live: true },
   { time: "21:00", court: "Cancha 1", a: "Carlos Díaz / Martín López", b: "Tomás Silva / Santiago Torres", live: false },
 ];
@@ -33,7 +33,7 @@ const menu = [
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
   const [livePairs, setLivePairs] = useState<Array<any>>(pairs);
-  const [liveMatches, setLiveMatches] = useState<Array<{date?: string; time: string; court: string; a: string; b: string; live: boolean; source?: "CLASIFICACION"|"CUADRO"}>>(matches);
+  const [liveMatches, setLiveMatches] = useState<Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; source?: "CLASIFICACION"|"CUADRO"}>>(matches);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
   const [liveTournament, setLiveTournament] = useState<any>(null);
   const [liveChampion, setLiveChampion] = useState<any>(null);
@@ -131,12 +131,14 @@ export default function TorneoCentral() {
           .slice(0,4);
         if (upcoming.length) {
           setLiveMatches(upcoming.map((m:any) => ({
+            id:Number(m.id||0),
             time:m.time || "--:--",
             date:m.date || "",
             court:`Cancha ${m.court || "-"}`,
             a:m.a || pairName(m.aId,"Pareja A"),
             b:m.b || pairName(m.bId,"Pareja B"),
-            live:m.status === "EN_JUEGO"
+            live:m.status === "EN_JUEGO",
+            source:m.source
           })));
         }
       } catch {}
@@ -181,7 +183,7 @@ export default function TorneoCentral() {
           <b>{liveMatches[0]?.date ? `${liveMatches[0].date} · ` : ""}{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "20 min"}</b>
           <strong>{liveMatches[0]?.a || "Pareja pendiente"}</strong>
           <small>vs {liveMatches[0]?.b || "Rival pendiente"}</small>
-          <Link href={liveMatches[0]?.live ? (liveMatches[0]?.source === "CUADRO" ? "/cuadro" : "/etapa-clasificacion") : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
+          <Link href={liveMatches[0]?.live ? (liveMatches[0]?.source === "CUADRO" ? `/cuadro?match=${liveMatches[0]?.id || ""}` : `/etapa-clasificacion?match=${liveMatches[0]?.id || ""}`) : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
         </div>
         {liveChampion && <div className={styles.championCard}><span>CAMPEONES</span><strong>{liveChampion.name}</strong><small>El torneo ya está finalizado.</small></div>}
       </section>
