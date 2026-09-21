@@ -217,12 +217,12 @@ export default function TorneoCentral() {
           </section>
           <section className={styles.panel}>
             <div className={styles.panelHead}><div><div className="eyebrow">AHORA</div><h2>Qué se juega</h2></div><button type="button" onClick={() => setActive("partidos")}>Ver →</button></div>
-            {liveMatches.map((m, i) => <div className={styles.match} key={i}><div><strong>{m.time}</strong><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><p>{m.a}<br/><b>vs</b><br/>{m.b}</p>{m.live ? <Link href="/etapa-clasificacion" className={styles.liveTag}>EN VIVO</Link> : <span className={styles.scheduled}>SIGUIENTE</span>}</div>)}
+            {liveMatches.map((m, i) => <div className={styles.match} key={i}><div><strong>{m.time}</strong><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><p>{m.a}<br/><b>vs</b><br/>{m.b}</p>{m.live ? <Link href={m.source === "CUADRO" ? `/cuadro?match=${m.id || ""}` : `/etapa-clasificacion?match=${m.id || ""}`} className={styles.liveTag}>EN VIVO</Link> : <span className={styles.scheduled}>SIGUIENTE</span>}</div>)}
           </section>
         </div>
       </section>}
 
-      {active === "partidos" && <section className={styles.content}><div className={styles.panel}><div className="eyebrow">PARTIDOS</div><h2>Ahora y próximos</h2><p className={styles.lead}>Entrá acá cuando quieras saber qué pareja juega, a qué hora y en qué cancha.</p>{liveMatches.map((m, i) => <div className={styles.fullMatch} key={i}><div><b>{m.time}</b><span>{m.court} · 20 min</span></div><div><strong>{m.a}</strong><small>vs</small><strong>{m.b}</strong></div>{m.live ? <Link href="/etapa-clasificacion" className={styles.primary}>Ver en vivo</Link> : <button type="button" className={styles.secondary}>Ver detalle</button>}</div>)}</div></section>}
+      {active === "partidos" && <section className={styles.content}><div className={styles.panel}><div className="eyebrow">PARTIDOS</div><h2>Ahora y próximos</h2><p className={styles.lead}>Entrá acá cuando quieras saber qué pareja juega, a qué hora y en qué cancha.</p>{liveMatches.map((m, i) => <div className={styles.fullMatch} key={i}><div><b>{m.time}</b><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><div><strong>{m.a}</strong><small>vs</small><strong>{m.b}</strong></div>{m.live ? <Link href={m.source === "CUADRO" ? `/cuadro?match=${m.id || ""}` : `/etapa-clasificacion?match=${m.id || ""}`} className={styles.primary}>Ver en vivo</Link> : <Link href="/mesa" className={styles.secondary}>Ver agenda</Link>}</div>)}</div></section>}
 
       {active === "clasificacion" && <section className={styles.content}>
         <div className={styles.columns}>
