@@ -33,6 +33,7 @@ export default function TorneoCentral() {
   const [livePairs, setLivePairs] = useState(pairs);
   const [liveMatches, setLiveMatches] = useState(matches);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
+  const [liveTournament, setLiveTournament] = useState<any>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +49,7 @@ export default function TorneoCentral() {
           state = raw ? JSON.parse(raw) : null;
         }
         if (!state || cancelled) return;
+        if (state.tournament) setLiveTournament(state.tournament);
         const fixturePairs = state.fixture?.pairs || [];
         const results = Array.isArray(state.results) ? state.results : [];
         if (fixturePairs.length) {
@@ -97,21 +99,21 @@ export default function TorneoCentral() {
 
       <section className={styles.hero}>
         <div>
-          <div className="eyebrow">TORNEO · AMERICANO</div>
-          <h1>Americano 6ta <em>· Club Central</em></h1>
+          <div className="eyebrow">TORNEO · {liveTournament?.type || "AMERICANO"}</div>
+          <h1>{liveTournament?.name || "Americano 6ta"} <em>· {liveTournament?.club || "Club Central"}</em></h1>
           <p>Todo el torneo está ordenado en 4 lugares: inicio, partidos, clasificación y personas.</p>
           <div className={styles.meta}>
-            <span><CalendarDays size={15} /> Sábado 14 de septiembre</span>
-            <span><MapPin size={15} /> Club Central · Buenos Aires</span>
-            <span className={styles.status}><Radio size={14} /> EN JUEGO</span>
+            <span><CalendarDays size={15} /> {liveTournament?.date || "Fecha del torneo pendiente"}</span>
+            <span><MapPin size={15} /> {liveTournament?.club || "Club Central"}{liveTournament?.city ? ` · ${liveTournament.city}` : ""}</span>
+            <span className={styles.status}><Radio size={14} /> {liveTournament?.status || (liveKnockout?.closed ? "FINALIZADO" : "EN JUEGO")}</span>
           </div>
         </div>
         <div className={styles.nextMatch}>
           <span>AHORA / PRÓXIMO</span>
-          <b>20:30 · Cancha 2 · 20 min</b>
-          <strong>Juan / Pedro</strong>
-          <small>vs Nicolás / Lucas</small>
-          <Link href="/etapa-clasificacion" className={styles.liveButton}>Ver partido en vivo <ChevronRight size={16} /></Link>
+          <b>{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "20 min"}</b>
+          <strong>{liveMatches[0]?.a || "Pareja pendiente"}</strong>
+          <small>vs {liveMatches[0]?.b || "Rival pendiente"}</small>
+          <Link href={liveMatches[0]?.live ? "/etapa-clasificacion" : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
         </div>
       </section>
 
