@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Trophy, Users, Share2, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import { buildPadelIQState } from "../../../lib/padeliq-engine";
 
 const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
@@ -11,7 +12,7 @@ const fallback = {
 };
 export default function ParejaProfile({ params }: { params: { id: string } }) {
   const [pair, setPair] = useState<any>(fallback[params.id as keyof typeof fallback] ?? fallback["1"]);
-  const [stats, setStats] = useState({wins:0,losses:0,meetings:0,points:0,form:[] as string[]});
+  const [stats, setStats] = useState({wins:0,losses:0,meetings:0,points:0,form:[] as string[],padelIQ:1500,lastChange:0});
   const [rivalries, setRivalries] = useState<any[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -30,6 +31,9 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
         const p = state?.fixture?.pairs?.find((x:any) => Number(x.id) === id);
         const results = Array.isArray(state?.results) ? state.results.filter((r:any)=>r.status === "FINALIZADO") : [];
         if (!p || cancelled) return;
+        const pairIds = (state?.fixture?.pairs ?? []).map((x:any)=>Number(x.id)).filter((x:number)=>Number.isFinite(x));
+        const iqState = buildPadelIQState(pairIds, results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
+        const iq = iqState[String(id)];
         const played = results.filter((r:any)=>Number(r.pairA)===id || Number(r.pairB)===id);
         const wins = played.filter((r:any)=>(Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))).length;
         const points = played.reduce((n:number,r:any)=>n + (Number(r.pairA)===id ? Number(r.scoreA||0) : Number(r.scoreB||0)),0);
@@ -45,7 +49,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
         });
         const pairName=(pid:number)=>state.fixture.pairs.find((x:any)=>Number(x.id)===pid)?.name || `Pareja ${pid}`;
         setPair({name:p.name,category:state.tournament?.category ? `${state.tournament.category} · Masculino` : "6ta · Masculino",members:String(p.name).split("/").map((x:string)=>x.trim())});
-        setStats({wins,losses:played.length-wins,meetings:played.length,points,form});
+        setStats({wins,losses:played.length-wins,meetings:played.length,points,form,padelIQ:iq?.rating ?? 1500,lastChange:iq?.lastChange ?? 0});
         setRivalries(groups.sort((a,b)=>b.matches.length-a.matches.length).map(g=>({...g,name:pairName(g.rival),last:g.matches[g.matches.length-1]})));
       } catch {}
     })();
@@ -74,7 +78,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
       <div className="eyebrow">FICHA DE PAREJA · {pair.category}</div>
       <h1 style={{fontSize:"clamp(34px,6vw,62px)",lineHeight:1,margin:"8px 0 12px"}}>{pair.name}</h1>
       <p className="muted">La pareja tiene identidad propia. Su historial queda separado del PadelIQ individual de cada jugador.</p>
-      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:16}}><span className="badge">Ranking #{Number(params.id)}</span><span className="badge">{1500} PadelIQ</span><span className="badge">{stats.points} puntos CAP</span></div>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:16}}><span className="badge">Ranking #{Number(params.id)}</span><span className="badge">{stats.padelIQ} PadelIQ</span>{stats.lastChange !== 0 && <span className="badge">{stats.lastChange > 0 ? "+" : ""}{stats.lastChange} último cambio</span>}<span className="badge">{stats.points} puntos CAP</span></div>
     </section>
 
     <section style={{maxWidth:1120,margin:"18px auto",display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:10}}>
