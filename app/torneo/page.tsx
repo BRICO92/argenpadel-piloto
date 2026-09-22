@@ -121,6 +121,25 @@ export default function TorneoCentral() {
         if (state.knockout?.rounds) {
           setLiveKnockout(state.knockout);
           setLiveChampion(state.knockout.champion || null);
+          const knockoutResults = state.knockout.rounds.flatMap((round:any[], ri:number) =>
+            round.filter((m:any) => m?.winner && m?.a && m?.b).map((m:any, mi:number) => ({
+              id:1000000 + ri * 100 + mi,
+              pairA:Number(m.a.id),
+              pairB:Number(m.b.id),
+              scoreA:Number(m.scoreA || 0),
+              scoreB:Number(m.scoreB || 0),
+              tbA:m.tbA,
+              tbB:m.tbB,
+              status:"FINALIZADO",
+              stage:ri + 1,
+              knockout:true
+            }))
+          );
+          setLiveResults([
+            ...knockoutResults,
+            ...results.filter((r:any) => r.status === "FINALIZADO")
+              .slice().sort((a:any,b:any) => Number(b.id||0)-Number(a.id||0))
+          ].slice(0,8));
         }
         const schedule = Array.isArray(state.schedule) ? state.schedule : [];
         const pairName = (id:number | undefined, fallback:string) => {
