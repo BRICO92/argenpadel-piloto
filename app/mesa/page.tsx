@@ -24,7 +24,8 @@ export default function Mesa(){
  const [rain,setRain]=useState(false);
  const [viewDate,setViewDate]=useState("");
  const [now,setNow]=useState(Date.now());
- const [duration,setDuration]=useState(30);\n const [suggestion,setSuggestion]=useState<{matchId:number;date:string;time:string;court:number}|null>(null);
+ const [duration,setDuration]=useState(30);
+ const [suggestion,setSuggestion]=useState<{matchId:number;date:string;time:string;court:number}|null>(null);
  const scheduledStatus=(m:Match)=>{
   if(m.status==="FINALIZADO")return "FINALIZADO" as const;
   if(!m.date||!m.time)return "PENDIENTE" as const;
