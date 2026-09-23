@@ -42,9 +42,14 @@ export default function Cuadro(){
  const notifyResultAndNext=(m:{a:Player|null;b:Player|null;scoreA:number;scoreB:number;winner:number|null},next:{a:Player|null;b:Player|null;schedule:any}|null)=>{
   if(!next?.schedule||!m.a||!m.b||m.winner===null)return;
   const winner=m.winner===m.a.id?m.a:m.b;
-  const rival=m.winner===m.a.id?m.b:m.a;
   const s=next.schedule;
-  const lines=[\"🎾 ARGENPADEL\",\"Resultado confirmado: "+m.a.name+\" \"+m.scoreA+\" — \"+m.scoreB+\" \"+m.b.name,\"Ganador: "+winner.name,\"Próximo desafío: "+next.a?.name+\" vs \"+next.b?.name,\"📅 "+s.date+\" · ⏰ "+s.time+\" · Cancha "+s.court];
+  const lines=[
+   "🎾 ARGENPADEL",
+   `Resultado confirmado: ${m.a.name} ${m.scoreA} — ${m.scoreB} ${m.b.name}`,
+   `Ganador: ${winner.name}`,
+   `Próximo desafío: ${next.a?.name} vs ${next.b?.name}`,
+   `📅 ${s.date} · ⏰ ${s.time} · Cancha ${s.court}`
+  ];
   window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("\\n"))}`,"_blank");
  };
 
