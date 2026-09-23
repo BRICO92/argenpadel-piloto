@@ -18,18 +18,22 @@ const slots=["14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"];
 
 export default function Mesa(){
  const [matches,setMatches]=useState<Match[]>(fallback);
- const [courts,setCourts]=useState(4);\n const [courtNames,setCourtNames]=useState<string[]>([]);
+ const [courts,setCourts]=useState(4);
+ const [courtNames,setCourtNames]=useState<string[]>([]);
  const [dragged,setDragged]=useState<number|null>(null);
  const [rain,setRain]=useState(false);
  const [viewDate,setViewDate]=useState("");
- const [now,setNow]=useState(Date.now());\n const [duration,setDuration]=useState(30);
+ const [now,setNow]=useState(Date.now());
+ const [duration,setDuration]=useState(30);
  const scheduledStatus=(m:Match)=>{
   if(m.status==="FINALIZADO")return "FINALIZADO" as const;
   if(!m.date||!m.time)return "PENDIENTE" as const;
   const start=new Date(`${m.date}T${m.time}:00`).getTime();
   return Number.isFinite(start)&&start<=now?"EN_JUEGO" as const:"PROGRAMADO" as const;
  };
- const courtLabel=(court:number)=>courtNames[court-1]||`Cancha ${court}`;\n const suggestedSlot=(target:Match)=>{const d=new Date();let baseDate=today();const configuredDuration=duration||30;const startMinutes=d.getHours()*60+d.getMinutes();let start=Math.ceil(startMinutes/configuredDuration)*configuredDuration;for(let dayOffset=0;dayOffset<7;dayOffset++){const date=new Date(d);date.setDate(d.getDate()+dayOffset);const dateKey=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;let first=dayOffset===0?start:8*60;for(let minutes=first;minutes<=23*60;minutes+=configuredDuration){const hh=String(Math.floor(minutes/60)).padStart(2,"0");const mm=String(minutes%60).padStart(2,"0");const time=`${hh}:${mm}`;const freeCourt=Array.from({length:courts},(_,i)=>i+1).find(c=>!matches.some(m=>m.id!==target.id&&m.date===dateKey&&m.time===time&&m.court===c));if(freeCourt)return {date:dateKey,time,court:freeCourt};}}return null;};\n const statusLabel=(m:Match)=>{
+ const courtLabel=(court:number)=>courtNames[court-1]||`Cancha ${court}`;
+ const suggestedSlot=(target:Match)=>{const d=new Date();let baseDate=today();const configuredDuration=duration||30;const startMinutes=d.getHours()*60+d.getMinutes();let start=Math.ceil(startMinutes/configuredDuration)*configuredDuration;for(let dayOffset=0;dayOffset<7;dayOffset++){const date=new Date(d);date.setDate(d.getDate()+dayOffset);const dateKey=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;let first=dayOffset===0?start:8*60;for(let minutes=first;minutes<=23*60;minutes+=configuredDuration){const hh=String(Math.floor(minutes/60)).padStart(2,"0");const mm=String(minutes%60).padStart(2,"0");const time=`${hh}:${mm}`;const freeCourt=Array.from({length:courts},(_,i)=>i+1).find(c=>!matches.some(m=>m.id!==target.id&&m.date===dateKey&&m.time===time&&m.court===c));if(freeCourt)return {date:dateKey,time,court:freeCourt};}}return null;};
+ const statusLabel=(m:Match)=>{
   const status=scheduledStatus(m);
   return status==="FINALIZADO"?"FINALIZADO":status==="EN_JUEGO"?"EN JUEGO":status==="PROGRAMADO"?"A JUGAR":"PENDIENTE DE PROGRAMAR";
  };
@@ -54,7 +58,8 @@ export default function Mesa(){
  const conflicts=useMemo(()=>{const courtKeys=new Set<string>();const pairKeys=new Set<string>();const bad=new Set<string>();matches.forEach(m=>{if(!m.date||!m.time)return;const courtKey=`${m.date}|${m.time}|${m.court}`;const pairKey=`${m.date}|${m.time}|${[m.aId??m.a,m.bId??m.b].sort().join("|")}`;if(courtKeys.has(courtKey)||pairKeys.has(pairKey))bad.add(`${m.date}|${m.time}`);courtKeys.add(courtKey);pairKeys.add(pairKey)});return bad},[matches]);
  const move=(id:number,time:string,court:number)=>{setMatches(current=>{const target=current.find(m=>m.id===id);if(!target||scheduledStatus(target)==="FINALIZADO")return current;const clash=current.find(m=>m.id!==id&&m.date===target.date&&m.time===time&&m.court===court);if(clash)return current;const updated={...target,time,court};const next=current.map(m=>m.id===id?{...updated,status:scheduledStatus(updated)}:m);persistSchedule(next);return next});setDragged(null)};
  const editMatch=(id:number,patch:Partial<Match>)=>{setMatches(current=>{const target=current.find(m=>m.id===id);if(!target||scheduledStatus(target)==="FINALIZADO")return current;const nextMatch={...target,...patch};const clash=current.find(m=>m.id!==id&&m.date===nextMatch.date&&m.time===nextMatch.time&&m.court===nextMatch.court);if(clash)return current;const next=current.map(m=>m.id===id?{...nextMatch,status:scheduledStatus(nextMatch)}:m);persistSchedule(next);return next})};
- const notify=(m:Match,kind:"PROGRAMADO"|"CAMBIO"|"LLUVIA"|"RESULTADO"="PROGRAMADO")=>{const lines=kind==="CAMBIO"?[`🎾 ARGENPADEL`,`Cambio de programación: ${m.a} vs ${m.b}`,`${m.date} · Cancha ${m.court} · ${m.time}`]:kind==="LLUVIA"?[`🌧️ ARGENPADEL`,`Reprogramación por lluvia: ${m.a} vs ${m.b}`,`Nuevo horario: ${m.date} · Cancha ${m.court} · ${m.time}`]:kind==="RESULTADO"?[`🎾 ARGENPADEL`,`Próximo desafío: ${m.a} vs ${m.b}`,`${m.date} · Cancha ${m.court} · ${m.time}`]:[`🎾 ARGENPADEL`,`Partido programado: ${m.a} vs ${m.b}`,`${m.date} · Cancha ${m.court} · ${m.time}`];window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`,"_blank")};
+ const notify=(m:Match,kind:"PROGRAMADO"|"CAMBIO"|"LLUVIA"|"RESULTADO"="PROGRAMADO")=>{const lines=kind==="CAMBIO"?[`🎾 ARGENPADEL`,`Cambio de programación: ${m.a} vs ${m.b}`,`${m.date} · Cancha ${m.court} · ${m.time}`]:kind==="LLUVIA"?[`🌧️ ARGENPADEL`,`Reprogramación por lluvia: ${m.a} vs ${m.b}`,`Nuevo horario: ${m.date} · Cancha ${m.court} · ${m.time}`]:kind==="RESULTADO"?[`🎾 ARGENPADEL`,`Próximo desafío: ${m.a} vs ${m.b}`,`${m.date} · Cancha ${m.court} · ${m.time}`]:[`🎾 ARGENPADEL`,`Partido programado: ${m.a} vs ${m.b}`,`${m.date} · Cancha ${m.court} · ${m.time}`];window.open(`https://wa.me/?text=${encodeURIComponent(lines.join("
+"))}`,"_blank")};
  return <main style={{minHeight:"100vh",background:"#081316",color:"#eef7f5",padding:"24px",fontFamily:"Arial, sans-serif"}}>
   <header style={{maxWidth:1180,margin:"0 auto 24px",display:"flex",alignItems:"center",justifyContent:"space-between",gap:16}}><Link href="/americano" style={{color:"#b7c9c8",textDecoration:"none",display:"flex",gap:7,alignItems:"center"}}><ArrowLeft size={17}/> Volver al torneo</Link><div style={{fontWeight:900,letterSpacing:1}}><Trophy size={19} style={{verticalAlign:"middle"}}/> ARGEN<span style={{opacity:.65}}>PADEL</span></div><Link href="/etapa-clasificacion" style={{color:"#dce9e7"}}>Resultados →</Link></header>
   <section style={{maxWidth:1180,margin:"0 auto"}}>
