@@ -39,7 +39,7 @@ export default function Home() {
   useEffect(()=>{if(activePhotos.length<2)return;const timer=window.setInterval(()=>setPhotoIndex(index=>index+1),3500);return()=>window.clearInterval(timer)},[activePhotos.length,activeCategory]);
   const vote=()=>{const normalized=email.trim().toLowerCase();if(!normalized||!pair)return;const key="argenpadel-public-vote-demo";const used=JSON.parse(localStorage.getItem(key)||"[]") as string[];if(used.includes(normalized)){setVoted(true);return}localStorage.setItem(key,JSON.stringify([...used,normalized]));setVoted(true)};
   return <main className="apHome">
-    <header className="apTop"><Link href="/" className="apLogo"><Trophy size={23}/> ARGEN<span>PADEL</span></Link><div className="apTopActions"><Link href="/buscar" className="apIconBtn" aria-label="Buscar jugadores"><Search size={18}/></Link><Link href="/nuevo-torneo" className="apAdminBtn"><ShieldCheck size={16}/> Administración</Link></div></header>
+    <header className="apTop"><Link href="/" className="apLogo"><Trophy size={23}/> ARGEN<span>PADEL</span></Link><div className="apTopActions"><Link href="/buscar" className="apIconBtn" aria-label="Buscar jugadores"><Search size={18}/></Link><Link href="/administracion" className="apAdminBtn"><ShieldCheck size={16}/> Administración</Link></div></header>
     <div className="apContainer">
       <section className="apPhotoCarousel">
         <img key={activePhoto} src={activePhoto} alt={galleryLabels[activeCategory]}/>
