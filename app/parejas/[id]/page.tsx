@@ -70,14 +70,14 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     } catch {}
   };
 
-  return <main style={{minHeight:"100vh",padding:"22px 5vw 40px",background:"#f7f8f5",color:"#17201d"}}>
+  return <main style={{minHeight:"100vh",padding:"22px 5vw 40px",background:"#071522",color:"#eef6ff"}}>
     <header style={{maxWidth:1120,margin:"auto",display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
-      <Link href="/torneo" style={{display:"flex",gap:7,alignItems:"center",color:"inherit",textDecoration:"none",fontWeight:800}}><ArrowLeft size={17}/> Volver al torneo</Link>
+      <Link href="/torneo" style={{display:"flex",gap:7,alignItems:"center",color:"#dceeff",textDecoration:"none",fontWeight:800}}><ArrowLeft size={17}/> Volver al torneo</Link>
       <div className="brand"><Trophy size={22}/> ARGEN<span>PADEL</span></div>
       <button type="button" className="secondary" onClick={share}><Share2 size={16}/> Compartir</button>
     </header>
 
-    <section style={{maxWidth:1120,margin:"35px auto 18px",background:"white",border:"1px solid #e1e5e2",borderRadius:22,padding:28}}>
+    <section style={{maxWidth:1120,margin:"35px auto 18px",background:"#0a1c2c",border:"1px solid #245477",borderRadius:22,padding:28}}>
       <div className="eyebrow">FICHA DE PAREJA · {pair.category}</div>
       <h1 style={{fontSize:"clamp(34px,6vw,62px)",lineHeight:1,margin:"8px 0 12px"}}>{pair.name}</h1>
       <p className="muted">La pareja tiene identidad propia. Su historial queda separado del PadelIQ individual de cada jugador.</p>
@@ -89,8 +89,8 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     </section>
 
     <section style={{maxWidth:1120,margin:"18px auto",display:"grid",gridTemplateColumns:"1fr 1fr",gap:18}}>
-      <div className="panel" style={{margin:0}}><div className="eyebrow">MIEMBROS</div><h2>Los dos jugadores</h2>{pair.members.map((member:string,i:number)=><Link href={`/jugadores/${params.id}-${i}`} key={member} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 0",borderTop:"1px solid #edf0ee",textDecoration:"none",color:"inherit"}}><span style={{width:42,height:42,borderRadius:"50%",background:"#e8ece9",display:"grid",placeItems:"center",fontWeight:900}}>{member.split(" ").map(x=>x[0]).join("")}</span><strong style={{flex:1}}>{member}</strong><ChevronRight size={16}/></Link>)}</div>
-      <div className="panel" style={{margin:0}}><div className="eyebrow">FORMA RECIENTE</div><h2>Últimos 5 partidos</h2><div style={{display:"flex",gap:8,margin:"18px 0"}}>{stats.form.map((v,i)=><span key={i} style={{width:42,height:42,borderRadius:"50%",display:"grid",placeItems:"center",fontWeight:900,background:v==="V"?"#dfe9e2":"#f0e2e0"}}>{v}</span>)}</div><p className="muted">La racha acompaña al ranking y ayuda a entender el momento actual de la dupla.</p></div>
+      <div className="panel" style={{margin:0}}><div className="eyebrow">MIEMBROS</div><h2>Los dos jugadores</h2>{pair.members.map((member:string,i:number)=><Link href={`/jugadores/${params.id}-${i}`} key={member} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 0",borderTop:"1px solid #edf0ee",textDecoration:"none",color:"inherit"}}><span style={{width:42,height:42,borderRadius:"50%",background:"#12314a",color:"#e8f5ff",display:"grid",placeItems:"center",fontWeight:900}}>{member.split(" ").map(x=>x[0]).join("")}</span><strong style={{flex:1}}>{member}</strong><ChevronRight size={16}/></Link>)}</div>
+      <div className="panel" style={{margin:0}}><div className="eyebrow">FORMA RECIENTE</div><h2>Últimos 5 partidos</h2><div style={{display:"flex",gap:8,margin:"18px 0"}}>{stats.form.map((v,i)=><span key={i} style={{width:42,height:42,borderRadius:"50%",display:"grid",placeItems:"center",fontWeight:900,background:v==="V"?"#14533b":"#6a2b32",color:"#ffffff"}}>{v}</span>)}</div><p className="muted">La racha acompaña al ranking y ayuda a entender el momento actual de la dupla.</p></div>
     </section>
 
     <section style={{maxWidth:1120,margin:"18px auto",display:"grid",gridTemplateColumns:"1.2fr .8fr",gap:18}}>
@@ -98,6 +98,6 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
       <div className="panel" style={{margin:0}}><div className="eyebrow">PRÓXIMO</div><h2>Partido</h2>{nextMatch ? <><strong style={{display:"block",fontSize:19}}>{nextMatch.a} vs {nextMatch.b}</strong><p className="muted">{nextMatch.date || "Fecha pendiente"} · {nextMatch.time || "Hora pendiente"} · Cancha {nextMatch.court || "—"}</p></> : <p className="muted">Todavía no hay un cruce programado para esta pareja.</p>}<Link href="/mesa" className="primary" style={{marginTop:8}}>Abrir agenda <ChevronRight size={16}/></Link></div>
     </section>
 
-    <footer style={{maxWidth:1120,margin:"28px auto 0",textAlign:"center",fontSize:11,color:"#8a938e"}}>ARGENPADEL · Ficha de pareja · PadelIQ + ranking + H2H + forma + títulos</footer>
+    <footer style={{maxWidth:1120,margin:"28px auto 0",textAlign:"center",fontSize:11,color:"#86a0b5"}}>ARGENPADEL · Ficha de pareja · PadelIQ + ranking + H2H + forma + títulos</footer>
   </main>;
 }
