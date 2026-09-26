@@ -46,7 +46,7 @@ export default function EtapaClasificacion(){
    window.alert("No se pudo consultar el estado del torneo. No se guardó el resultado.");
    return;
   }
-  const scheduled=schedule.find((m:any)=>Number(m.id)===Number(current.id));
+  const scheduled=schedule.find((m:any)=>m.source!=="CUADRO"&&((Number(m.aId)===Number(current.pairA)&&Number(m.bId)===Number(current.pairB))||(Number(m.aId)===Number(current.pairB)&&Number(m.bId)===Number(current.pairA))||(m.aId===undefined&&m.bId===undefined&&Number(m.id)===Number(current.id))));
   if(!scheduled){window.alert("Primero programá este partido en Mesa: fecha, hora y cancha.");return;}
   if(current.status!=="FINALIZADO"&&scheduled.status!=="EN_JUEGO"){window.alert("Primero iniciá el partido desde Mesa.");return;}
   if(current.status==="FINALIZADO"&&scheduled.status!=="FINALIZADO"){window.alert("Este partido debe figurar como finalizado en Mesa antes de corregirlo.");return;}
@@ -57,7 +57,7 @@ export default function EtapaClasificacion(){
   const allResults:SavedResult[]=[...existingResults.filter((r:SavedResult)=>r.id!==result.id),result];
   const pairIds=[...new Set(duels.flatMap(d=>[d.pairA,d.pairB]))];
   const iq=buildPadelIQState(pairIds,allResults);
-  const nextSchedule=schedule.map((m:any)=>Number(m.id)===Number(result.id)?{...m,status:"FINALIZADO"}:m);
+  const nextSchedule=schedule.map((m:any)=>m.source!=="CUADRO"&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA))||(m.aId===undefined&&m.bId===undefined&&Number(m.id)===Number(result.id)))?{...m,status:"FINALIZADO"}:m);
   const updatedAt=new Date().toISOString();
   const nextTournamentState={...tournamentState,version:1,phase:allResults.length>=duels.length?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
   try{
