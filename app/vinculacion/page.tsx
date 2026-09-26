@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import Link from "next/link";
 import { ArrowLeft, Trophy, UserPlus, Users, Check, ChevronRight, Share2, ExternalLink, Search, UserRoundPlus, CircleCheck } from "lucide-react";
 import styles from "./vinculacion.module.css";
+import TournamentFlow from "../components/TournamentFlow";
 
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA"; type Player={id:number,name:string,level:string,hand:string,age:number,phone:string,email:string,instagram:string,facebook:string}; type KitColor="BLANCO"|"NEGRO"|"AZUL"|"ROJO"; const kitColors:KitColor[]=["BLANCO","NEGRO","AZUL","ROJO"];
 
@@ -43,7 +44,8 @@ export default function Vinculacion(){
 
  return <main className={styles.page}>
   <header className={styles.pageHeader}><Link href="/nuevo-torneo" className={styles.back}><ArrowLeft size={18}/> Configuración</Link><div className={styles.brand}><Trophy size={23}/> ARGEN<span>PADEL</span></div><span className={styles.step}>02 · INSCRIBIR JUGADORES</span></header>
-  <section className={styles.hero}><div><div className="eyebrow">NUEVO TORNEO · PASO 2</div><h1>Inscribir <em>jugadores</em></h1><p>El administrador busca una ficha existente y la incorpora al torneo. No hace falta crear una cuenta nueva.</p></div><div className={styles.counter}><Users/><b>{pairs.length}/{pairCount}</b><span>parejas listas</span></div></section>
+  <TournamentFlow current="participantes" />
+ <section className={styles.hero}><div><div className="eyebrow">NUEVO TORNEO · PASO 2</div><h1>Inscribir <em>jugadores</em></h1><p>El administrador busca una ficha existente y la incorpora al torneo. No hace falta crear una cuenta nueva.</p></div><div className={styles.counter}><Users/><b>{pairs.length}/{pairCount}</b><span>parejas listas</span></div></section>
   <div className={styles.layout}>
    <section className={styles.panel}>
     <div className={styles.head}><div><div className="eyebrow">FICHAS EXISTENTES</div><h2>Buscar e inscribir</h2></div><span>{paid.length}/{playerCapacity} inscriptos</span></div>
