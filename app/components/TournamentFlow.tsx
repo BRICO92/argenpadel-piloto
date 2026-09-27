@@ -6,9 +6,8 @@ const steps=[
  {id:"participantes",label:"2. Participantes",href:"/vinculacion"},
  {id:"fixture",label:"3. Fixture",href:"/americano"},
  {id:"mesa",label:"4. Mesa de horarios",href:"/mesa"},
- {id:"resultados",label:"5. Resultados",href:"/etapa-clasificacion"},
+ {id:"resultados",label:"5. Resultados de clasificación",href:"/etapa-clasificacion"},
  {id:"cuadro",label:"6. Cuadro final",href:"/cuadro"},
- {id:"mesa-final",label:"7. Mesa de cuadro final",href:"/mesa-cuadro-final"},
 ];
 export default function TournamentFlow({current}:{current:string}){
  const index=steps.findIndex(s=>s.id===current);
