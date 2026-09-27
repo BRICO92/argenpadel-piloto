@@ -24,6 +24,20 @@ export default function TorneosGuardados(){
   if(!window.confirm("¿Abrir este torneo? Se guardará el estado del torneo actual y se recuperarán los datos guardados de "+item.name+". No se modificarán los datos del club ni las finanzas."))return;
   setBusy(item.id);setMessage("");
   try{
+   let registry:SavedTournament[]=[...items];
+   const activeConfig=(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"null")}catch{return null}})();
+   if(activeConfig?.id&&String(activeConfig.id)!==String(item.id)){
+    const activeId=String(activeConfig.id);
+    const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq","pilot_pairs_"+activeId];
+    const snapshot:Record<string,any>={};
+    if(supabase){const {data,error}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",stateKeys);if(error)throw error;(data||[]).forEach((row:any)=>snapshot[row.state_key]=row.data);}
+    const localMap:Record<string,string>={"pilot_fixture":"argenpadel-piloto-fixture","pilot_results":"argenpadel-piloto-results","pilot_schedule":"argenpadel-piloto-schedule","pilot_tournament_state":"argenpadel-piloto-tournament-state","pilot_knockout":"argenpadel-piloto-knockout","pilot_padeliq":"argenpadel-piloto-padeliq"};
+    for(const [key,localKey] of Object.entries(localMap)){if(snapshot[key]===undefined){try{const raw=localStorage.getItem(localKey);if(raw)snapshot[key]=raw?JSON.parse(raw):undefined;}catch{}}}
+    const currentEntry:SavedTournament={id:activeId,name:activeConfig.tournamentName||activeConfig.name||"Torneo activo",type:activeConfig.type,category:activeConfig.category,gender:activeConfig.gender,phase:snapshot.pilot_tournament_state?.phase||"EN CURSO",createdAt:activeConfig.createdAt||activeId,courts:activeConfig.courts,config:activeConfig,snapshot};
+    registry=registry.filter(x=>String(x.id)!==activeId).concat(currentEntry);
+    localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(registry));
+    if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"pilot_tournament_list",data:{tournaments:registry},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;}
+   }
    const snapshot=item.snapshot||{};
    const localKeys:Record<string,string>={"pilot_fixture":"argenpadel-piloto-fixture","pilot_results":"argenpadel-piloto-results","pilot_schedule":"argenpadel-piloto-schedule","pilot_tournament_state":"argenpadel-piloto-tournament-state","pilot_knockout":"argenpadel-piloto-knockout","pilot_padeliq":"argenpadel-piloto-padeliq"};
    for(const [stateKey,localKey] of Object.entries(localKeys)){const value=snapshot[stateKey];if(value!==undefined&&value!==null)localStorage.setItem(localKey,JSON.stringify(value));else localStorage.removeItem(localKey);}
