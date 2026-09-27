@@ -26,6 +26,7 @@ export default function TorneosGuardados(){
   try{
    let registry:SavedTournament[]=[...items];
    const activeConfig=(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"null")}catch{return null}})();
+   if(activeConfig?.id&&String(activeConfig.id)===String(item.id)){const state=(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state")||"{}")}catch{return {}}})();const fixture=(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-piloto-fixture")||"{}")}catch{return {}}})();window.location.href=state.knockout?.rounds?.length?"/cuadro":fixture.rounds?.length?"/mesa":activeConfig.type==="AMERICANO"||activeConfig.type==="SUMA"?"/vinculacion":"/cap";return;}
    if(activeConfig?.id&&String(activeConfig.id)!==String(item.id)){
     const activeId=String(activeConfig.id);
     const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq","pilot_pairs_"+activeId];
