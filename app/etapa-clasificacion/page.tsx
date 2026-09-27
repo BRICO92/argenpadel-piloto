@@ -48,7 +48,6 @@ export default function EtapaClasificacion(){
    return;
   }
   const scheduled=schedule.find((m:any)=>m.source!=="CUADRO"&&((Number(m.aId)===Number(current.pairA)&&Number(m.bId)===Number(current.pairB))||(Number(m.aId)===Number(current.pairB)&&Number(m.bId)===Number(current.pairA))||(m.aId===undefined&&m.bId===undefined&&Number(m.id)===Number(current.id))));
-  if(!scheduled){window.alert("Primero programá este partido en Mesa: fecha, hora y cancha.");return;}
   const tie=a===b;
   if(tie&&!(a===6&&b===6)){window.alert("No hay empates. Si el partido llega 6-6, cargá el Super Tie-Break.");return;}
   if(tie&&(!Number.isInteger(tbA)||!Number.isInteger(tbB)||tbA<0||tbB<0)){window.alert("Ingresá puntos enteros y no negativos para el Super Tie-Break.");return;} if(tie&&(Math.max(tbA,tbB)<10||Math.abs(tbA-tbB)<2)){window.alert("El Super Tie-Break se gana al llegar a 10 puntos o más, con 2 de diferencia. Ejemplos válidos: 10-8, 11-9, 12-10.");return;}
@@ -58,7 +57,7 @@ export default function EtapaClasificacion(){
   const iq=buildPadelIQState(pairIds,allResults);
   const winnerId=result.scoreA>result.scoreB?result.pairA:result.scoreB>result.scoreA?result.pairB:(Number(result.tbA)>Number(result.tbB)?result.pairA:result.pairB); const nextSchedule=schedule.map((m:any)=>{const ids=m.aId!==undefined&&m.bId!==undefined&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA)));const names=(m.a===current.a&&m.b===current.b)||(m.a===current.b&&m.b===current.a);const sameId=Number(m.id)===Number(result.id);return m.source!=="CUADRO"&&(ids||names||sameId)?{...m,status:"FINALIZADO",winnerId}:m;});
   const updatedAt=new Date().toISOString();
-  const completedCount=duels.filter(d=>allResults.some(r=>r.status==="FINALIZADO"&&r.stage===d.stage&&((r.pairA===d.pairA&&r.pairB===d.pairB)||(r.pairA===d.pairB&&r.pairB===d.pairA)))).length;const nextTournamentState={...tournamentState,version:1,phase:completedCount>=duels.length?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
+  const completedKeys=new Set(allResults.filter(r=>r.status==="FINALIZADO").map(r=>`${r.stage}|${Math.min(r.pairA,r.pairB)}|${Math.max(r.pairA,r.pairB)}`));const completedCount=duels.filter(d=>completedKeys.has(`${d.stage}|${Math.min(d.pairA,d.pairB)}|${Math.max(d.pairA,d.pairB)}`)).length;const nextTournamentState={...tournamentState,version:1,phase:completedCount===duels.length&&duels.length>0?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
   try{
    if(supabase){
     const writes=await Promise.all([
