@@ -14,7 +14,7 @@ type Match={a:Player|null;b:Player|null;scoreA:number;scoreB:number;tbA:number;t
 type KnockoutState={rounds:Match[][];scores:Record<string,[number,number]>;tiebreaks?:Record<string,[number,number]>;saved:Record<string,number>;closed:boolean;champion:Player|null};
 const fallback:Player[]=[
 {id:1,name:"Juan Pérez / Pedro Gómez",level:"6ta",rating:1542,wins:6,points:96},{id:2,name:"Carlos Díaz / Martín López",level:"6ta",rating:1518,wins:5,points:88},{id:3,name:"Nicolás Ruiz / Lucas Fernández",level:"6ta",rating:1498,wins:5,points:83},{id:4,name:"Tomás Silva / Santiago Torres",level:"6ta",rating:1487,wins:4,points:76},{id:5,name:"Agustín Sosa / Federico Benítez",level:"6ta",rating:1479,wins:4,points:70},{id:6,name:"Matías Acosta / Gonzalo Peralta",level:"6ta",rating:1465,wins:3,points:63},{id:7,name:"Franco Molina / Ezequiel Ríos",level:"6ta",rating:1458,wins:2,points:54},{id:8,name:"Ramiro Castro / Sebastián Vidal",level:"6ta",rating:1441,wins:1,points:46}];
-const roundNames=(size:number)=>size===16?["Octavos de final","Cuartos de final","Semifinales","Final"]:size===8?["Cuartos de final","Semifinales","Final"]:["Semifinales","Final"];
+const roundNames=(size:number)=>size>=32?["Dieciseisavos de final","Octavos de final","Cuartos de final","Semifinales","Final"]:size===16?["Octavos de final","Cuartos de final","Semifinales","Final"]:size===8?["Cuartos de final","Semifinales","Final"]:size===4?["Semifinales","Final"]:["Final"];
 const seedPattern=(size:number)=>size===4?[[1,4],[2,3]]:size===8?[[1,8],[4,5],[2,7],[3,6]]:[[1,16],[8,9],[4,13],[5,12],[2,15],[7,10],[3,14],[6,11]];
 const storageKey="argenpadel-piloto-knockout";
 // Cuadro final: soporte de super tie-break 6-6 y corrección de JSX
