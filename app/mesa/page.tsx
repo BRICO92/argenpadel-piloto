@@ -19,7 +19,9 @@ export default function Mesa(){
  const [now,setNow]=useState(Date.now());
  const [duration,setDuration]=useState(30);
  const [suggestion,setSuggestion]=useState<{matchId:number;date:string;time:string;court:number}|null>(null);
- const [scheduleError,setScheduleError]=useState("");\n const [scheduleStage,setScheduleStage]=useState<"TODOS"|"CLASIFICACION"|"CUADRO">("TODOS");\n const visibleMatches=matches.filter(m=>scheduleStage==="TODOS"||(scheduleStage==="CUADRO"?m.source==="CUADRO":m.source!=="CUADRO"));
+ const [scheduleError,setScheduleError]=useState("");
+ const [scheduleStage,setScheduleStage]=useState<"TODOS"|"CLASIFICACION"|"CUADRO">("TODOS");
+ const visibleMatches=matches.filter(m=>scheduleStage==="TODOS"||(scheduleStage==="CUADRO"?m.source==="CUADRO":m.source!=="CUADRO"));
  useEffect(()=>{if(typeof window==="undefined")return;const id=new URLSearchParams(window.location.search).get("match");if(!id)return;const timer=window.setTimeout(()=>document.getElementById("programar-"+id)?.scrollIntoView({behavior:"smooth",block:"center"}),400);return()=>window.clearTimeout(timer)},[]);
  const scheduledStatus=(m:Match)=>{
   if(m.status==="FINALIZADO")return "FINALIZADO" as const;
