@@ -33,6 +33,7 @@ export default function EtapaClasificacion(){
     if(error)throw error;
     tournamentState=data?.data||{};
     schedule=Array.isArray(tournamentState.schedule)?tournamentState.schedule:[];
+    if(!schedule.length){const {data:scheduleData,error:scheduleError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_schedule").maybeSingle();if(scheduleError)throw scheduleError;schedule=Array.isArray(scheduleData?.data?.matches)?scheduleData.data.matches:[];}
     const {data:resultsData,error:resultsError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_results").maybeSingle();
     if(resultsError)throw resultsError;
     existingResults=Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];
@@ -52,12 +53,12 @@ export default function EtapaClasificacion(){
   if(tie&&!(a===6&&b===6)){window.alert("No hay empates. Si el partido llega 6-6, cargá el Super Tie-Break.");return;}
   if(tie&&(!Number.isInteger(tbA)||!Number.isInteger(tbB)||tbA<0||tbB<0)){window.alert("Ingresá puntos enteros y no negativos para el Super Tie-Break.");return;} if(tie&&(Math.max(tbA,tbB)<10||Math.abs(tbA-tbB)<2)){window.alert("El Super Tie-Break se gana al llegar a 10 puntos o más, con 2 de diferencia. Ejemplos válidos: 10-8, 11-9, 12-10.");return;}
   const result:SavedResult={id:current.id,stage:current.stage,pairA:current.pairA,pairB:current.pairB,scoreA:a,scoreB:b,tbA:a===6&&b===6?tbA:undefined,tbB:a===6&&b===6?tbB:undefined,status:"FINALIZADO"};
-  const allResults:SavedResult[]=[...existingResults.filter((r:SavedResult)=>r.id!==result.id),result];
+  const allResults:SavedResult[]=[...existingResults.filter((r:SavedResult)=>!(r.stage===result.stage&&((r.pairA===result.pairA&&r.pairB===result.pairB)||(r.pairA===result.pairB&&r.pairB===result.pairA)))),result];
   const pairIds=[...new Set(duels.flatMap(d=>[d.pairA,d.pairB]))];
   const iq=buildPadelIQState(pairIds,allResults);
   const winnerId=result.scoreA>result.scoreB?result.pairA:result.scoreB>result.scoreA?result.pairB:(Number(result.tbA)>Number(result.tbB)?result.pairA:result.pairB); const nextSchedule=schedule.map((m:any)=>{const ids=m.aId!==undefined&&m.bId!==undefined&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA)));const names=(m.a===current.a&&m.b===current.b)||(m.a===current.b&&m.b===current.a);const sameId=Number(m.id)===Number(result.id);return m.source!=="CUADRO"&&(ids||names||sameId)?{...m,status:"FINALIZADO",winnerId}:m;});
   const updatedAt=new Date().toISOString();
-  const nextTournamentState={...tournamentState,version:1,phase:allResults.length>=duels.length?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
+  const completedCount=duels.filter(d=>allResults.some(r=>r.status==="FINALIZADO"&&r.stage===d.stage&&((r.pairA===d.pairA&&r.pairB===d.pairB)||(r.pairA===d.pairB&&r.pairB===d.pairA)))).length;const nextTournamentState={...tournamentState,version:1,phase:completedCount>=duels.length?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
   try{
    if(supabase){
     const writes=await Promise.all([
