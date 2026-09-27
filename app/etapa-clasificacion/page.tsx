@@ -38,7 +38,7 @@ export default function EtapaClasificacion(){
     if(!schedule.length){const {data:scheduleData,error:scheduleError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_schedule").maybeSingle();if(scheduleError)throw scheduleError;schedule=Array.isArray(scheduleData?.data?.matches)?scheduleData.data.matches:[];}
     const {data:resultsData,error:resultsError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_results").maybeSingle();
     if(resultsError)throw resultsError;
-    existingResults=Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];
+    const canonicalResults=Array.isArray(tournamentState.results)?tournamentState.results:[];const persistedResults=Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];const resultMap=new Map<string,SavedResult>();for(const saved of canonicalResults){const key=`${saved.stage}|${Math.min(saved.pairA,saved.pairB)}|${Math.max(saved.pairA,saved.pairB)}`;resultMap.set(key,saved);}for(const saved of persistedResults){const key=`${saved.stage}|${Math.min(saved.pairA,saved.pairB)}|${Math.max(saved.pairA,saved.pairB)}`;resultMap.set(key,{...resultMap.get(key),...saved});}existingResults=[...resultMap.values()];
    }else{
     tournamentState=JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state")||"{}");
     const rawFixture=localStorage.getItem("argenpadel-piloto-fixture");fixture=rawFixture?JSON.parse(rawFixture) as SavedFixture:undefined;
