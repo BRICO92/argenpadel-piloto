@@ -15,7 +15,7 @@ export default function TorneosGuardados(){
   setLoading(true);
   let list:SavedTournament[]=[];
   try{const raw=localStorage.getItem("argenpadel-tournament-registry");const parsed=raw?JSON.parse(raw):[];if(Array.isArray(parsed))list=parsed;}catch{}
-  if(supabase){try{const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();if(!error&&Array.isArray(data?.data?.tournaments))list=data.data.tournaments;}catch{}}
+  if(supabase){try{const {data,error}=await supabase!.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();if(!error&&Array.isArray(data?.data?.tournaments))list=data.data.tournaments;}catch{}}
   setItems(list.sort((a,b)=>String(b.createdAt||b.id).localeCompare(String(a.createdAt||a.id))));
   setLoading(false);
  };
@@ -31,13 +31,13 @@ export default function TorneosGuardados(){
     const activeId=String(activeConfig.id);
     const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq","pilot_pairs_"+activeId];
     const snapshot:Record<string,any>={};
-    if(supabase){const {data,error}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",stateKeys);if(error)throw error;(data||[]).forEach((row:any)=>snapshot[row.state_key]=row.data);}
+    if(supabase){const {data,error}=await supabase!.from("app_shared_state").select("state_key,data").in("state_key",stateKeys);if(error)throw error;(data||[]).forEach((row:any)=>snapshot[row.state_key]=row.data);}
     const localMap:Record<string,string>={"pilot_fixture":"argenpadel-piloto-fixture","pilot_results":"argenpadel-piloto-results","pilot_schedule":"argenpadel-piloto-schedule","pilot_tournament_state":"argenpadel-piloto-tournament-state","pilot_knockout":"argenpadel-piloto-knockout","pilot_padeliq":"argenpadel-piloto-padeliq"};
     for(const [key,localKey] of Object.entries(localMap)){if(snapshot[key]===undefined){try{const raw=localStorage.getItem(localKey);if(raw)snapshot[key]=raw?JSON.parse(raw):undefined;}catch{}}}
     const currentEntry:SavedTournament={id:activeId,name:activeConfig.tournamentName||activeConfig.name||"Torneo activo",type:activeConfig.type,category:activeConfig.category,gender:activeConfig.gender,phase:snapshot.pilot_tournament_state?.phase||"EN CURSO",createdAt:activeConfig.createdAt||activeId,courts:activeConfig.courts,config:activeConfig,snapshot};
     registry=registry.filter(x=>String(x.id)!==activeId).concat(currentEntry);
     localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(registry));
-    if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"pilot_tournament_list",data:{tournaments:registry},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;}
+    if(supabase){const {error}=await supabase!.from("app_shared_state").upsert({state_key:"pilot_tournament_list",data:{tournaments:registry},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;}
    }
    const snapshot=item.snapshot||{};
    const localKeys:Record<string,string>={"pilot_fixture":"argenpadel-piloto-fixture","pilot_results":"argenpadel-piloto-results","pilot_schedule":"argenpadel-piloto-schedule","pilot_tournament_state":"argenpadel-piloto-tournament-state","pilot_knockout":"argenpadel-piloto-knockout","pilot_padeliq":"argenpadel-piloto-padeliq"};
@@ -46,9 +46,9 @@ export default function TorneosGuardados(){
    localStorage.setItem("argenpadel-pilot-config",JSON.stringify(config));
    if(supabase){
     const updatedAt=new Date().toISOString();
-    const writes=Object.entries(snapshot).map(([state_key,data])=>supabase.from("app_shared_state").upsert({state_key,data,updated_at:updatedAt},{onConflict:"state_key"}));
+    const writes=Object.entries(snapshot).map(([state_key,data])=>supabase!.from("app_shared_state").upsert({state_key,data,updated_at:updatedAt},{onConflict:"state_key"}));
     const active={...config,id:item.id,name:item.name,tournamentName:config.tournamentName||item.name,clubName:config.clubName||"Open Club Padel"};
-    writes.push(supabase.from("app_shared_state").upsert({state_key:"active_tournament",data:active,updated_at:updatedAt},{onConflict:"state_key"}));
+    writes.push(supabase!.from("app_shared_state").upsert({state_key:"active_tournament",data:active,updated_at:updatedAt},{onConflict:"state_key"}));
     const results=await Promise.all(writes);
     if(results.some((r:any)=>r.error))throw new Error("No se pudo restaurar todo el estado compartido.");
    }
