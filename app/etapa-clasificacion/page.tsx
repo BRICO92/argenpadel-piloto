@@ -52,7 +52,7 @@ export default function EtapaClasificacion(){
   if(current.status==="FINALIZADO"&&scheduled.status!=="FINALIZADO"){window.alert("Este partido debe figurar como finalizado en Mesa antes de corregirlo.");return;}
   const tie=a===b;
   if(tie&&!(a===6&&b===6)){window.alert("No hay empates. Si el partido llega 6-6, cargá el Super Tie-Break.");return;}
-  if(tie&&(tbA<10||tbB<10||Math.abs(tbA-tbB)<2)){window.alert("En 6-6 el Super Tie-Break debe ganarse con 10 puntos y 2 de diferencia.");return;}
+  if(tie&&(!Number.isInteger(tbA)||!Number.isInteger(tbB)||tbA<0||tbB<0)){window.alert("Ingresá puntos enteros y no negativos para el Super Tie-Break.");return;} if(tie&&(Math.max(tbA,tbB)<10||Math.abs(tbA-tbB)<2)){window.alert("El Super Tie-Break se gana al llegar a 10 puntos o más, con 2 de diferencia. Ejemplos válidos: 10-8, 11-9, 12-10.");return;}
   const result:SavedResult={id:current.id,stage:current.stage,pairA:current.pairA,pairB:current.pairB,scoreA:a,scoreB:b,tbA:a===6&&b===6?tbA:undefined,tbB:a===6&&b===6?tbB:undefined,status:"FINALIZADO"};
   const allResults:SavedResult[]=[...existingResults.filter((r:SavedResult)=>r.id!==result.id),result];
   const pairIds=[...new Set(duels.flatMap(d=>[d.pairA,d.pairB]))];
