@@ -15,6 +15,7 @@ const items=[
   {href:"/galeria",label:"Galería",icon:Camera},
   {href:"/cap",label:"CAP",icon:Medal},
   {href:"/nuevo-torneo",label:"Administración",icon:LayoutDashboard},
+  {href:"/administracion/torneos",label:"Torneos del club",icon:Trophy},
   {href:"/admin/finanzas",label:"Balance financiero",icon:BarChart3},{href:"/manual-admin",label:"Manual de administración",icon:BookOpen},
 ];
 
