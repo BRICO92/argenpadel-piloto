@@ -25,6 +25,7 @@ export default function EtapaClasificacion(){
  const finish=async()=> {
   if(!current)return;
   let tournamentState:any={};
+  let fixture:SavedFixture|undefined;
   let schedule:any[]=[];
   let existingResults:SavedResult[]=[];
   try {
@@ -32,6 +33,7 @@ export default function EtapaClasificacion(){
     const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_state").maybeSingle();
     if(error)throw error;
     tournamentState=data?.data||{};
+    const {data:fixtureData,error:fixtureError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_fixture").maybeSingle();if(fixtureError)throw fixtureError;fixture=fixtureData?.data as SavedFixture|undefined;
     schedule=Array.isArray(tournamentState.schedule)?tournamentState.schedule:[];
     if(!schedule.length){const {data:scheduleData,error:scheduleError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_schedule").maybeSingle();if(scheduleError)throw scheduleError;schedule=Array.isArray(scheduleData?.data?.matches)?scheduleData.data.matches:[];}
     const {data:resultsData,error:resultsError}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_results").maybeSingle();
@@ -39,6 +41,7 @@ export default function EtapaClasificacion(){
     existingResults=Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];
    }else{
     tournamentState=JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state")||"{}");
+    const rawFixture=localStorage.getItem("argenpadel-piloto-fixture");fixture=rawFixture?JSON.parse(rawFixture) as SavedFixture:undefined;
     schedule=Array.isArray(tournamentState.schedule)?tournamentState.schedule:JSON.parse(localStorage.getItem("argenpadel-piloto-schedule")||"[]");
     const localResults=JSON.parse(localStorage.getItem("argenpadel-piloto-results")||"[]");
     existingResults=Array.isArray(localResults)?localResults:[];
@@ -57,7 +60,7 @@ export default function EtapaClasificacion(){
   const iq=buildPadelIQState(pairIds,allResults);
   const winnerId=result.scoreA>result.scoreB?result.pairA:result.scoreB>result.scoreA?result.pairB:(Number(result.tbA)>Number(result.tbB)?result.pairA:result.pairB); const nextSchedule=schedule.map((m:any)=>{const ids=m.aId!==undefined&&m.bId!==undefined&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA)));const names=(m.a===current.a&&m.b===current.b)||(m.a===current.b&&m.b===current.a);const sameId=Number(m.id)===Number(result.id);return m.source!=="CUADRO"&&(ids||names||sameId)?{...m,status:"FINALIZADO",winnerId}:m;});
   const updatedAt=new Date().toISOString();
-  const completedKeys=new Set(allResults.filter(r=>r.status==="FINALIZADO").map(r=>`${r.stage}|${Math.min(r.pairA,r.pairB)}|${Math.max(r.pairA,r.pairB)}`));const completedCount=duels.filter(d=>completedKeys.has(`${d.stage}|${Math.min(d.pairA,d.pairB)}|${Math.max(d.pairA,d.pairB)}`)).length;const nextTournamentState={...tournamentState,version:1,phase:completedCount===duels.length&&duels.length>0?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
+  const completedKeys=new Set(allResults.filter(r=>r.status==="FINALIZADO").map(r=>`${r.stage}|${Math.min(r.pairA,r.pairB)}|${Math.max(r.pairA,r.pairB)}`));const completedCount=duels.filter(d=>completedKeys.has(`${d.stage}|${Math.min(d.pairA,d.pairB)}|${Math.max(d.pairA,d.pairB)}`)).length;const classificationComplete=completedCount===duels.length&&duels.length>0;const activeFixture=tournamentState.fixture||fixture;let knockout=tournamentState.knockout||null;if(classificationComplete&&!knockout?.rounds?.length&&activeFixture?.pairs?.length){const ranked=buildTournamentRanking(activeFixture.pairs,allResults);const size=activeFixture.pairs.length;const seeds:number[][]=size===4?[[1,4],[2,3]]:size===8?[[1,8],[4,5],[2,7],[3,6]]:[[1,16],[8,9],[4,13],[5,12],[2,15],[7,10],[3,14],[6,11]];const players=ranked.map(p=>({id:p.id,name:p.team,level:"",rating:1500,wins:p.w,points:p.pts}));const first=seeds.map(([aSeed,bSeed],i)=>({a:players[aSeed-1]||null,b:players[bSeed-1]||null,scoreA:0,scoreB:0,tbA:0,tbB:0,winner:null,label:`Cruce ${i+1}`}));const rounds=[first,...Array.from({length:Math.log2(size)-1},(_,ri)=>Array.from({length:size/2**(ri+2)},(_,i)=>({a:null,b:null,scoreA:0,scoreB:0,tbA:0,tbB:0,winner:null,label:`Cruce ${i+1}`})))];knockout={rounds,scores:{},tiebreaks:{},saved:{},closed:false,champion:null};}const nextTournamentState={...tournamentState,version:1,phase:classificationComplete?"CUADRO":"CLASIFICACION",fixture:activeFixture||tournamentState.fixture,knockout,results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
   try{
    if(supabase){
     const writes=await Promise.all([
