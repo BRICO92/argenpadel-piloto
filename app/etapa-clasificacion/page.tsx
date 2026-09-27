@@ -57,7 +57,7 @@ export default function EtapaClasificacion(){
   const allResults:SavedResult[]=[...existingResults.filter((r:SavedResult)=>r.id!==result.id),result];
   const pairIds=[...new Set(duels.flatMap(d=>[d.pairA,d.pairB]))];
   const iq=buildPadelIQState(pairIds,allResults);
-  const nextSchedule=schedule.map((m:any)=>m.source!=="CUADRO"&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA))||(m.aId===undefined&&m.bId===undefined&&Number(m.id)===Number(result.id)))?{...m,status:"FINALIZADO"}:m);
+  const nextSchedule=schedule.map((m:any)=>m.source!=="CUADRO"&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA))||(m.aId===undefined&&m.bId===undefined&&Number(m.id)===Number(result.id)))?{...m,status:"FINALIZADO",winnerId:result.scoreA>result.scoreB?result.pairA:result.scoreB>result.scoreA?result.pairB:(Number(result.tbA)>Number(result.tbB)?result.pairA:result.pairB)}:m);
   const updatedAt=new Date().toISOString();
   const nextTournamentState={...tournamentState,version:1,phase:allResults.length>=duels.length?"CUADRO":"CLASIFICACION",results:allResults,schedule:nextSchedule,padeliq:iq,updatedAt};
   try{
