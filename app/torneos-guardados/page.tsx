@@ -45,7 +45,10 @@ export default function TorneosGuardados(){
    const active={...config,id:item.id,name:item.name,tournamentName:config.tournamentName||item.name,clubName:config.clubName||"Open Club Padel"};
    if(supabase){
     const updatedAt=new Date().toISOString();
-    const writes=Object.entries(snapshot).map(([state_key,data])=>supabase!.from("app_shared_state").upsert({state_key,data,updated_at:updatedAt},{onConflict:"state_key"}));
+    const defaults:Record<string,any>={"pilot_fixture":{},"pilot_results":{results:[]},"pilot_schedule":{matches:[]},"pilot_tournament_state":{version:1,phase:"CONFIGURACION",fixture:null,results:[],schedule:[],knockout:null,padeliq:{}},"pilot_knockout":{},"pilot_padeliq":{}};
+    const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq"];
+    const writes=stateKeys.map(state_key=>supabase!.from("app_shared_state").upsert({state_key,data:snapshot[state_key]??defaults[state_key],updated_at:updatedAt},{onConflict:"state_key"}));
+    writes.push(...Object.entries(snapshot).filter(([state_key])=>!stateKeys.includes(state_key)).map(([state_key,data])=>supabase!.from("app_shared_state").upsert({state_key,data,updated_at:updatedAt},{onConflict:"state_key"})));
     writes.push(supabase!.from("app_shared_state").upsert({state_key:"active_tournament",data:active,updated_at:updatedAt},{onConflict:"state_key"}));
     const results=await Promise.all(writes);
     if(results.some((r:any)=>r.error))throw new Error("No se pudo restaurar todo el estado compartido. El torneo no se abrió.");
