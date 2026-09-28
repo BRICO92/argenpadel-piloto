@@ -13,5 +13,5 @@ export function tournamentSharedKey(base: string, tournamentId = getActiveTourna
 }
 
 export function tournamentLocalKey(base: string, tournamentId = getActiveTournamentId()): string {
-  return tournamentId ? `${base-${tournamentId}` : base;
+  return tournamentId ? `${base}-${tournamentId}` : base;
 }
