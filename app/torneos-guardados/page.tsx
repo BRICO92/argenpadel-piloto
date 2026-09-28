@@ -41,17 +41,17 @@ export default function TorneosGuardados(){
    }
    const snapshot=item.snapshot||{};
    const localKeys:Record<string,string>={"pilot_fixture":"argenpadel-piloto-fixture","pilot_results":"argenpadel-piloto-results","pilot_schedule":"argenpadel-piloto-schedule","pilot_tournament_state":"argenpadel-piloto-tournament-state","pilot_knockout":"argenpadel-piloto-knockout","pilot_padeliq":"argenpadel-piloto-padeliq"};
-   for(const [stateKey,localKey] of Object.entries(localKeys)){const value=snapshot[stateKey];if(value!==undefined&&value!==null)localStorage.setItem(localKey,JSON.stringify(value));else localStorage.removeItem(localKey);}
    const config=item.config||{};
-   localStorage.setItem("argenpadel-pilot-config",JSON.stringify(config));
+   const active={...config,id:item.id,name:item.name,tournamentName:config.tournamentName||item.name,clubName:config.clubName||"Open Club Padel"};
    if(supabase){
     const updatedAt=new Date().toISOString();
     const writes=Object.entries(snapshot).map(([state_key,data])=>supabase!.from("app_shared_state").upsert({state_key,data,updated_at:updatedAt},{onConflict:"state_key"}));
-    const active={...config,id:item.id,name:item.name,tournamentName:config.tournamentName||item.name,clubName:config.clubName||"Open Club Padel"};
     writes.push(supabase!.from("app_shared_state").upsert({state_key:"active_tournament",data:active,updated_at:updatedAt},{onConflict:"state_key"}));
     const results=await Promise.all(writes);
-    if(results.some((r:any)=>r.error))throw new Error("No se pudo restaurar todo el estado compartido.");
+    if(results.some((r:any)=>r.error))throw new Error("No se pudo restaurar todo el estado compartido. El torneo no se abrió.");
    }
+   for(const [stateKey,localKey] of Object.entries(localKeys)){const value=snapshot[stateKey];if(value!==undefined&&value!==null)localStorage.setItem(localKey,JSON.stringify(value));else localStorage.removeItem(localKey);}
+   localStorage.setItem("argenpadel-pilot-config",JSON.stringify(active));
    setMessage("Torneo recuperado. Abriendo…");
    const state=snapshot.pilot_tournament_state||{};
    const hasKnockout=Boolean(state.knockout?.rounds?.length||snapshot.pilot_knockout?.rounds?.length);
