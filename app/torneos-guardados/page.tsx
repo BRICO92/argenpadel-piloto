@@ -39,7 +39,9 @@ export default function TorneosGuardados(){
     localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(registry));
     if(supabase){const {error}=await supabase!.from("app_shared_state").upsert({state_key:"pilot_tournament_list",data:{tournaments:registry},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;}
    }
-   const snapshot=item.snapshot||{};
+   const snapshot={...(item.snapshot||{})};
+   // Etiquetar el estado canónico restaurado con el torneo seleccionado.
+   snapshot.pilot_tournament_state={...(snapshot.pilot_tournament_state||{}),tournamentId:String(item.id)};
    const localKeys:Record<string,string>={"pilot_fixture":"argenpadel-piloto-fixture","pilot_results":"argenpadel-piloto-results","pilot_schedule":"argenpadel-piloto-schedule","pilot_tournament_state":"argenpadel-piloto-tournament-state","pilot_knockout":"argenpadel-piloto-knockout","pilot_padeliq":"argenpadel-piloto-padeliq"};
    const config=item.config||{};
    const active={...config,id:item.id,name:item.name,tournamentName:config.tournamentName||item.name,clubName:config.clubName||"Open Club Padel"};
