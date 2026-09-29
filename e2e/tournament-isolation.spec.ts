@@ -64,3 +64,26 @@ test("activar otro torneo restaura sus datos sin sobrescribir los del torneo ant
   expect(persisted.resultsA.results[0].scoreA).toBe(6);
   expect(persisted.registry.find((item: { id: string }) => item.id === "e2e-torneo-a")?.snapshot.pilot_tournament_state.phase).toBe("CLASIFICACION");
 });
+
+test("rechaza activar un torneo cuyo snapshot contiene estado de otro ID", async ({ page }) => {
+  await page.addInitScript(() => {
+    const a = { id: "e2e-owner-a", tournamentName: "Torneo A", type: "AMERICANO", createdAt: "2026-02-01" };
+    const b = { id: "e2e-owner-b", tournamentName: "Torneo B", type: "AMERICANO", createdAt: "2026-02-02" };
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify(a));
+    localStorage.setItem("argenpadel-tournament-registry", JSON.stringify([
+      { id: a.id, name: "Torneo A", type: "AMERICANO", config: a, phase: "CLASIFICACION", snapshot: {} },
+      { id: b.id, name: "Torneo B", type: "AMERICANO", config: b, phase: "CONFIGURACION", snapshot: {
+        pilot_tournament_state: { tournamentId: a.id, phase: "CLASIFICACION", results: [{ id: 1 }] }
+      } }
+    ]));
+  });
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.goto("/administracion/torneos");
+  const card = page.locator("article").filter({ hasText: "Torneo B" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Activar torneo" }).click();
+  await expect(page).toHaveURL(/\/administracion\/torneos$/);
+  const activeId = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}").id);
+  expect(activeId).toBe("e2e-owner-a");
+});
