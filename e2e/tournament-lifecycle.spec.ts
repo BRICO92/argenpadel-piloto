@@ -168,3 +168,29 @@ test("cambiar de torneo restaura sus datos sin sobrescribir los del torneo anter
   expect(saved.secondFixture.tournamentId).toBe("e2e-switch-second");
   expect(saved.secondState.results[0].winner).toBe(4);
 });
+
+
+test("migra el estado local legado al ID del torneo activo sin borrar el respaldo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-legacy-migration";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({ id, createdAt: id, type: "AMERICANO" }));
+    localStorage.setItem("argenpadel-piloto-fixture", JSON.stringify({
+      pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }],
+      rounds: [{ round: 1, a: 1, b: 2 }]
+    }));
+    localStorage.setItem("argenpadel-piloto-tournament-state", JSON.stringify({
+      tournamentId: id, phase: "CLASIFICACION", results: []
+    }));
+  });
+
+  await page.goto("/cuadro");
+  await expect.poll(() => page.evaluate(() => ({
+    fixture: JSON.parse(localStorage.getItem("argenpadel-piloto-fixture-e2e-legacy-migration") || "null"),
+    state: JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-e2e-legacy-migration") || "null"),
+    legacyFixture: localStorage.getItem("argenpadel-piloto-fixture")
+  }))).toEqual({
+    fixture: { pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }], rounds: [{ round: 1, a: 1, b: 2 }] },
+    state: { tournamentId: "e2e-legacy-migration", phase: "CLASIFICACION", results: [] },
+    legacyFixture: JSON.stringify({ pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }], rounds: [{ round: 1, a: 1, b: 2 }] })
+  });
+});
