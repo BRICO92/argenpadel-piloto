@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
-import { tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
 
 const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
@@ -22,13 +22,14 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     let cancelled = false;
     (async () => {
       try {
+        const activeTournamentId = await resolveActiveTournamentId();
         let state:any = null;
         if (supabase) {
-          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state")).maybeSingle();
+          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
           state = data?.data || null;
         }
         if (!state) {
-          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state"));
+          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId);
           state = raw ? JSON.parse(raw) : null;
         }
         const id = Number(params.id);
