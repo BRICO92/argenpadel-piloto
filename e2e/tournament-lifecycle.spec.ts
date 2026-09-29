@@ -142,7 +142,7 @@ test("cambiar de torneo restaura sus datos sin sobrescribir los del torneo anter
     localStorage.setItem("argenpadel-piloto-fixture-" + firstId, JSON.stringify(firstFixture));
     localStorage.setItem("argenpadel-piloto-tournament-state-" + firstId, JSON.stringify(firstState));
     localStorage.setItem("argenpadel-tournament-registry", JSON.stringify([
-      { id: firstId, name: "Torneo Uno", type: "AMERICANO", phase: "CLASIFICACION", config: { id: firstId, createdAt: firstId, tournamentName: "Torneo Uno", type: "AMERICANO" }, snapshot: { pilot_fixture: firstFixture, pilot_tournament_state: firstState } },
+      { id: firstId, name: "Torneo Uno", type: "AMERICANO", phase: "CLASIFICACION", config: { id: firstId, createdAt: firstId, tournamentName: "Torneo Uno", type: "AMERICANO" }, snapshot: { pilot_fixture: firstFixture, pilot_tournament_state: firstState, pilot_knockout: { tournamentId: firstId, marker: "preserve-me" } } },
       { id: secondId, name: "Torneo Dos", type: "AMERICANO", phase: "CLASIFICACION", config: { id: secondId, createdAt: secondId, tournamentName: "Torneo Dos", type: "AMERICANO", pairCount: 4, courts: 2 }, snapshot: { pilot_fixture: secondFixture, pilot_tournament_state: secondState } }
     ]));
   });
@@ -163,6 +163,8 @@ test("cambiar de torneo restaura sus datos sin sobrescribir los del torneo anter
   expect(saved.config.id).toBe("e2e-switch-second");
   expect(saved.firstFixture.tournamentId).toBe("e2e-switch-first");
   expect(saved.firstState.results[0].winner).toBe(1);
+  const registry = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-tournament-registry") || "[]"));
+  expect(registry.find((item: { id: string }) => item.id === "e2e-switch-first")?.snapshot.pilot_knockout.marker).toBe("preserve-me");
   expect(saved.secondFixture.tournamentId).toBe("e2e-switch-second");
   expect(saved.secondState.results[0].winner).toBe(4);
 });
