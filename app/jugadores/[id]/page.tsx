@@ -6,15 +6,16 @@ import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
-import { tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
 
 export default function JugadorProfile({params}:{params:{id:string}}){
  const [live,setLive]=useState<any>(null);
  useEffect(()=>{let active=true;(async()=>{
   try{
+   const activeTournamentId=await resolveActiveTournamentId();
    let state:any=null;
-   if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state")).maybeSingle();state=data?.data||null}
-   if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state"));state=raw?JSON.parse(raw):null}
+   if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();state=data?.data||null}
+   if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId);state=raw?JSON.parse(raw):null}
    const parts=String(params.id).split("-"); const pairId=Number(parts[0]); const memberIndex=Number(parts[1]||0);
    const pair=state?.fixture?.pairs?.find((x:any)=>Number(x.id)===pairId);
    if(!pair)return;
