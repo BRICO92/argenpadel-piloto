@@ -123,6 +123,7 @@ test("programar partido guarda fecha, hora y cancha por torneo", async ({ page }
 
 
 test("cambiar de torneo restaura sus datos sin sobrescribir los del torneo anterior", async ({ page }) => {
+  page.on("dialog", dialog => dialog.accept());
   await page.addInitScript(() => {
     const firstId = "e2e-switch-first";
     const secondId = "e2e-switch-second";
