@@ -35,6 +35,10 @@ test("activar otro torneo restaura sus datos sin sobrescribir los del torneo ant
   };
 
   await page.addInitScript(({ tournamentA, tournamentB }) => {
+    // addInitScript se ejecuta en cada navegación; sembrar solo en el primer documento
+    // evita restaurar A artificialmente al redirigir después de activar B.
+    if (sessionStorage.getItem("__e2e_tournaments_seeded") === "1") return;
+    sessionStorage.setItem("__e2e_tournaments_seeded", "1");
     localStorage.setItem("argenpadel-pilot-config", JSON.stringify(tournamentA.config));
     localStorage.setItem("argenpadel-tournament-registry", JSON.stringify([tournamentA, tournamentB]));
     localStorage.setItem("argenpadel-piloto-tournament-state-e2e-torneo-a", JSON.stringify(tournamentA.snapshot.pilot_tournament_state));
