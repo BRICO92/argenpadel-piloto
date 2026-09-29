@@ -32,17 +32,17 @@ function migrateLegacyLocalState(tournamentId: string): void {
 
 export function getActiveTournamentId(): string {
   if (typeof window === "undefined") return "";
+  let localId = "";
   try {
     const config = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
-    const id = String(config.id || config.createdAt || "");
-    if (id) {
-      migrateLegacyLocalState(id);
-      return id;
-    }
+    localId = String(config.id || config.createdAt || "");
   } catch {
     // Si la configuración local está dañada, se usa el ID compartido resuelto.
   }
-  return resolvedActiveTournamentId;
+  if (localId && (!resolvedActiveTournamentId || resolvedActiveTournamentId === localId)) {
+    migrateLegacyLocalState(localId);
+  }
+  return resolvedActiveTournamentId || localId;
 }
 
 export function tournamentSharedKey(base: string, tournamentId = getActiveTournamentId()): string {
