@@ -54,7 +54,7 @@ export default function TorneoCentral() {
           state = data?.data || null;
         }
         if (!state) {
-          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId);
+          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
           state = raw ? JSON.parse(raw) : null;
         }
         if (!state || cancelled) return;
