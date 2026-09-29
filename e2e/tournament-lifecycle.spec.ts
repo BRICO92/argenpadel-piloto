@@ -65,3 +65,32 @@ test("generar fixture Americano crea todos los cruces y persiste el estado por t
   expect(persisted.state.tournamentId).toBe("e2e-fixture-americano");
   expect(persisted.state.phase).toBe("CLASIFICACION");
 });
+
+
+test("inscribir jugadores y formar pareja conserva datos bajo el torneo activo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-pair-registration";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Parejas E2E", type: "AMERICANO",
+      pairCount: 4, courts: 4
+    }));
+    localStorage.setItem("argenpadel-piloto-players", JSON.stringify([
+      { id: 101, name: "E2E Jugador Uno", level: "6ta", hand: "Derecha", age: 0, phone: "", email: "", instagram: "", facebook: "" },
+      { id: 102, name: "E2E Jugador Dos", level: "6ta", hand: "Izquierda", age: 0, phone: "", email: "", instagram: "", facebook: "" }
+    ]));
+    localStorage.setItem(`argenpadel-piloto-pairs-${id}`, JSON.stringify({ pairs: [], paid: [], pairColors: {} }));
+  });
+
+  await page.goto("/vinculacion");
+  await expect(page.getByText("E2E Jugador Uno")).toBeVisible();
+  await page.getByRole("button", { name: "Confirmar inscripción de E2E Jugador Uno" }).click();
+  await page.getByRole("button", { name: "Confirmar inscripción de E2E Jugador Dos" }).click();
+  await page.getByRole("button", { name: /E2E Jugador Uno/ }).first().click();
+  await page.getByRole("button", { name: /E2E Jugador Dos/ }).first().click();
+  await page.getByRole("button", { name: "Formar pareja" }).click();
+
+  await expect(page.getByText("1/4", { exact: true })).toBeVisible();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-piloto-pairs-e2e-pair-registration") || "null"));
+  expect(saved.pairs).toEqual([[101, 102]]);
+  expect(saved.paid).toEqual(expect.arrayContaining([101, 102]));
+});
