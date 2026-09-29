@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "echo \"Lint omitido en piloto\"",
     "test": "node --test",
+    "test:e2e": "playwright test",
     "audit:tournaments": "node scripts/audit-tournament-state.mjs"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "lucide-react": "latest"
   },
   "devDependencies": {
+    "@playwright/test": "^1.55.0",
     "typescript": "latest",
     "@types/node": "latest",
     "@types/react": "latest",
