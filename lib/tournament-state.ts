@@ -25,7 +25,7 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
     const scopedKeys = legacySharedKeys.map((key) => `${key}_${tournamentId}`);
     const [{ data: legacyRows, error: legacyError }, { data: scopedRows, error: scopedError }] = await Promise.all([
       client.from("app_shared_state").select("state_key,data").in("state_key", legacySharedKeys),
-      supabase.from("app_shared_state").select("state_key").in("state_key", scopedKeys)
+      client.from("app_shared_state").select("state_key").in("state_key", scopedKeys)
     ]);
     if (legacyError || scopedError) return;
     const existing = new Set((scopedRows || []).map((row: any) => String(row.state_key)));
@@ -36,7 +36,7 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
       const data = value && typeof value === "object" && !Array.isArray(value)
         ? { ...value, tournamentId: value.tournamentId || tournamentId }
         : value;
-      return supabase.from("app_shared_state").upsert({
+      return client.from("app_shared_state").upsert({
         state_key: `${row.state_key}_${tournamentId}`,
         data,
         updated_at: updatedAt
