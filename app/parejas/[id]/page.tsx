@@ -29,7 +29,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
           state = data?.data || null;
         }
         if (!state) {
-          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId);
+          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
           state = raw ? JSON.parse(raw) : null;
         }
         const id = Number(params.id);
