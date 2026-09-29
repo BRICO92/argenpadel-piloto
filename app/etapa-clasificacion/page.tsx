@@ -40,7 +40,7 @@ export default function EtapaClasificacion(){
     const {data:resultsData,error:resultsError}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_results")).maybeSingle();
     if(resultsError)throw resultsError;
     const activeCfg=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");const activeId=String(activeCfg.id||activeCfg.createdAt||"");
-    const canonicalResults=Array.isArray(tournamentState.results)?tournamentState.results:[];const persistedMatches=!resultsData?.data?.tournamentId||String(resultsData.data.tournamentId)===activeId;const persistedResults=persistedMatches&&Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];existingResults=canonicalResults.length?canonicalResults:persistedResults;
+    const canonicalResults=Array.isArray(tournamentState.results)?tournamentState.results:[];const persistedMatches=!resultsData?.data?.tournamentId||String(resultsData.data.tournamentId)===activeId;const persistedResults=persistedMatches&&Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];const resultKey=(r:SavedResult)=>`${Number(r.stage)||0}|${Math.min(Number(r.pairA),Number(r.pairB))}|${Math.max(Number(r.pairA),Number(r.pairB))}`;const merged=new Map<string,SavedResult>();for(const item of persistedResults)merged.set(resultKey(item),item);for(const item of canonicalResults)merged.set(resultKey(item),item);existingResults=[...merged.values()];
    }else{
     tournamentState=JSON.parse(localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state"))||"{}");
     const rawFixture=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-fixture"));fixture=rawFixture?JSON.parse(rawFixture) as SavedFixture:undefined;
