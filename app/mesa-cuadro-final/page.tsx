@@ -3,11 +3,12 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../lib/supabase";
 import TournamentFlow from "../components/TournamentFlow";
+import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 
 type Match={id:number|string;a?:string;b?:string;date?:string;time?:string;court?:number;source?:string;status?:string};
 export default function MesaCuadroFinal(){
  const [matches,setMatches]=useState<Match[]>([]);
- useEffect(()=>{let active=true;const load=async()=>{try{let schedule:Match[]=[];if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_state").maybeSingle();const state=data?.data;schedule=Array.isArray(state?.schedule)?state.schedule:[];}else{const state=JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state")||"{}");schedule=Array.isArray(state.schedule)?state.schedule:JSON.parse(localStorage.getItem("argenpadel-piloto-schedule")||"[]");}if(active)setMatches(schedule.filter(m=>m.source==="CUADRO"));}catch{if(active)setMatches([])}};void load();return()=>{active=false}},[]);
+ useEffect(()=>{let active=true;const load=async()=>{try{const activeTournamentId=await resolveActiveTournamentId();let schedule:Match[]=[];if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();const state=data?.data;schedule=Array.isArray(state?.schedule)?state.schedule:[];}else{const state=JSON.parse(localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId))||"{}");schedule=Array.isArray(state.schedule)?state.schedule:JSON.parse(localStorage.getItem(tournamentLocalKey("argenpadel-piloto-schedule",activeTournamentId))||"[]");}if(active)setMatches(schedule.filter(m=>m.source==="CUADRO"));}catch{if(active)setMatches([])}};void load();return()=>{active=false}},[]);
  return <main style={{minHeight:"100vh",background:"#081316",color:"#eef7f5",padding:24,fontFamily:"Arial,sans-serif",maxWidth:1180,margin:"0 auto"}}>
  <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><Link href="/cuadro" style={{color:"#c5d4d8"}}>← Volver al cuadro final</Link><strong>ARGENPADEL · MESA DE CUADRO FINAL</strong></header>
  <TournamentFlow current="mesa-final"/>

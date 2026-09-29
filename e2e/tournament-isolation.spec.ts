@@ -1,0 +1,89 @@
+import { expect, test } from "@playwright/test";
+
+test("activar otro torneo restaura sus datos sin sobrescribir los del torneo anterior", async ({ page }) => {
+  const tournamentA = {
+    id: "e2e-torneo-a",
+    name: "Americano E2E A",
+    type: "AMERICANO",
+    phase: "CLASIFICACION",
+    createdAt: "2026-01-01",
+    config: { id: "e2e-torneo-a", tournamentName: "Americano E2E A", type: "AMERICANO", createdAt: "2026-01-01" },
+    snapshot: {
+      pilot_fixture: { tournamentId: "e2e-torneo-a", pairs: [{ id: 1, name: "A1" }, { id: 2, name: "A2" }], rounds: [] },
+      pilot_results: { tournamentId: "e2e-torneo-a", results: [{ id: 1, scoreA: 6, scoreB: 2 }] },
+      pilot_schedule: { tournamentId: "e2e-torneo-a", matches: [{ id: 1, date: "2026-01-01", time: "10:00", court: 1 }] },
+      pilot_tournament_state: { tournamentId: "e2e-torneo-a", phase: "CLASIFICACION", results: [{ id: 1, scoreA: 6, scoreB: 2 }] },
+      pilot_knockout: { tournamentId: "e2e-torneo-a", rounds: [] },
+      pilot_padeliq: { tournamentId: "e2e-torneo-a" }
+    }
+  };
+  const tournamentB = {
+    id: "e2e-torneo-b",
+    name: "Americano E2E B",
+    type: "AMERICANO",
+    phase: "CONFIGURACION",
+    createdAt: "2026-01-02",
+    config: { id: "e2e-torneo-b", tournamentName: "Americano E2E B", type: "AMERICANO", createdAt: "2026-01-02" },
+    snapshot: {
+      pilot_fixture: { tournamentId: "e2e-torneo-b", pairs: [{ id: 11, name: "B1" }, { id: 12, name: "B2" }], rounds: [] },
+      pilot_results: { tournamentId: "e2e-torneo-b", results: [] },
+      pilot_schedule: { tournamentId: "e2e-torneo-b", matches: [] },
+      pilot_tournament_state: { tournamentId: "e2e-torneo-b", phase: "CONFIGURACION", results: [] },
+      pilot_knockout: { tournamentId: "e2e-torneo-b", rounds: [] },
+      pilot_padeliq: { tournamentId: "e2e-torneo-b" }
+    }
+  };
+
+  await page.addInitScript(({ tournamentA, tournamentB }) => {
+    // addInitScript se ejecuta en cada navegación; sembrar solo en el primer documento
+    // evita restaurar A artificialmente al redirigir después de activar B.
+    if (sessionStorage.getItem("__e2e_tournaments_seeded") === "1") return;
+    sessionStorage.setItem("__e2e_tournaments_seeded", "1");
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify(tournamentA.config));
+    localStorage.setItem("argenpadel-tournament-registry", JSON.stringify([tournamentA, tournamentB]));
+    localStorage.setItem("argenpadel-piloto-tournament-state-e2e-torneo-a", JSON.stringify(tournamentA.snapshot.pilot_tournament_state));
+    localStorage.setItem("argenpadel-piloto-results-e2e-torneo-a", JSON.stringify(tournamentA.snapshot.pilot_results));
+  }, { tournamentA, tournamentB });
+
+  await page.goto("/administracion/torneos");
+  const card = page.locator("article").filter({ hasText: "Americano E2E B" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Activar torneo" }).click();
+  await expect(page).toHaveURL(/\/administracion$/);
+
+  const persisted = await page.evaluate(() => ({
+    config: JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}"),
+    tournamentB: JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-e2e-torneo-b") || "null"),
+    resultsA: JSON.parse(localStorage.getItem("argenpadel-piloto-results-e2e-torneo-a") || "null"),
+    registry: JSON.parse(localStorage.getItem("argenpadel-tournament-registry") || "[]")
+  }));
+
+  expect(persisted.config.id).toBe("e2e-torneo-b");
+  expect(persisted.tournamentB.tournamentId).toBe("e2e-torneo-b");
+  expect(persisted.tournamentB.phase).toBe("CONFIGURACION");
+  expect(persisted.resultsA.results[0].scoreA).toBe(6);
+  expect(persisted.registry.find((item: { id: string }) => item.id === "e2e-torneo-a")?.snapshot.pilot_tournament_state.phase).toBe("CLASIFICACION");
+});
+
+test("rechaza activar un torneo cuyo snapshot contiene estado de otro ID", async ({ page }) => {
+  await page.addInitScript(() => {
+    const a = { id: "e2e-owner-a", tournamentName: "Torneo A", type: "AMERICANO", createdAt: "2026-02-01" };
+    const b = { id: "e2e-owner-b", tournamentName: "Torneo B", type: "AMERICANO", createdAt: "2026-02-02" };
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify(a));
+    localStorage.setItem("argenpadel-tournament-registry", JSON.stringify([
+      { id: a.id, name: "Torneo A", type: "AMERICANO", config: a, phase: "CLASIFICACION", snapshot: {} },
+      { id: b.id, name: "Torneo B", type: "AMERICANO", config: b, phase: "CONFIGURACION", snapshot: {
+        pilot_tournament_state: { tournamentId: a.id, phase: "CLASIFICACION", results: [{ id: 1 }] }
+      } }
+    ]));
+  });
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.goto("/administracion/torneos");
+  const card = page.locator("article").filter({ hasText: "Torneo B" });
+  await expect(card).toBeVisible();
+  await card.getByRole("button", { name: "Activar torneo" }).click();
+  await expect(page).toHaveURL(/\/administracion\/torneos$/);
+  const activeId = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}").id);
+  expect(activeId).toBe("e2e-owner-a");
+});
