@@ -1,6 +1,9 @@
 import { supabase } from "./supabase";
 
+let resolvedActiveTournamentId = "";
+
 export function getActiveTournamentId(): string {
+  if (resolvedActiveTournamentId) return resolvedActiveTournamentId;
   if (typeof window === "undefined") return "";
   try {
     const config = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
@@ -24,10 +27,14 @@ export async function resolveActiveTournamentId(): Promise<string> {
       const { data, error } = await supabase.from("app_shared_state").select("data").eq("state_key", "active_tournament").maybeSingle();
       const config = data?.data;
       const id = String(config?.id || config?.createdAt || "");
-      if (!error && id) return id;
+      if (!error && id) {
+        resolvedActiveTournamentId = id;
+        return id;
+      }
     } catch {
       // Si no hay conexión, se usa la configuración local disponible.
     }
   }
-  return getActiveTournamentId();
+  resolvedActiveTournamentId = getActiveTournamentId();
+  return resolvedActiveTournamentId;
 }
