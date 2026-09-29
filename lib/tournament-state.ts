@@ -29,7 +29,14 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
     ]);
     if (legacyError || scopedError) return;
     const existing = new Set((scopedRows || []).map((row: any) => String(row.state_key)));
-    const pending = (legacyRows || []).filter((row: any) => !existing.has(`${row.state_key}_${tournamentId}`));
+    const pending = (legacyRows || []).filter((row: any) => {
+      if (existing.has(`${row.state_key}_${tournamentId}`)) return false;
+      const legacyTournamentId = row.data && typeof row.data === "object" && !Array.isArray(row.data)
+        ? String(row.data.tournamentId || "")
+        : "";
+      // Never migrate an explicitly scoped legacy record into a different tournament.
+      return !legacyTournamentId || legacyTournamentId === tournamentId;
+    });
     const updatedAt = new Date().toISOString();
     const writes = await Promise.all(pending.map((row: any) => {
       const value = row.data;
