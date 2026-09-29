@@ -94,3 +94,29 @@ test("inscribir jugadores y formar pareja conserva datos bajo el torneo activo",
   expect(saved.pairs).toEqual([[101, 102]]);
   expect(saved.paid).toEqual(expect.arrayContaining([101, 102]));
 });
+
+
+test("programar partido guarda fecha, hora y cancha por torneo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-manual-schedule";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Agenda E2E", type: "AMERICANO",
+      pairCount: 4, courts: 4, courtNames: ["Cancha Azul", "Cancha Roja", "Cancha Verde", "Cancha 4"], americanoDuration: "20"
+    }));
+    localStorage.setItem("argenpadel-piloto-fixture-" + id, JSON.stringify({
+      tournamentId: id, duration: "20",
+      pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }],
+      rounds: [{ round: 1, a: 1, b: 2 }]
+    }));
+  });
+  await page.goto("/mesa");
+  const match = page.locator("#programar-1");
+  await expect(match).toBeVisible();
+  await match.locator('input[type="date"]').fill("2026-10-05");
+  await match.locator('input[type="time"]').fill("18:30");
+  await match.locator("select").selectOption("2");
+  await expect.poll(() => page.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem("argenpadel-piloto-schedule-e2e-manual-schedule") || "[]");
+    return rows[0] ? [rows[0].date, rows[0].time, rows[0].court] : null;
+  })).toEqual(["2026-10-05", "18:30", 2]);
+});
