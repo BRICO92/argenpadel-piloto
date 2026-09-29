@@ -125,6 +125,9 @@ test("programar partido guarda fecha, hora y cancha por torneo", async ({ page }
 test("cambiar de torneo restaura sus datos sin sobrescribir los del torneo anterior", async ({ page }) => {
   page.on("dialog", dialog => dialog.accept());
   await page.addInitScript(() => {
+    // No volver a sembrar el torneo A después de la navegación que activa B.
+    if (sessionStorage.getItem("__e2e_switch_seeded") === "1") return;
+    sessionStorage.setItem("__e2e_switch_seeded", "1");
     const firstId = "e2e-switch-first";
     const secondId = "e2e-switch-second";
     const firstFixture = { tournamentId: firstId, rounds: [{ round: 1, a: 1, b: 2 }] };
