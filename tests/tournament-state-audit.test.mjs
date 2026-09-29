@@ -45,3 +45,37 @@ test("detecta ganadores que no participan del cruce", () => {
   assert.equal(report.ok, false);
   assert.ok(report.issues.some(issue => issue.code === "INVALID_KNOCKOUT_WINNER"));
 });
+
+test("detecta partidos duplicados y parejas enfrentándose a sí mismas", () => {
+  const report = auditTournamentData({
+    tournaments: [{
+      id: "torneo-a",
+      schedule: [
+        { id: 10, aId: 2, bId: 2 },
+        { id: 10, aId: 1, bId: 3 }
+      ]
+    }]
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.issues.some(issue => issue.code === "DUPLICATE_MATCH_ID"));
+  assert.ok(report.issues.some(issue => issue.code === "SAME_PAIR_MATCHUP"));
+});
+
+test("detecta rondas de cuadro con estructura inválida", () => {
+  const report = auditTournamentData({
+    tournaments: [{ id: "torneo-a", knockout: { rounds: [null] } }]
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.issues.some(issue => issue.code === "INVALID_KNOCKOUT_ROUND"));
+});
+
+test("detecta partido de programación asignado a otro torneo", () => {
+  const report = auditTournamentData({
+    tournaments: [{
+      id: "torneo-a",
+      schedule: [{ id: 1, tournamentId: "torneo-b", aId: 1, bId: 2 }]
+    }]
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.issues.some(issue => issue.code === "CROSS_TOURNAMENT_MATCH"));
+});
