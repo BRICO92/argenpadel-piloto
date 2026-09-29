@@ -10,6 +10,7 @@ import {
 import styles from "./torneo.module.css";
 import { buildPadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
+import { tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 
 const pairs = [
   { id: 1, name: "Juan Pérez / Pedro Gómez", pos: 1, pts: 18, record: "4 ganados · 1 perdido", form: ["V", "V", "V", "P", "V"] },
@@ -48,11 +49,11 @@ export default function TorneoCentral() {
       try {
         let state:any = null;
         if (supabase) {
-          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_state").maybeSingle();
+          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state")).maybeSingle();
           state = data?.data || null;
         }
         if (!state) {
-          const raw = localStorage.getItem("argenpadel-piloto-tournament-state");
+          const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state"));
           state = raw ? JSON.parse(raw) : null;
         }
         if (!state || cancelled) return;
