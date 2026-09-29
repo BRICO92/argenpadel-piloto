@@ -110,7 +110,19 @@ export async function resolveActiveTournamentId(): Promise<string> {
       const id = String(config?.id || config?.createdAt || "");
       if (!error && id) {
         resolvedActiveTournamentId = id;
-        migrateLegacyLocalState(id);
+        let localId = "";
+        if (typeof window !== "undefined") {
+          try {
+            const localConfig = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
+            localId = String(localConfig.id || localConfig.createdAt || "");
+            if (!localId || localId === id) migrateLegacyLocalState(id);
+            if (localId !== id && config && typeof config === "object") {
+              localStorage.setItem("argenpadel-pilot-config", JSON.stringify(config));
+            }
+          } catch {
+            // La configuración compartida sigue siendo la referencia activa.
+          }
+        }
         await migrateLegacySharedState(id);
         return id;
       }
