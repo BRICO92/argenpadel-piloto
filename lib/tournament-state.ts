@@ -1,6 +1,54 @@
 import { supabase } from "./supabase";
 
 let resolvedActiveTournamentId = "";
+let migratedSharedTournamentId = "";
+let sharedMigrationInFlight: Promise<void> | null = null;
+
+const legacySharedKeys = [
+  "pilot_fixture",
+  "pilot_results",
+  "pilot_schedule",
+  "pilot_tournament_state",
+  "pilot_knockout",
+  "pilot_padeliq",
+  "pilot_pairs"
+];
+
+async function migrateLegacySharedState(tournamentId: string): Promise<void> {
+  if (!supabase || !tournamentId || migratedSharedTournamentId === tournamentId) return;
+  if (sharedMigrationInFlight) {
+    await sharedMigrationInFlight;
+    if (migratedSharedTournamentId === tournamentId) return;
+  }
+  sharedMigrationInFlight = (async () => {
+    const scopedKeys = legacySharedKeys.map((key) => `${key}_${tournamentId}`);
+    const [{ data: legacyRows, error: legacyError }, { data: scopedRows, error: scopedError }] = await Promise.all([
+      supabase.from("app_shared_state").select("state_key,data").in("state_key", legacySharedKeys),
+      supabase.from("app_shared_state").select("state_key").in("state_key", scopedKeys)
+    ]);
+    if (legacyError || scopedError) return;
+    const existing = new Set((scopedRows || []).map((row: any) => String(row.state_key)));
+    const pending = (legacyRows || []).filter((row: any) => !existing.has(`${row.state_key}_${tournamentId}`));
+    const updatedAt = new Date().toISOString();
+    const writes = await Promise.all(pending.map((row: any) => {
+      const value = row.data;
+      const data = value && typeof value === "object" && !Array.isArray(value)
+        ? { ...value, tournamentId: value.tournamentId || tournamentId }
+        : value;
+      return supabase.from("app_shared_state").upsert({
+        state_key: `${row.state_key}_${tournamentId}`,
+        data,
+        updated_at: updatedAt
+      }, { onConflict: "state_key" });
+    }));
+    if (!writes.some((write: any) => write.error)) migratedSharedTournamentId = tournamentId;
+  })();
+  try {
+    await sharedMigrationInFlight;
+  } finally {
+    sharedMigrationInFlight = null;
+  }
+}
 
 const legacyLocalKeys = [
   "argenpadel-piloto-fixture",
@@ -62,6 +110,7 @@ export async function resolveActiveTournamentId(): Promise<string> {
       if (!error && id) {
         resolvedActiveTournamentId = id;
         migrateLegacyLocalState(id);
+        await migrateLegacySharedState(id);
         return id;
       }
     } catch {
