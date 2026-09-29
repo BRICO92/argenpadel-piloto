@@ -2,15 +2,47 @@ import { supabase } from "./supabase";
 
 let resolvedActiveTournamentId = "";
 
+const legacyLocalKeys = [
+  "argenpadel-piloto-fixture",
+  "argenpadel-piloto-results",
+  "argenpadel-piloto-schedule",
+  "argenpadel-piloto-tournament-state",
+  "argenpadel-piloto-knockout",
+  "argenpadel-piloto-padeliq",
+  "argenpadel-piloto-tournament-status",
+  "argenpadel-piloto-champion"
+];
+
+function migrateLegacyLocalState(tournamentId: string): void {
+  if (typeof window === "undefined" || !tournamentId) return;
+  try {
+    const config = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
+    const configuredId = String(config.id || config.createdAt || "");
+    if (configuredId !== tournamentId) return;
+    for (const baseKey of legacyLocalKeys) {
+      const scopedKey = `${baseKey}-${tournamentId}`;
+      if (localStorage.getItem(scopedKey) !== null) continue;
+      const legacyValue = localStorage.getItem(baseKey);
+      if (legacyValue !== null) localStorage.setItem(scopedKey, legacyValue);
+    }
+  } catch {
+    // El estado local legado queda intacto si no puede migrarse.
+  }
+}
+
 export function getActiveTournamentId(): string {
-  if (resolvedActiveTournamentId) return resolvedActiveTournamentId;
   if (typeof window === "undefined") return "";
   try {
     const config = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
-    return String(config.id || config.createdAt || "");
+    const id = String(config.id || config.createdAt || "");
+    if (id) {
+      migrateLegacyLocalState(id);
+      return id;
+    }
   } catch {
-    return "";
+    // Si la configuración local está dañada, se usa el ID compartido resuelto.
   }
+  return resolvedActiveTournamentId;
 }
 
 export function tournamentSharedKey(base: string, tournamentId = getActiveTournamentId()): string {
@@ -29,6 +61,7 @@ export async function resolveActiveTournamentId(): Promise<string> {
       const id = String(config?.id || config?.createdAt || "");
       if (!error && id) {
         resolvedActiveTournamentId = id;
+        migrateLegacyLocalState(id);
         return id;
       }
     } catch {
