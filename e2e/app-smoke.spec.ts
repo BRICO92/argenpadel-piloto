@@ -21,6 +21,7 @@ for (const route of routes) {
     expect(response, `No hubo respuesta HTTP para ${route}`).not.toBeNull();
     expect(response!.status(), `Respuesta HTTP de ${route}`).toBe(200);
     await expect(page.locator("body")).not.toBeEmpty();
+    await expect(page.locator("main").first(), `La pantalla ${route} debe mostrar su contenido principal`).toBeVisible();
     expect(pageErrors, `Errores JavaScript en ${route}`).toEqual([]);
   });
 }
