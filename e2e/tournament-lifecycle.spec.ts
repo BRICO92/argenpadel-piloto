@@ -89,7 +89,7 @@ test("inscribir jugadores y formar pareja conserva datos bajo el torneo activo",
   await page.getByRole("button", { name: /E2E Jugador Dos/ }).first().click();
   await page.getByRole("button", { name: "Formar pareja" }).click();
 
-  await expect(page.getByText("1/4", { exact: true })).toBeVisible();
+  await expect(page.locator("b").filter({ hasText: /^1\/4$/ }).first()).toBeVisible();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-piloto-pairs-e2e-pair-registration") || "null"));
   expect(saved.pairs).toEqual([[101, 102]]);
   expect(saved.paid).toEqual(expect.arrayContaining([101, 102]));
