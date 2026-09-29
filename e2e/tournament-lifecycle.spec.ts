@@ -120,3 +120,43 @@ test("programar partido guarda fecha, hora y cancha por torneo", async ({ page }
     return rows[0] ? [rows[0].date, rows[0].time, rows[0].court] : null;
   })).toEqual(["2026-10-05", "18:30", 2]);
 });
+
+
+test("cambiar de torneo restaura sus datos sin sobrescribir los del torneo anterior", async ({ page }) => {
+  await page.addInitScript(() => {
+    const firstId = "e2e-switch-first";
+    const secondId = "e2e-switch-second";
+    const firstFixture = { tournamentId: firstId, rounds: [{ round: 1, a: 1, b: 2 }] };
+    const secondFixture = { tournamentId: secondId, rounds: [{ round: 1, a: 3, b: 4 }] };
+    const firstState = { tournamentId: firstId, phase: "CLASIFICACION", results: [{ matchId: 1, winner: 1 }] };
+    const secondState = { tournamentId: secondId, phase: "CLASIFICACION", results: [{ matchId: 2, winner: 4 }] };
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: firstId, createdAt: firstId, tournamentName: "Torneo Uno", type: "AMERICANO", pairCount: 4, courts: 2
+    }));
+    localStorage.setItem("argenpadel-piloto-fixture-" + firstId, JSON.stringify(firstFixture));
+    localStorage.setItem("argenpadel-piloto-tournament-state-" + firstId, JSON.stringify(firstState));
+    localStorage.setItem("argenpadel-tournament-registry", JSON.stringify([
+      { id: firstId, name: "Torneo Uno", type: "AMERICANO", phase: "CLASIFICACION", config: { id: firstId, createdAt: firstId, tournamentName: "Torneo Uno", type: "AMERICANO" }, snapshot: { pilot_fixture: firstFixture, pilot_tournament_state: firstState } },
+      { id: secondId, name: "Torneo Dos", type: "AMERICANO", phase: "CLASIFICACION", config: { id: secondId, createdAt: secondId, tournamentName: "Torneo Dos", type: "AMERICANO", pairCount: 4, courts: 2 }, snapshot: { pilot_fixture: secondFixture, pilot_tournament_state: secondState } }
+    ]));
+  });
+
+  await page.goto("/administracion/torneos");
+  const secondCard = page.locator("article").filter({ hasText: "Torneo Dos" });
+  await expect(secondCard).toBeVisible();
+  await secondCard.getByRole("button", { name: "Activar torneo" }).click();
+  await expect(page).toHaveURL(/\/administracion$/);
+
+  const saved = await page.evaluate(() => ({
+    config: JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "null"),
+    firstFixture: JSON.parse(localStorage.getItem("argenpadel-piloto-fixture-e2e-switch-first") || "null"),
+    firstState: JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-e2e-switch-first") || "null"),
+    secondFixture: JSON.parse(localStorage.getItem("argenpadel-piloto-fixture-e2e-switch-second") || "null"),
+    secondState: JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-e2e-switch-second") || "null")
+  }));
+  expect(saved.config.id).toBe("e2e-switch-second");
+  expect(saved.firstFixture.tournamentId).toBe("e2e-switch-first");
+  expect(saved.firstState.results[0].winner).toBe(1);
+  expect(saved.secondFixture.tournamentId).toBe("e2e-switch-second");
+  expect(saved.secondState.results[0].winner).toBe(4);
+});
