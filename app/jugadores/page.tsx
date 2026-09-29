@@ -39,7 +39,7 @@ export default function Jugadores(){
       state=data?.data||null;
     }
     if(!state){
-      const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId);
+      const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
       state=raw?JSON.parse(raw):null;
     }
     const rawPairs=Array.isArray(state?.fixture?.pairs)?state.fixture.pairs:[];
