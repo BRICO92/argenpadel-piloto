@@ -78,7 +78,8 @@ test("inscribir jugadores y formar pareja conserva datos bajo el torneo activo",
       { id: 101, name: "E2E Jugador Uno", level: "6ta", hand: "Derecha", age: 0, phone: "", email: "", instagram: "", facebook: "" },
       { id: 102, name: "E2E Jugador Dos", level: "6ta", hand: "Izquierda", age: 0, phone: "", email: "", instagram: "", facebook: "" }
     ]));
-    localStorage.setItem(`argenpadel-piloto-pairs-${id}`, JSON.stringify({ pairs: [], paid: [], pairColors: {} }));
+    // Simula colores residuales del torneo anterior: no deben heredarse.
+    localStorage.setItem("argenpadel-piloto-pair-colors", JSON.stringify({ 1: { local: "ROJO", visitante: "AZUL" } }));
   });
 
   await page.goto("/vinculacion");
@@ -93,6 +94,7 @@ test("inscribir jugadores y formar pareja conserva datos bajo el torneo activo",
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-piloto-pairs-e2e-pair-registration") || "null"));
   expect(saved.pairs).toEqual([[101, 102]]);
   expect(saved.paid).toEqual(expect.arrayContaining([101, 102]));
+  expect(saved.pairColors).toEqual({});
 });
 
 
