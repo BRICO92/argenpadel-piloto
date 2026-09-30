@@ -51,7 +51,7 @@ test("cuadro ATP avanza ganadores y finaliza el torneo en solo lectura", async (
 
   const finalMatch = page.locator("#match-1-0");
   await enterScore(finalMatch);
-  await expect(page.getByText("TORNEO FINALIZADO")).toBeVisible();
+  await expect(page.getByText("TORNEO FINALIZADO", { exact: true })).toBeVisible();
   await expect(page.getByText("CAMPEÓN")).toBeVisible();
 
   await expect.poll(() => page.evaluate(() => {
@@ -60,6 +60,6 @@ test("cuadro ATP avanza ganadores y finaliza el torneo en solo lectura", async (
   })).toBe("FINALIZADO");
 
   await page.reload();
-  await expect(page.getByText("TORNEO FINALIZADO")).toBeVisible();
+  await expect(page.getByText("TORNEO FINALIZADO", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar resultado" })).toHaveCount(0);
 });
