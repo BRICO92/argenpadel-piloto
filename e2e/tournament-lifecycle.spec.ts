@@ -194,3 +194,49 @@ test("migra el estado local legado al ID del torneo activo sin borrar el respald
     legacyFixture: JSON.stringify({ pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }], rounds: [{ round: 1, a: 1, b: 2 }] })
   });
 });
+
+
+test("PadelIQ procesa resultados en orden cronológico aunque lleguen desordenados", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-padeliq-order";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id,
+      createdAt: id,
+      tournamentName: "PadelIQ E2E",
+      type: "AMERICANO",
+      pairCount: 4,
+      courts: 2,
+      courtNames: ["Cancha Uno", "Cancha Dos"]
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id,
+      pairs: [
+        { id: 1, name: "Pareja Uno" },
+        { id: 2, name: "Pareja Dos" },
+        { id: 3, name: "Pareja Tres" },
+        { id: 4, name: "Pareja Cuatro" }
+      ],
+      rounds: [
+        { round: 1, a: 1, b: 2 },
+        { round: 1, a: 1, b: 3 }
+      ]
+    }));
+    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([
+      {
+        id: 2, stage: 1, pairA: 1, pairB: 3, scoreA: 6, scoreB: 4,
+        tbA: 0, tbB: 0, status: "FINALIZADO", date: "2026-09-30"
+      },
+      {
+        id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4,
+        tbA: 0, tbB: 0, status: "FINALIZADO", date: "2026-09-29"
+      }
+    ]));
+  });
+
+  await page.goto("/cuadro");
+  await expect(page.getByRole("heading", { name: "Evolución de rendimiento" })).toBeVisible();
+  const panel = page.getByRole("region", { name: "PadelIQ" });
+  await expect(panel.getByText("Pareja Uno")).toBeVisible();
+  await expect(panel.getByText("1535")).toBeVisible();
+  await expect(panel.getByText("2 partidos · 2 victorias · 0 derrotas")).toBeVisible();
+});
