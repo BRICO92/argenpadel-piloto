@@ -239,10 +239,9 @@ test("rechaza programar un partido en una fecha y hora que ya pasaron", async ({
   const match = page.locator("#programar-1");
   await expect(match).toBeVisible();
   await match.locator('input[type="date"]').fill("2026-09-29");
-  await match.locator('input[type="time"]').fill("23:00");
 
   await expect(page.locator('div[role="alert"]').filter({ hasText: "ya pasaron" })).toBeVisible();
-  await expect(match.locator('input[type="time"]')).toHaveValue("");
+  await expect(match.locator('input[type="date"]')).toHaveValue("");
 
   const saved = await page.evaluate(() => JSON.parse(
     localStorage.getItem("argenpadel-piloto-schedule-e2e-past-schedule") || "[]"
