@@ -69,6 +69,7 @@ export default function Cuadro(){
     <div style={{fontWeight:800,fontSize:14}}>{p.name}</div>
     <div style={{display:"flex",alignItems:"baseline",gap:8,marginTop:7}}><strong style={{fontSize:24}}>{iq?.rating??1500}</strong><span style={{fontSize:12,color:change>0?"#36d1aa":change<0?"#ff8b8b":"#91a8ae"}}>{change>0?"+":""}{change} IQ</span></div>
     <div style={{fontSize:12,color:"#91a8ae",marginTop:4}}>{iq?.matches??0} partidos · {iq?.wins??0} victorias · {iq?.losses??0} derrotas</div>
+    {iq?.evolution?.length ? <details style={{marginTop:10}}><summary style={{cursor:"pointer",fontSize:12,color:"#b8c8cc"}}>Ver evolución partido a partido</summary><div style={{marginTop:8,display:"grid",gap:6}}>{[...iq.evolution].reverse().map(ev=><div key={ev.match} style={{fontSize:11,padding:"7px 8px",borderRadius:8,background:"rgba(255,255,255,.025)",display:"flex",justifyContent:"space-between",gap:8}}><span>{ev.date||"Sin fecha"} · vs #{ev.rivalId}</span><b style={{color:ev.result==="W"?"#36d1aa":"#ff8b8b"}}>{ev.result} {ev.before} → {ev.after} ({ev.change>0?"+":""}{ev.change})</b></div>)}</div></details> : null}
    </div>})}
   </div>
  </section>
