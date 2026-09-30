@@ -264,13 +264,8 @@ test("PadelIQ muestra las parejas ordenadas por rating actual", async ({ page })
   });
   await page.goto("/cuadro");
   const panel = page.getByRole("region", { name: "PadelIQ" });
-  const cards = panel.locator('div').filter({ hasText: /partidos ·/ });
-  await expect(panel).toContainText("Pareja Uno");
-  await expect(panel).toContainText("Pareja Tres");
-  const text = await panel.locator("div").allTextContents();
-  const one = text.findIndex(v => v.includes("Pareja Uno"));
-  const three = text.findIndex(v => v.includes("Pareja Tres"));
-  expect(one).toBeGreaterThanOrEqual(0);
-  expect(three).toBeGreaterThanOrEqual(0);
-  expect(one).toBeLessThan(three);
+  const cards = panel.getByTestId("padeliq-card");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toContainText("Pareja Uno");
+  await expect(cards.nth(1)).toContainText("Pareja Tres");
 });
