@@ -126,5 +126,8 @@ test("corregir un cuarto de final invalida semifinal y final ya cargadas", async
   expect(state.knockout.rounds[1][0].winner).toBeNull();
   expect(state.knockout.saved["1-0"]).toBeUndefined();
   expect(state.knockout.saved["2-0"]).toBeUndefined();
+  expect(state.knockout.rounds[1][1].winner).toBe(2);
+  expect(state.knockout.rounds[2][0].a).toBeNull();
+  expect(state.knockout.rounds[2][0].b.id).toBe(2);
   expect(state.knockout.rounds[2][0].winner).toBeNull();
 });
