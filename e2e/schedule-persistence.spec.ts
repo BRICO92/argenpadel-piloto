@@ -84,7 +84,7 @@ test("rechaza programar a una pareja antes de completar sus 30 minutos de descan
   await secondMatch.locator("select").selectOption("2");
   await secondMatch.locator('input[type="time"]').fill("19:10");
 
-  await expect(page.getByRole("alert")).toContainText("No se puede programar");
+  await expect(page.locator('div[role="alert"]').filter({ hasText: "No se puede programar" })).toBeVisible();
   await expect(secondMatch.locator('input[type="time"]')).toHaveValue("");
   const saved = await page.evaluate(() => JSON.parse(
     localStorage.getItem("argenpadel-piloto-schedule-e2e-pair-rest") || "[]"
