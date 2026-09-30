@@ -92,7 +92,10 @@ test("corregir un cuarto de final invalida semifinal y final ya cargadas", async
   await page.goto("/cuadro");
   const qf1 = page.locator("#match-0-0");
   const qf2 = page.locator("#match-0-1");
+  const qf3 = page.locator("#match-0-2");
+  const qf4 = page.locator("#match-0-3");
   const semifinal = page.locator("#match-1-0");
+  const semifinal2 = page.locator("#match-1-1");
   const enterScore = async (match: ReturnType<typeof page.locator>) => {
     for (let i = 0; i < 6; i++) await match.getByRole("button", { name: "game" }).nth(0).click();
     for (let i = 0; i < 4; i++) await match.getByRole("button", { name: "game" }).nth(1).click();
@@ -102,7 +105,10 @@ test("corregir un cuarto de final invalida semifinal y final ya cargadas", async
   await expect(qf1).toBeVisible();
   await enterScore(qf1);
   await enterScore(qf2);
+  await enterScore(qf3);
+  await enterScore(qf4);
   await enterScore(semifinal);
+  await enterScore(semifinal2);
   const finalMatch = page.locator("#match-2-0");
   await enterScore(finalMatch);
 
