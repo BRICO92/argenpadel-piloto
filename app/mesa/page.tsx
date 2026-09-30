@@ -75,7 +75,7 @@ const statusLabel=(m:Match)=>{
    let placed:Match|null=null;
    for(let day=0;day<21&&!placed;day++){
     const date=new Date(baseDate);date.setDate(baseDate.getDate()+day);const dateKey=date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");
-    const first=day===0?Math.max(8*60,Math.ceil((new Date().getHours()*60+new Date().getMinutes())/block)*block):8*60;
+    const first=dateKey===today()?Math.max(8*60,Math.ceil((new Date().getHours()*60+new Date().getMinutes())/block)*block):8*60;
     for(let mins=first;mins<=22*60-block&&!placed;mins+=block){
      const time=String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0");const start=minutesOf(dateKey,time);
      for(let court=1;court<=courts;court++){
