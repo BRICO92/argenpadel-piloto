@@ -269,3 +269,24 @@ test("PadelIQ muestra las parejas ordenadas por rating actual", async ({ page })
   await expect(cards.nth(0)).toContainText("Pareja Uno");
   await expect(cards.nth(1)).toContainText("Pareja Tres");
 });
+
+
+test("la clasificación identifica explícitamente la columna PadelIQ", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-padeliq-label";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Etiqueta IQ E2E", type: "AMERICANO",
+      pairCount: 2, courts: 1, courtNames: ["Cancha Uno"]
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id, duration: "20",
+      pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }],
+      rounds: [{ round: 1, a: 1, b: 2 }]
+    }));
+  });
+  await page.goto("/etapa-clasificacion");
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByText("IQ", { exact: true })).toBeVisible();
+  await expect(page.getByText("PJ", { exact: true })).toBeVisible();
+  await expect(page.getByText("PTS", { exact: true })).toBeVisible();
+});
