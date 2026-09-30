@@ -215,3 +215,37 @@ test("la programación automática para una fecha futura comienza a las 08:00 y 
     time: "08:00"
   });
 });
+
+
+test("rechaza programar un partido en una fecha y hora que ya pasaron", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-past-schedule";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Fecha pasada E2E", type: "AMERICANO",
+      pairCount: 4, courts: 2, courtNames: ["Cancha Uno", "Cancha Dos"], americanoDuration: "20"
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id, duration: "20",
+      pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }],
+      rounds: [{ round: 1, a: 1, b: 2 }]
+    }));
+    localStorage.setItem(`argenpadel-piloto-schedule-${id}`, JSON.stringify([{
+      id: 1, date: "", time: "", court: 1, a: "Pareja Uno", b: "Pareja Dos",
+      aId: 1, bId: 2, source: "CLASIFICACION", status: "PENDIENTE"
+    }]));
+  });
+
+  await page.goto("/mesa");
+  const match = page.locator("#programar-1");
+  await expect(match).toBeVisible();
+  await match.locator('input[type="date"]').fill("2026-09-29");
+  await match.locator('input[type="time"]').fill("23:00");
+
+  await expect(page.locator('div[role="alert"]').filter({ hasText: "ya pasaron" })).toBeVisible();
+  await expect(match.locator('input[type="time"]')).toHaveValue("");
+
+  const saved = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("argenpadel-piloto-schedule-e2e-past-schedule") || "[]"
+  ));
+  expect(saved[0]).toMatchObject({ date: "", time: "" });
+});
