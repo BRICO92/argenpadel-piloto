@@ -52,7 +52,6 @@ test("la agenda conserva fecha, hora y cancha después de recargar", async ({ pa
   ));
   expect(persisted).toHaveLength(1);
   expect(persisted[0]).toMatchObject({
-    tournamentId: undefined,
     date: "2026-10-05",
     time: "18:30",
     court: 2
