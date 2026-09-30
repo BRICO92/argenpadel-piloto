@@ -57,3 +57,37 @@ test("la agenda conserva fecha, hora y cancha después de recargar", async ({ pa
     court: 2
   });
 });
+
+
+test("rechaza programar a una pareja antes de completar sus 30 minutos de descanso", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-pair-rest";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Descanso E2E", type: "AMERICANO",
+      pairCount: 4, courts: 2, courtNames: ["Cancha Uno", "Cancha Dos"], americanoDuration: "20"
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id, duration: "20",
+      pairs: [{ id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" }],
+      rounds: [{ round: 1, a: 1, b: 2 }, { round: 2, a: 1, b: 2 }]
+    }));
+    localStorage.setItem(`argenpadel-piloto-schedule-${id}`, JSON.stringify([
+      { id: 1, date: "2026-10-05", time: "18:30", court: 1, a: "Pareja Uno", b: "Pareja Dos", aId: 1, bId: 2, source: "CLASIFICACION", status: "PROGRAMADO" },
+      { id: 2, date: "", time: "", court: 2, a: "Pareja Uno", b: "Pareja Dos", aId: 1, bId: 2, source: "CLASIFICACION", status: "PENDIENTE" }
+    ]));
+  });
+
+  await page.goto("/mesa");
+  const secondMatch = page.locator("#programar-2");
+  await expect(secondMatch).toBeVisible();
+  await secondMatch.locator('input[type="date"]').fill("2026-10-05");
+  await secondMatch.locator("select").selectOption("2");
+  await secondMatch.locator('input[type="time"]').fill("19:10");
+
+  await expect(page.locator('div[role="alert"]').filter({ hasText: "No se puede programar" })).toBeVisible();
+  await expect(secondMatch.locator('input[type="time"]')).toHaveValue("");
+  const saved = await page.evaluate(() => JSON.parse(
+    localStorage.getItem("argenpadel-piloto-schedule-e2e-pair-rest") || "[]"
+  ));
+  expect(saved.find((match: { id: number }) => match.id === 2)?.time).toBe("");
+});
