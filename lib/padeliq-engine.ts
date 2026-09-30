@@ -19,7 +19,7 @@ export function buildPadelIQState(pairIds:number[],results:Array<{pairA:number;p
   const aWon=Boolean(actualA);
   if(aWon){a.wins++;b.losses++;a.history.push("W");b.history.push("L");}else{b.wins++;a.losses++;b.history.push("W");a.history.push("L");}
   a.lastChange=delta;b.lastChange=-delta;
-  a.evolution.push({match:index+1,rivalId:r.pairB,result:aWon?"W":"L",before:beforeA,after:a.rating,change:delta,date:r.date});
+  a.evolution.push({match:sequenceIndex+1,rivalId:r.pairB,result:aWon?"W":"L",before:beforeA,after:a.rating,change:delta,date:r.date});
   b.evolution.push({match:index+1,rivalId:r.pairA,result:aWon?"L":"W",before:beforeB,after:b.rating,change:-delta,date:r.date});
  });
  return state;
