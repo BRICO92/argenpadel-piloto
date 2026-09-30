@@ -200,7 +200,8 @@ test("la programación automática para una fecha futura comienza a las 08:00 y 
 
   await expect(page.locator('#programar-1 input[type="date"]')).toHaveValue("2026-10-05");
   await expect(page.locator('#programar-1 input[type="time"]')).toHaveValue("08:00");
-  await expect(page.locator('#programar-2 input[type="time"]')).toHaveValue("08:20");
+  await expect(page.locator('#programar-2 input[type="time"]')).toHaveValue("08:00");
+  await expect(page.locator('#programar-2 select')).toHaveValue("2");
 
   const afterApply = await page.evaluate(() => JSON.parse(
     localStorage.getItem("argenpadel-piloto-schedule-e2e-auto-future-date") || "[]"
@@ -211,6 +212,6 @@ test("la programación automática para una fecha futura comienza a las 08:00 y 
   });
   expect(afterApply.find((match: { id: number }) => match.id === 2)).toMatchObject({
     date: "2026-10-05",
-    time: "08:20"
+    time: "08:00"
   });
 });
