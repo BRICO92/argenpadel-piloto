@@ -87,3 +87,27 @@ test("rechaza activar un torneo cuyo snapshot contiene estado de otro ID", async
   const activeId = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}").id);
   expect(activeId).toBe("e2e-owner-a");
 });
+
+
+test("PadelIQ ignora resultados pertenecientes a otro torneo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const active = "e2e-padeliq-active";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: active, createdAt: active, tournamentName: "Activo", type: "AMERICANO",
+      pairCount: 4, courts: 2, courtNames: ["Cancha Uno", "Cancha Dos"]
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${active}`, JSON.stringify({
+      tournamentId: active,
+      pairs: [{ id: 1, name: "Activa Uno" }, { id: 2, name: "Activa Dos" }]
+    }));
+    localStorage.setItem(`argenpadel-piloto-results-${active}`, JSON.stringify([
+      { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30", tournamentId: active },
+      { id: 2, stage: 1, pairA: 1, pairB: 2, scoreA: 0, scoreB: 6, status: "FINALIZADO", date: "2026-09-29", tournamentId: "otro-torneo" }
+    ]));
+  });
+  await page.goto("/cuadro");
+  const panel = page.getByRole("region", { name: "PadelIQ" });
+  await expect(panel).toContainText("Activa Uno");
+  await expect(panel).toContainText("1 partidos · 1 victorias · 0 derrotas");
+  await expect(panel).not.toContainText("0 partidos · 0 victorias · 1 derrotas");
+});
