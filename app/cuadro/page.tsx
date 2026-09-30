@@ -65,7 +65,7 @@ export default function Cuadro(){
    <div><div className="eyebrow">PADELIQ · ETAPA 2</div><h2 style={{margin:"4px 0 4px"}}>Evolución de rendimiento</h2><p style={{margin:0,color:"#91a8ae",fontSize:13}}>Rating calculado sobre resultados oficiales de clasificación. Arranca en 1500 y se actualiza según rival y resultado.</p></div>
   </div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:14}}>
-   {iqRanking.length===0?<div style={{padding:12,color:"#91a8ae"}}>Todavía no hay parejas con resultados oficiales.</div>:iqRanking.map((p,index)=>{const iq=padelIQ[String(p.id)];const change=iq?.lastChange??0;return <div key={p.id} style={{padding:"12px 14px",border:"1px solid rgba(255,255,255,.08)",borderRadius:12,background:"rgba(255,255,255,.03)"}}>
+   {iqRanking.length===0?<div style={{padding:12,color:"#91a8ae"}}>Todavía no hay parejas con resultados oficiales.</div>:iqRanking.map((p,index)=>{const iq=padelIQ[String(p.id)];const change=iq?.lastChange??0;return <div key={p.id} data-testid="padeliq-card" style={{padding:"12px 14px",border:"1px solid rgba(255,255,255,.08)",borderRadius:12,background:"rgba(255,255,255,.03)"}}>
     <div style={{fontWeight:800,fontSize:14}}>{p.name}</div>
     <div style={{display:"flex",alignItems:"baseline",gap:8,marginTop:7}}><strong style={{fontSize:24}}>{iq?.rating??1500}</strong><span style={{fontSize:12,color:change>0?"#36d1aa":change<0?"#ff8b8b":"#91a8ae"}}>{change>0?"+":""}{change} IQ</span></div>
     <div style={{fontSize:12,color:"#91a8ae",marginTop:4}}>{iq?.matches??0} partidos · {iq?.wins??0} victorias · {iq?.losses??0} derrotas</div>
