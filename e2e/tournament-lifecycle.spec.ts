@@ -240,3 +240,37 @@ test("PadelIQ procesa resultados en orden cronológico aunque lleguen desordenad
   await expect(panel.getByText("1535", { exact: true })).toBeVisible();
   await expect(panel.getByText("2 partidos · 2 victorias · 0 derrotas")).toBeVisible();
 });
+
+
+test("PadelIQ muestra las parejas ordenadas por rating actual", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-padeliq-ranking";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Ranking PadelIQ E2E", type: "AMERICANO",
+      pairCount: 4, courts: 2, courtNames: ["Cancha Uno", "Cancha Dos"]
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id,
+      pairs: [
+        { id: 1, name: "Pareja Uno" }, { id: 2, name: "Pareja Dos" },
+        { id: 3, name: "Pareja Tres" }, { id: 4, name: "Pareja Cuatro" }
+      ],
+      rounds: [{ round: 1, a: 1, b: 2 }]
+    }));
+    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([
+      { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 0, status: "FINALIZADO", date: "2026-09-29" },
+      { id: 2, stage: 1, pairA: 3, pairB: 4, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }
+    ]));
+  });
+  await page.goto("/cuadro");
+  const panel = page.getByRole("region", { name: "PadelIQ" });
+  const cards = panel.locator('div').filter({ hasText: /partidos ·/ });
+  await expect(panel).toContainText("Pareja Uno");
+  await expect(panel).toContainText("Pareja Tres");
+  const text = await panel.locator("div").allTextContents();
+  const one = text.findIndex(v => v.includes("Pareja Uno"));
+  const three = text.findIndex(v => v.includes("Pareja Tres"));
+  expect(one).toBeGreaterThanOrEqual(0);
+  expect(three).toBeGreaterThanOrEqual(0);
+  expect(one).toBeLessThan(three);
+});
