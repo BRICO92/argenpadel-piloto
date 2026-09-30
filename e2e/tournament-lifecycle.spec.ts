@@ -237,6 +237,6 @@ test("PadelIQ procesa resultados en orden cronológico aunque lleguen desordenad
   await expect(page.getByRole("heading", { name: "Evolución de rendimiento" })).toBeVisible();
   const panel = page.getByRole("region", { name: "PadelIQ" });
   await expect(panel.getByText("Pareja Uno")).toBeVisible();
-  await expect(panel.getByText("1535")).toBeVisible();
+  await expect(panel.getByText("1535", { exact: true })).toBeVisible();
   await expect(panel.getByText("2 partidos · 2 victorias · 0 derrotas")).toBeVisible();
 });
