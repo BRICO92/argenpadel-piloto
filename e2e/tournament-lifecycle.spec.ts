@@ -239,6 +239,10 @@ test("PadelIQ procesa resultados en orden cronológico aunque lleguen desordenad
   await expect(panel.getByText("Pareja Uno")).toBeVisible();
   await expect(panel.getByText("1535", { exact: true })).toBeVisible();
   await expect(panel.getByText("2 partidos · 2 victorias · 0 derrotas")).toBeVisible();
+  const cards = panel.locator('[data-testid="padeliq-card"]');
+  await expect(cards).toHaveCount(4);
+  await expect(cards.nth(0)).toContainText("Pareja Uno");
+  await expect(cards.nth(0)).toContainText("1535");
 });
 
 
