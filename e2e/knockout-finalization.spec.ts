@@ -52,7 +52,7 @@ test("cuadro ATP avanza ganadores y finaliza el torneo en solo lectura", async (
   const finalMatch = page.locator("#match-1-0");
   await enterScore(finalMatch);
   await expect(page.getByText("TORNEO FINALIZADO", { exact: true })).toBeVisible();
-  await expect(page.getByText("CAMPEÓN")).toBeVisible();
+  await expect(page.getByText("CAMPEÓN", { exact: true })).toBeVisible();
 
   await expect.poll(() => page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-e2e-knockout-final") || "null");
