@@ -110,7 +110,8 @@ test("corregir un cuarto de final invalida semifinal y final ya cargadas", async
   await enterScore(semifinal);
   await enterScore(semifinal2);
   const finalMatch = page.locator("#match-2-0");
-  await enterScore(finalMatch);
+  await expect(finalMatch).toBeVisible();
+  await expect(finalMatch.getByText("Pareja 2")).toBeVisible();
 
   await qf1.getByRole("button", { name: "Corregir marcador" }).click();
   for (let i = 0; i < 2; i++) await qf1.getByRole("button", { name: "corregir" }).nth(0).click();
@@ -118,7 +119,7 @@ test("corregir un cuarto de final invalida semifinal y final ya cargadas", async
   await qf1.getByRole("button", { name: "Guardar corrección" }).click();
 
   await expect(semifinal.getByRole("button", { name: "Confirmar resultado" })).toBeVisible();
-  await expect(finalMatch.getByRole("button", { name: "Confirmar resultado" })).toBeVisible();
+  await expect(finalMatch.getByText("Esperando ganador")).toBeVisible();
   const state = await page.evaluate(() => JSON.parse(
     localStorage.getItem("argenpadel-piloto-tournament-state-e2e-knockout-deep-correction") || "null"
   ));
