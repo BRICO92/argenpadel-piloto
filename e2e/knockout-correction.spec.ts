@@ -23,9 +23,10 @@ test("corregir una semifinal reemplaza el avance anterior y limpia el cruce sigu
       id, createdAt: id, tournamentName: "Corrección E2E", type: "AMERICANO", pairCount: 4, courts: 2
     }));
     localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify(fixture));
-    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([]));
+    const results = fixture.rounds.map((m, i) => ({ id: i + 1, stage: m.round, pairA: m.a, pairB: m.b, scoreA: 6, scoreB: 4, status: "FINALIZADO" }));
+    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify(results));
     localStorage.setItem(`argenpadel-piloto-tournament-state-${id}`, JSON.stringify({
-      tournamentId: id, version: 1, phase: "CUADRO", fixture, results: [], schedule: []
+      tournamentId: id, version: 1, phase: "CUADRO", fixture, results, schedule: []
     }));
   });
 
@@ -81,9 +82,10 @@ test("corregir un cuarto de final invalida semifinal y final ya cargadas", async
       id, createdAt: id, tournamentName: "Corrección profunda E2E", type: "AMERICANO", pairCount: 8, courts: 2
     }));
     localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify(fixture));
-    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([]));
+    const results = fixture.rounds.map((m, i) => ({ id: i + 1, stage: m.round, pairA: m.a, pairB: m.b, scoreA: 6, scoreB: 4, status: "FINALIZADO" }));
+    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify(results));
     localStorage.setItem(`argenpadel-piloto-tournament-state-${id}`, JSON.stringify({
-      tournamentId: id, version: 1, phase: "CUADRO", fixture, results: [], schedule: []
+      tournamentId: id, version: 1, phase: "CUADRO", fixture, results, schedule: []
     }));
   });
 
