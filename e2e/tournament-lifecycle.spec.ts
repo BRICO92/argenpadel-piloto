@@ -243,6 +243,10 @@ test("PadelIQ procesa resultados en orden cronológico aunque lleguen desordenad
   await expect(cards).toHaveCount(4);
   await expect(cards.nth(0)).toContainText("Pareja Uno");
   await expect(cards.nth(0)).toContainText("1535");
+  await expect.poll(() => page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-e2e-padeliq-order") || "{}");
+    return state.padelIQ?.["1"]?.rating ?? null;
+  })).toBe(1535);
 });
 
 
