@@ -251,7 +251,7 @@ test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ 
   });
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("PADELIQ RANKING #1", { exact: true })).toBeVisible();
-  const playerStats = page.locator("article").filter({ hasText: "PJ" }).first();
+  const playerStats = page.locator("section#resumen");
   await expect(playerStats).toContainText("1");
   await expect(playerStats).toContainText("1");
   await expect(playerStats).toContainText("0");
@@ -282,7 +282,7 @@ test("la ficha prioriza el PadelIQ individual persistido del estado canónico", 
   });
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("PADELIQ 1600", { exact: true })).toBeVisible();
-  const stats = page.locator("article").filter({ hasText: "PJ" }).first();
+  const stats = page.locator("section#resumen");
   await expect(stats).toContainText("7");
   await expect(stats).toContainText("5");
   await expect(stats).toContainText("2");
