@@ -344,3 +344,59 @@ test("la ficha individual incorpora torneos finalizados sin reemplazar el PadelI
   await expect(page.locator("#torneos")).toContainText("1 victorias · 1 derrotas");
   await expect(page.locator('svg[aria-label="Evolución PadelIQ"] circle')).toHaveCount(4);
 });
+
+test("Stage 3: corregir un resultado no duplica el partido en el estado persistido", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-result-correction";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Corrección de resultado", type: "AMERICANO"
+    }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${id}`, JSON.stringify({
+      tournamentId: id,
+      phase: "CLASIFICACION",
+      fixture: {
+        tournamentId: id,
+        duration: "20",
+        pairs: [
+          { id: 1, name: "Pareja A" },
+          { id: 2, name: "Pareja B" }
+        ],
+        rounds: [{ round: 1, a: 1, b: 2 }]
+      },
+      results: [{
+        id: 1, stage: 1, pairA: 1, pairB: 2,
+        scoreA: 6, scoreB: 2, status: "FINALIZADO"
+      }]
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id,
+      duration: "20",
+      pairs: [{ id: 1, name: "Pareja A" }, { id: 2, name: "Pareja B" }],
+      rounds: [{ round: 1, a: 1, b: 2 }]
+    }));
+    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([{
+      id: 1, stage: 1, pairA: 1, pairB: 2,
+      scoreA: 6, scoreB: 2, status: "FINALIZADO"
+    }]));
+  });
+
+  await page.goto("/etapa-clasificacion");
+  const duel = page.getByRole("button", { name: /PARTIDO 01/ });
+  await expect(duel).toContainText("FINALIZADO");
+  await duel.click();
+
+  await page.getByRole("spinbutton", { name: "Games pareja A" }).fill("4");
+  await page.getByRole("spinbutton", { name: "Games pareja B" }).fill("6");
+  await page.getByRole("button", { name: "GUARDAR CORRECCIÓN" }).click();
+  await page.waitForTimeout(250);
+
+  const persisted = await page.evaluate((tournamentId) => JSON.parse(
+    localStorage.getItem(`argenpadel-piloto-results-${tournamentId}`) || "[]"
+  ), "e2e-result-correction");
+
+  expect(persisted).toHaveLength(1);
+  expect(persisted[0].pairA).toBe(1);
+  expect(persisted[0].pairB).toBe(2);
+  expect(persisted[0].scoreA).toBe(4);
+  expect(persisted[0].scoreB).toBe(6);
+});
