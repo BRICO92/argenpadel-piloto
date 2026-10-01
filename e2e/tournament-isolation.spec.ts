@@ -111,3 +111,44 @@ test("PadelIQ ignora resultados pertenecientes a otro torneo", async ({ page }) 
   await expect(panel).toContainText("1 partidos · 1 victorias · 0 derrotas");
   await expect(panel).not.toContainText("0 partidos · 0 victorias · 1 derrotas");
 });
+
+
+test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-padeliq-persist";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Persistencia IQ", type: "AMERICANO",
+      pairCount: 4, courts: 2, courtNames: ["Cancha Uno", "Cancha Dos"]
+    }));
+    localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
+      tournamentId: id,
+      pairs: [{ id: 1, name: "Persistida Uno" }, { id: 2, name: "Persistida Dos" }],
+      rounds: []
+    }));
+    localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([
+      { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30", tournamentId: id }
+    ]));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${id}`, JSON.stringify({
+      tournamentId: id, phase: "CUADRO", fixture: {
+        tournamentId: id,
+        pairs: [{ id: 1, name: "Persistida Uno" }, { id: 2, name: "Persistida Dos" }],
+        rounds: []
+      },
+      results: []
+    }));
+  });
+
+  await page.goto("/cuadro");
+  await expect(page.getByRole("region", { name: "PadelIQ" })).toContainText("Persistida Uno");
+  await page.waitForTimeout(300);
+
+  const state = await page.evaluate((id) => JSON.parse(
+    localStorage.getItem(`argenpadel-piloto-tournament-state-${id}`) || "{}"
+  ), "e2e-padeliq-persist");
+
+  expect(state.tournamentId).toBe("e2e-padeliq-persist");
+  expect(state.padelIQ["1"].matches).toBe(1);
+  expect(state.padelIQ["1"].wins).toBe(1);
+  expect(state.padelIQ["1"].rating).toBeGreaterThan(1500);
+  expect(state.padelIQ["2"].losses).toBe(1);
+});
