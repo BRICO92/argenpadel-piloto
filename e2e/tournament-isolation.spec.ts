@@ -224,3 +224,26 @@ test("la ficha individual muestra el PadelIQ y evolución del jugador, no el de 
   await expect(page.getByText("cambio PadelIQ individual", { exact: true })).toBeVisible();
   await expect(page.getByText("1518", { exact: true })).toBeVisible();
 });
+
+test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-padeliq-rank-label";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: tournamentId, createdAt: tournamentId, tournamentName: "IQ Rank", type: "AMERICANO"
+    }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId,
+      phase: "CUADRO",
+      tournament: { category: "6ta" },
+      fixture: { tournamentId, pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ], rounds: [] },
+      results: [
+        { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }
+      ]
+    }));
+  });
+  await page.goto("/jugadores/1-0");
+  await expect(page.getByText("PADELIQ RANKING #1", { exact: true })).toBeVisible();
+});
