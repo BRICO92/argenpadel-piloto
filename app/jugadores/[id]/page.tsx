@@ -36,15 +36,19 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
    const memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
    const individual=individualIQ[String(memberPlayerId)];
-   const historicalArchives:any[]=[{
-    id:String(activeTournamentId),
-    name:String(state?.tournament?.tournamentName||state?.tournament?.name||"Torneo actual"),
-    finalizedAt:state?.tournament?.finalizedAt||state?.finalizedAt||new Date().toISOString(),
-    config:state?.tournament||{},
-    fixture:state?.fixture,
-    results:state?.results
-   }];
+   let historicalArchives:any[]=[];
+   let historical:any={rating:1500,matches:0,wins:0,losses:0,gf:0,gc:0,tournaments:[],evolution:[]};
+   let useHistorical=false;
+   let historicalTournaments:any[]=[];
    try{
+    historicalArchives=[{
+     id:String(activeTournamentId),
+     name:String(state?.tournament?.tournamentName||state?.tournament?.name||"Torneo actual"),
+     finalizedAt:state?.tournament?.finalizedAt||state?.finalizedAt||new Date().toISOString(),
+     config:state?.tournament||{},
+     fixture:state?.fixture,
+     results:state?.results
+    }];
     let registry:any[]=[];
     const rawRegistry=localStorage.getItem("argenpadel-tournament-registry");
     if(rawRegistry){const parsed=JSON.parse(rawRegistry);if(Array.isArray(parsed))registry=parsed;}
@@ -63,9 +67,10 @@ export default function JugadorProfile({params}:{params:{id:string}}){
       if(archive?.id&&String(archive.id)!==String(activeTournamentId)&&!historicalArchives.some((x:any)=>String(x.id)===String(archive.id)))historicalArchives.push(archive);
      });
     }
+    historical=buildPlayerHistoricalSummary(historicalArchives,memberPlayerId);
+    useHistorical=historicalArchives.length>1&&historical.tournaments.length>0;
+    historicalTournaments=useHistorical?historical.tournaments.map((t:any)=>[t.name,t.date?new Date(t.date).toLocaleDateString("es-AR"):"Histórico",`${t.wins} PG / ${t.losses} PP`,`${t.rating} IQ`,String(t.matches)]):[[String(state?.tournament?.tournamentName||state?.tournament?.name||"Torneo actual"),"Torneo actual",`${Number(individual?.wins??wins)} PG / ${Number(individual?.losses??Math.max(0,Number(individual?.matches??played.length)-Number(individual?.wins??wins)))} PP`,`${Number(individual?.rating??1500)} IQ`,String(Number(individual?.matches??played.length))]];
    }catch{}
-   const historical=buildPlayerHistoricalSummary(historicalArchives,memberPlayerId);
-   const useHistorical=historicalArchives.length>1&&historical.tournaments.length>0;
    const iq=useHistorical?historical.rating:(individual?.rating??iqState[String(pairId)]?.rating??1500);
    const individualRanking=Object.values(individualIQ).sort((a:any,b:any)=>Number(b.rating)-Number(a.rating));
    const individualRank=(individualRanking.findIndex((x:any)=>Number(x.id)===memberPlayerId)+1)||0;
@@ -76,7 +81,6 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const individualGf=useHistorical?historical.gf:Number(individual?.gf??0);
    const individualGc=useHistorical?historical.gc:Number(individual?.gc??0);
    const individualDg=individualGf-individualGc;
-   const historicalTournaments=useHistorical?historical.tournaments.map((t:any)=>[t.name,t.date?new Date(t.date).toLocaleDateString("es-AR"):"Histórico",`${t.wins} PG / ${t.losses} PP`,`${t.rating} IQ`,String(t.matches)]):[[String(state?.tournament?.tournamentName||state?.tournament?.name||"Torneo actual"),"Torneo actual",`${Number(individual?.wins??wins)} PG / ${Number(individual?.losses??Math.max(0,individualMatches-individualWins))} PP`,`${Number(individual?.rating??iq)} IQ`,String(Number(individual?.matches??played.length))]];
    const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
    const rank=ranking.findIndex((x:any)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
