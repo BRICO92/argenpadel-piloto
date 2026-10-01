@@ -230,6 +230,7 @@ test("la ficha individual muestra el PadelIQ y evolución del jugador, no el de 
   await expect(page.getByText("1518", { exact: true })).toBeVisible();
 });
 
+// Protege la ficha individual contra regresiones de Next y de estructura de estadísticas.
 test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ page }) => {
   await page.addInitScript(() => {
     const tournamentId = "e2e-padeliq-rank-label";
