@@ -16,7 +16,7 @@ export function tournamentResultKey(result: Pick<TournamentResult,"stage"|"pairA
   return `${Number(result.stage)||0}|${Math.min(Number(result.pairA),Number(result.pairB))}|${Math.max(Number(result.pairA),Number(result.pairB))}`;
 }
 
-export function mergeTournamentResults(...sources: TournamentResult[][]): TournamentResult[] {
+export function mergeTournamentResults<T extends TournamentResult>(...sources: T[][]): T[] {
   const merged = new Map<string,TournamentResult>();
   for (const source of sources) {
     for (const result of source || []) {
@@ -27,9 +27,9 @@ export function mergeTournamentResults(...sources: TournamentResult[][]): Tourna
   return [...merged.values()];
 }
 
-export function replaceTournamentResult(
-  results: TournamentResult[],
-  next: TournamentResult,
-): TournamentResult[] {
+export function replaceTournamentResult<T extends TournamentResult>(
+  results: T[],
+  next: T,
+): T[] {
   return mergeTournamentResults(results.filter(result => tournamentResultKey(result) !== tournamentResultKey(next)), [next]);
 }
