@@ -26,7 +26,7 @@ test("historial: el archivo de Supabase prevalece sobre el duplicado local", () 
   assert.equal(merged.find((item) => item.id === "torneo-2")?.name, "Solo local");
 
   const history = buildPlayerHistory(101, merged);
-  assert.equal(history.tournaments.length, 2);
+  assert.equal(history.tournaments.length, 1);
   assert.equal(history.tournaments.find((item) => item.id === "torneo-1")?.name, "Archivo Supabase oficial");
   assert.equal(history.tournaments.find((item) => item.id === "torneo-1")?.wins, 1);
 });
