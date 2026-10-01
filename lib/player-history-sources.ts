@@ -38,6 +38,7 @@ export function mergePlayerHistoryArchives(
 
   for (const row of supabaseRows) {
     const archive = row?.data;
+    if (!archive) continue;
     const id = archiveId(archive);
     if (id && isFinalizedArchive(archive)) merged.set(id, archive);
   }
