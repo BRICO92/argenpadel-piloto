@@ -8,7 +8,7 @@ import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
 
-export default function JugadorProfile({params}:{params:{id:string}}){
+export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
  const [live,setLive]=useState<any>(null);
  useEffect(()=>{let active=true;(async()=>{
   try{
@@ -16,7 +16,8 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    let state:any=null;
    if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();state=data?.data||null}
    if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));state=raw?JSON.parse(raw):null}
-   const parts=String(params.id).split("-"); const pairId=Number(parts[0]); const memberIndex=Number(parts[1]||0);
+   const resolvedParams=await params;
+   const parts=String(resolvedParams.id).split("-"); const pairId=Number(parts[0]); const memberIndex=Number(parts[1]||0);
    const pair=state?.fixture?.pairs?.find((x:any)=>Number(x.id)===pairId);
    if(!pair)return;
    const members=String(pair.name||"").split("/").map((x:string)=>x.trim()).filter(Boolean);
@@ -50,7 +51,7 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
    if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:individualMatches,pg:individualWins,pp:individualLosses,gf:individualGf,gc:individualGc,dg:individualDg,pairName:pair.name,pairId,rank:rank>0?rank:1,individualRank,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
   }catch{}
- })();return()=>{active=false}},[params.id]);
+ })();return()=>{active=false}},[params]);
 
  const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const rank=live?.rank??0; const individualRank=live?.individualRank??0; const iqChange=live?.iqChange??0;
  const pj=live?.pj??0,pg=live?.pg??0,pp=live?.pp??Math.max(0,pj-pg),win=pj?Math.round(pg/pj*1000)/10:0,dg=live?.dg??0;
