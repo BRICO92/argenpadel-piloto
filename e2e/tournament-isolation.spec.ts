@@ -183,8 +183,10 @@ test("PadelIQ individual reparte el resultado de la pareja a sus dos jugadores",
     }));
   });
 
-  await page.goto("/jugadores?tab=ranking");
-  await expect(page.getByRole("button", { name: "Ranking de jugadores" })).toBeVisible();
+  await page.goto("/jugadores");
+  const rankingTab = page.getByRole("button", { name: "Ranking de jugadores" });
+  await expect(rankingTab).toBeVisible();
+  await rankingTab.click();
   await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
   await expect(page.getByText("Jugador B", { exact: true })).toBeVisible();
 
