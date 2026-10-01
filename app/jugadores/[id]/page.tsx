@@ -37,6 +37,12 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const individualRanking=Object.values(individualIQ).sort((a:any,b:any)=>Number(b.rating)-Number(a.rating));
    const individualRank=(individualRanking.findIndex((x:any)=>Number(x.id)===memberPlayerId)+1)||0;
    const evolution=individual?.evolution??[];
+   const individualMatches=Number(individual?.matches??played.length);
+   const individualWins=Number(individual?.wins??wins);
+   const individualLosses=Number(individual?.losses??Math.max(0,individualMatches-individualWins));
+   const individualGf=Number(individual?.gf??0);
+   const individualGc=Number(individual?.gc??0);
+   const individualDg=individualGf-individualGc;
    const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
    const rank=ranking.findIndex((x:any)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
@@ -45,7 +51,7 @@ export default function JugadorProfile({params}:{params:{id:string}}){
  })();return()=>{active=false}},[params.id]);
 
  const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const rank=live?.rank??0; const individualRank=live?.individualRank??0; const iqChange=live?.iqChange??0;
- const pj=live?.pj??0,pg=live?.pg??0,pp=Math.max(0,pj-pg),win=pj?Math.round(pg/pj*1000)/10:0,dg=live?.dg??0;
+ const pj=live?.pj??0,pg=live?.pg??0,pp=live?.pp??Math.max(0,pj-pg),win=pj?Math.round(pg/pj*1000)/10:0,dg=live?.dg??0;
  const tournaments:any[]=live?.pairName?[[live.pairName,"Torneo actual","Participando","",String(pj)]]:[]; const matches:any[]=live?.matches??[]; const partner=live?.members?.[live?.memberIndex===0?1:0]??"—";
  const evolution:any[]=live?.evolution??[];
  const points=[1500,...evolution.map((e:any)=>Number(e.after))]; const min=Math.min(...points,1500)-25; const max=Math.max(...points,1500)+25; const range=Math.max(1,max-min);
