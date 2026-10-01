@@ -17,7 +17,7 @@ export default function HistorialTorneos(){
       if(parsed.length)return parsed[0];
     }
     return null;
-  }).filter(Boolean);
+  }).filter((x): x is Archive => Boolean(x));
   localArchives=[...localArchives,...localById];
   const supabaseRows:any[]=[];
   if(supabase){
