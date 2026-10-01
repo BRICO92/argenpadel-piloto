@@ -126,7 +126,8 @@ test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ pa
       rounds: [{ round: 1, a: 1, b: 2 }, { round: 1, a: 3, b: 4 }]
     }));
     localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([
-      { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30", tournamentId: id }
+      { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30", tournamentId: id },
+      { id: 2, stage: 1, pairA: 3, pairB: 4, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30", tournamentId: id }
     ]));
     localStorage.setItem(`argenpadel-piloto-tournament-state-${id}`, JSON.stringify({
       tournamentId: id, phase: "CUADRO", fixture: {
