@@ -184,18 +184,12 @@ test("PadelIQ individual reparte el resultado de la pareja a sus dos jugadores",
   });
 
   await page.goto("/jugadores");
-  const rankingTab = page.getByRole("button", { name: "Ranking de jugadores" });
-  await expect(rankingTab).toBeVisible();
-  await rankingTab.click();
+  await page.getByRole("button", { name: "Ranking de jugadores" }).click();
   await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
   await expect(page.getByText("Jugador B", { exact: true })).toBeVisible();
-
-  const rows = page.locator('[data-testid="individual-padeliq-row"]');
-  await expect(rows).toHaveCount(4);
-  const ratings:number[] = await rows.evaluateAll<number[]>(nodes =>
-    nodes.map(node => Number(node.getAttribute("data-rating")))
-  );
-  expect(ratings.filter((rating:number) => rating > 1500)).toHaveLength(2);
-  expect(ratings.filter((rating:number) => rating < 1500)).toHaveLength(2);
-  expect(ratings[0]).toBeGreaterThan(ratings[2]);
+  await expect(page.locator('[data-testid="individual-padeliq-row"]')).toHaveCount(4);
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador A" })).toContainText("1518");
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador B" })).toContainText("1518");
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador C" })).toContainText("1482");
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador D" })).toContainText("1482");
 });
