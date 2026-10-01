@@ -30,7 +30,9 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const iqState=buildPadelIQState(ids,results);
    const individualPairs=(state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),playerIds:[Number(x.a),Number(x.b)].filter((id:number)=>Number.isFinite(id))}));
    const individualIds:number[]=[]; individualPairs.forEach((p:any)=>p.playerIds.forEach((id:number)=>{if(!individualIds.includes(id))individualIds.push(id)}));
-   const individualIQ=buildIndividualPadelIQState(individualIds,individualPairs,results);
+   const calculatedIndividualIQ=buildIndividualPadelIQState(individualIds,individualPairs,results);
+   const persistedIndividualIQ=state?.padelIQIndividual&&typeof state.padelIQIndividual==="object"?state.padelIQIndividual:null;
+   const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
    const memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
    const individual=individualIQ[String(memberPlayerId)];
    const iq=individual?.rating??iqState[String(pairId)]?.rating??1500;
