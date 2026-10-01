@@ -74,7 +74,7 @@ export function buildPlayerHistoricalSummary(
     })).filter((p:any)=>Number.isFinite(p.id)&&p.playerIds.length>0):[];
     const players:number[]=[...new Set<number>(pairs.flatMap((p:any)=>p.playerIds))];
     if(!players.includes(playerId))continue;
-    const results=normalizeResults(tournament.results);
+    const results=normalizeResults(tournament.results ?? []);
     const next=buildIndividualPadelIQState(players,pairs,results,previous);
     const player=next[String(playerId)];
     if(!player)continue;
