@@ -122,7 +122,7 @@ test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ pa
     }));
     localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
       tournamentId: id,
-       pairs: [{ id: 1, name: "Persistida Uno" }, { id: 2, name: "Persistida Dos" }, { id: 3, name: "Persistida Tres" }, { id: 4, name: "Persistida Cuatro" }],
+       pairs: [{ id: 1, a: 101, b: 102, name: "Persistida Uno" }, { id: 2, a: 201, b: 202, name: "Persistida Dos" }, { id: 3, a: 301, b: 302, name: "Persistida Tres" }, { id: 4, a: 401, b: 402, name: "Persistida Cuatro" }],
       rounds: [{ round: 1, a: 1, b: 2 }, { round: 1, a: 3, b: 4 }]
     }));
     localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([
@@ -230,6 +230,7 @@ test("la ficha individual muestra el PadelIQ y evolución del jugador, no el de 
   await expect(page.getByText("1518", { exact: true })).toBeVisible();
 });
 
+// Protege la ficha individual contra regresiones de Next y de estructura de estadísticas.
 test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ page }) => {
   await page.addInitScript(() => {
     const tournamentId = "e2e-padeliq-rank-label";
@@ -251,7 +252,7 @@ test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ 
   });
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("PADELIQ RANKING #1", { exact: true })).toBeVisible();
-  const playerStats = page.locator("article").filter({ hasText: "PJ" }).first();
+  const playerStats = page.locator("section#resumen");
   await expect(playerStats).toContainText("1");
   await expect(playerStats).toContainText("1");
   await expect(playerStats).toContainText("0");
@@ -282,7 +283,7 @@ test("la ficha prioriza el PadelIQ individual persistido del estado canónico", 
   });
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("PADELIQ 1600", { exact: true })).toBeVisible();
-  const stats = page.locator("article").filter({ hasText: "PJ" }).first();
+  const stats = page.locator("section#resumen");
   await expect(stats).toContainText("7");
   await expect(stats).toContainText("5");
   await expect(stats).toContainText("2");
@@ -305,4 +306,41 @@ test("la ficha interpreta correctamente un 6-6 definido por tie-break", async ({
   });
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("Victoria", { exact: true }).last()).toBeVisible();
+});
+
+
+test("la ficha individual incorpora torneos finalizados sin reemplazar el PadelIQ del torneo activo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-player-history-active";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: tournamentId, createdAt: tournamentId, tournamentName: "Torneo Actual", type: "AMERICANO"
+    }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId, phase: "CUADRO", tournament: { category: "6ta" },
+      fixture: { tournamentId, pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ], rounds: [] },
+      results: [{ id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }]
+    }));
+    localStorage.setItem("argenpadel-piloto-tournament-history", JSON.stringify([
+      { id: "hist-1", name: "Americano 6ta · Agosto", finalizedAt: "2026-08-20T18:00:00Z", fixture: { pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ] }, results: [{ id: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 3, status: "FINALIZADO", date: "2026-08-20" }] },
+      { id: "hist-2", name: "Americano 6ta · Septiembre", finalizedAt: "2026-09-10T18:00:00Z", fixture: { pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ] }, results: [{ id: 1, pairA: 1, pairB: 2, scoreA: 4, scoreB: 6, status: "FINALIZADO", date: "2026-09-10" }] }
+    ]));
+  });
+
+  await page.goto("/jugadores/1-0");
+  await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
+  await expect(page.getByText("PADELIQ 1518", { exact: true })).toBeVisible();
+  await expect(page.getByText("Americano 6ta · Agosto", { exact: true })).toBeVisible();
+  await expect(page.getByText("Americano 6ta · Septiembre", { exact: true })).toBeVisible();
+  await expect(page.locator("#torneos")).toContainText("1 victorias · 0 derrotas");
+  await expect(page.locator("#torneos")).toContainText("1 victorias · 1 derrotas");
+  await expect(page.locator('svg[aria-label="Evolución PadelIQ"] circle')).toHaveCount(4);
 });
