@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState, buildIndividualPadelIQState } from "../../../lib/padeliq-engine";
 import { buildPlayerHistory } from "../../../lib/player-history";
+import { mergePlayerHistoryArchives, parseArchiveList } from "../../../lib/player-history-sources";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
@@ -36,16 +37,32 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const persistedIndividualIQ=state?.padelIQIndividual&&typeof state.padelIQIndividual==="object"?state.padelIQIndividual:null;
    const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
    const memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
-   let archives:any[]=[];
-   try{const raw=JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-history")||"[]");if(Array.isArray(raw))archives=raw;}catch{}
-   try{const raw=JSON.parse(localStorage.getItem("argenpadel-tournament-registry")||"[]");if(Array.isArray(raw)){
-    const ids=[...new Set(raw.map((item:any)=>String(item.id)))];
-    const localArchives=ids.map((id:string)=>{try{return JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-archive-"+id)||"null")}catch{return null}}).filter(Boolean);
-    archives=[...archives,...localArchives];
-   }}catch{}
-   if(supabase){try{const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();const ids=Array.isArray(listData?.data?.tournaments)?listData.data.tournaments.map((x:any)=>String(x.id)):[];if(ids.length){const {data:archiveRows}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));archives=[...archives,...(archiveRows||[]).map((row:any)=>row.data).filter(Boolean)];}}catch{}}
-   const uniqueArchives=archives.filter((archive:any,index:number,array:any[])=>archive?.id!==undefined&&array.findIndex((x:any)=>String(x?.id)===String(archive.id))===index);
-   const historical=buildPlayerHistory(memberPlayerId,uniqueArchives);
+   let localArchives:any[]=[];
+   localArchives.push(...parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history")));
+   try{
+    const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
+    const ids=[...new Set(registry.map((item:any)=>String(item.id)).filter(Boolean))];
+    const localById=ids.map((id:string)=>{
+      const keys=["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id];
+      for(const key of keys){
+        const parsed=parseArchiveList(localStorage.getItem(key));
+        if(parsed.length)return parsed[0];
+      }
+      return null;
+    }).filter(Boolean);
+    localArchives=[...localArchives,...localById];
+   }catch{}
+   const supabaseRows:any[]=[];
+   if(supabase){try{
+    const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
+    const ids=Array.isArray(listData?.data?.tournaments)?listData.data.tournaments.map((x:any)=>String(x.id)).filter(Boolean):[];
+    if(ids.length){
+      const {data:archiveRows}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
+      supabaseRows.push(...(archiveRows||[]));
+    }
+   }catch{}}
+   const uniqueArchives=mergePlayerHistoryArchives(localArchives,supabaseRows);
+
    const individual=individualIQ[String(memberPlayerId)];
    const iq=individual?.rating??iqState[String(pairId)]?.rating??1500;
    const individualRanking=Object.values(individualIQ).sort((a:any,b:any)=>Number(b.rating)-Number(a.rating));
