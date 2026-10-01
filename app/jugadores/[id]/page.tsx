@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, Trophy, Share2, Users, TrendingUp, Target, Medal, CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { buildPadelIQState } from "../../../lib/padeliq-engine";
+import { buildPadelIQState, buildIndividualPadelIQState } from "../../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
@@ -28,12 +28,17 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const dg=played.reduce((n:number,r:any)=>n+(Number(r.pairA)===pairId?Number(r.scoreA||0)-Number(r.scoreB||0):Number(r.scoreB||0)-Number(r.scoreA||0)),0);
    const ids=(state.fixture.pairs||[]).map((x:any)=>Number(x.id));
    const iqState=buildPadelIQState(ids,results);
-   const iq=iqState[String(pairId)]?.rating??1500;
-   const evolution=iqState[String(pairId)]?.evolution??[];
+   const individualPairs=(state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),playerIds:[Number(x.a),Number(x.b)].filter((id:number)=>Number.isFinite(id))}));
+   const individualIds:number[]=[]; individualPairs.forEach((p:any)=>p.playerIds.forEach((id:number)=>{if(!individualIds.includes(id))individualIds.push(id)}));
+   const individualIQ=buildIndividualPadelIQState(individualIds,individualPairs,results);
+   const memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
+   const individual=individualIQ[String(memberPlayerId)];
+   const iq=individual?.rating??iqState[String(pairId)]?.rating??1500;
+   const evolution=individual?.evolution??[];
    const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
    const rank=ranking.findIndex((x:any)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
-   if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:played.length,pg:wins,dg,pairName:pair.name,pairId,rank:rank>0?rank:1,iqChange:iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
+   if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:played.length,pg:wins,dg,pairName:pair.name,pairId,rank:rank>0?rank:1,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
   }catch{}
  })();return()=>{active=false}},[params.id]);
 
@@ -48,7 +53,7 @@ export default function JugadorProfile({params}:{params:{id:string}}){
  const share=async()=>{try{if(navigator.share)await navigator.share({title:name+" · ARGENPADEL",text:"Ficha deportiva de "+name,url:window.location.href});else await navigator.clipboard.writeText(window.location.href)}catch{}};
 
  return <main className={styles.page}><header><Link href="/jugadores" className={styles.back}><ArrowLeft size={17}/> Jugadores</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><button className={styles.share} onClick={share}><Share2 size={16}/> Compartir</button></header>
- <section className={styles.hero}><div className={styles.identity}><div className={styles.avatar}>{name.split(" ").map((x:string)=>x[0]).join("")}</div><div><span className={styles.kicker}>FICHA DE JUGADOR</span><h1>{name}</h1><p>{category} · Caballeros · Open Club Padel</p><div className={styles.badges}><span>PADELIQ DE DUPLA {iq}</span><span>RANKING #{rank||"—"}</span><span>{category}</span></div></div></div><div className={styles.trend}><TrendingUp size={18}/><b>{iqChange>0?"+":""}{iqChange}</b><span>cambio PadelIQ de la dupla</span></div></section>
+ <section className={styles.hero}><div className={styles.identity}><div className={styles.avatar}>{name.split(" ").map((x:string)=>x[0]).join("")}</div><div><span className={styles.kicker}>FICHA DE JUGADOR</span><h1>{name}</h1><p>{category} · Caballeros · Open Club Padel</p><div className={styles.badges}><span>PADELIQ {iq}</span><span>RANKING #{rank||"—"}</span><span>{category}</span></div></div></div><div className={styles.trend}><TrendingUp size={18}/><b>{iqChange>0?"+":""}{iqChange}</b><span>cambio PadelIQ individual</span></div></section>
  <nav className={styles.tabs}><a href="#resumen">Resumen</a><a href="#estadisticas">Estadísticas</a><a href="#torneos">Torneos</a><a href="#parejas">Parejas</a><a href="#logros">Logros</a></nav>
  <section id="resumen" className={styles.statsGrid}>{[["PJ",pj],["PG",pg],["PP",pp],["VICTORIAS",win+"%"],["DG",dg>0?"+"+dg:dg],["PADELIQ",iq]].map(([a,b])=><article key={a}><span>{a}</span><strong>{b}</strong></article>)}</section>
  <section id="estadisticas" className={styles.panel}><div className={styles.panelTitle}><div><span>PADELIQ</span><h2>Evolución competitiva</h2></div><Target size={22}/></div>
@@ -59,7 +64,7 @@ export default function JugadorProfile({params}:{params:{id:string}}){
   {evolution.length>0&&<div className={styles.matches}>{evolution.slice().reverse().map((e:any,i:number)=><div key={i}><span className={e.result==="W"?styles.win:styles.loss}>{e.result==="W"?"Victoria":"Derrota"}</span><strong>{e.after} <small>{e.change>0?"+":""}{e.change} IQ</small></strong><span>vs {live?.pairNames?.get(Number(e.rivalId))||("Pareja "+e.rivalId)}</span><small>{e.date||("Partido "+e.match)}</small></div>)}</div>}
  </section>
  <div className={styles.twoCol}><section id="torneos" className={styles.panel}><div className={styles.panelTitle}><div><span>HISTORIAL</span><h2>Torneos</h2></div><CalendarDays size={20}/></div>{tournaments.map(t=><div className={styles.tournament} key={t[0]}><div><strong>{t[0]}</strong><span>{t[1]}</span></div><b>{t[2]}</b><small>{t[3]} IQ · {t[4]} CAP</small></div>)}</section>
- <section id="logros" className={styles.panel}><div className={styles.panelTitle}><div><span>LOGROS</span><h2>Palmarés</h2></div><Medal size={20}/></div><div className={styles.achievements}><div>🎾<b>Participante del torneo</b><span>{category}</span></div><div>📊<b>{pj} partidos registrados</b><span>{pg} victorias · {pp} derrotas</span></div><div>📈<b>PadelIQ actual</b><span>{iq} puntos de la dupla</span></div><div>🎯<b>Diferencia de games</b><span>{dg>0?"+"+dg:dg}</span></div></div></section></div>
+ <section id="logros" className={styles.panel}><div className={styles.panelTitle}><div><span>LOGROS</span><h2>Palmarés</h2></div><Medal size={20}/></div><div className={styles.achievements}><div>🎾<b>Participante del torneo</b><span>{category}</span></div><div>📊<b>{pj} partidos registrados</b><span>{pg} victorias · {pp} derrotas</span></div><div>📈<b>PadelIQ actual</b><span>{iq} puntos individuales</span></div><div>🎯<b>Diferencia de games</b><span>{dg>0?"+"+dg:dg}</span></div></div></section></div>
  <section id="parejas" className={styles.panel}><div className={styles.panelTitle}><div><span>HISTORIAL DE PAREJAS</span><h2>Compañeros y rendimiento</h2></div><Users size={20}/></div>{live?.pairName&&<div className={styles.pairHistory}><div><strong>{live.pairName}</strong><span>Compañero actual: {partner}</span></div><b>{win}%</b></div>}</section>
  <section className={styles.panel}><div className={styles.panelTitle}><div><span>PARTIDOS</span><h2>Últimos resultados</h2></div></div><div className={styles.matches}>{matches.map((m:any,i:number)=>{const isA=Number(m.pairA)===Number(live?.pairId);const wonMatch=isA?Number(m.scoreA)>Number(m.scoreB):Number(m.scoreB)>Number(m.scoreA);const rival=isA?m.pairB:m.pairA;return <div key={`${m.id||i}-${i}`}><span className={wonMatch?styles.win:styles.loss}>{wonMatch?"Victoria":"Derrota"}</span><strong>{m.scoreA} — {m.scoreB}</strong><span>vs {live?.pairNames?.get(Number(rival))||("Pareja "+rival)}</span><small>Resultado oficial</small></div>})}</div></section><footer>ARGENPADEL · Ficha deportiva pública</footer></main>
 }
