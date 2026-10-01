@@ -8,13 +8,14 @@ import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 import { buildPadelIQState, type PadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
+import { mergeTournamentResults, tournamentResultKey } from "../../lib/tournament-results";
 
 type Duel={id:number;stage:number;a:string;b:string;scoreA:number;scoreB:number;tbA:number;tbB:number;status:"FINALIZADO"|"EN VIVO"|"PRÓXIMO";pairA:number;pairB:number};
 type SavedFixture={tournamentId?:string;duration:string;pairs:Array<{id:number;name:string}>;rounds:Array<{round:number;a:number;b:number}>};
 type SavedResult={id:number;stage:number;pairA:number;pairB:number;scoreA:number;scoreB:number;tbA?:number;tbB?:number;status:"FINALIZADO"};
 type PairRow={id:number;team:string;pj:number;gf:number;gc:number;w:number;pts:number};
 
-function fixtureToDuels(fixture:SavedFixture,results:SavedResult[]):Duel[]{return fixture.rounds.map((m,i)=>{const saved=results.find(r=>r.pairA===m.a&&r.pairB===m.b&&r.stage===m.round)||results.find(r=>r.pairA===m.b&&r.pairB===m.a&&r.stage===m.round);const aName=fixture.pairs.find(p=>p.id===m.a)?.name||`Pareja ${m.a}`;const bName=fixture.pairs.find(p=>p.id===m.b)?.name||`Pareja ${m.b}`;const status:Duel["status"]=saved?"FINALIZADO":"PRÓXIMO";return{id:i+1,stage:m.round,a:aName,b:bName,scoreA:saved?(saved.pairA===m.a?saved.scoreA:saved.scoreB):0,scoreB:saved?(saved.pairA===m.a?saved.scoreB:saved.scoreA):0,tbA:saved?(saved.pairA===m.a?saved.tbA||0:saved.tbB||0):0,tbB:saved?(saved.pairA===m.a?saved.tbB||0:saved.tbA||0):0,status,pairA:m.a,pairB:m.b};});}
+function fixtureToDuels(fixture:SavedFixture,results:SavedResult[]):Duel[]{return fixture.rounds.map((m,i)=>{const saved=results.find(r=>tournamentResultKey(r)===tournamentResultKey({stage:m.round,pairA:m.a,pairB:m.b}));const aName=fixture.pairs.find(p=>p.id===m.a)?.name||`Pareja ${m.a}`;const bName=fixture.pairs.find(p=>p.id===m.b)?.name||`Pareja ${m.b}`;const status:Duel["status"]=saved?"FINALIZADO":"PRÓXIMO";return{id:i+1,stage:m.round,a:aName,b:bName,scoreA:saved?(saved.pairA===m.a?saved.scoreA:saved.scoreB):0,scoreB:saved?(saved.pairA===m.a?saved.scoreB:saved.scoreA):0,tbA:saved?(saved.pairA===m.a?saved.tbA||0:saved.tbB||0):0,tbB:saved?(saved.pairA===m.a?saved.tbB||0:saved.tbA||0):0,status,pairA:m.a,pairB:m.b};});}
 export default function EtapaClasificacion(){
  const [duels,setDuels]=useState<Duel[]>([]);const [stage,setStage]=useState(1);const [live,setLive]=useState<number|null>(null);const [a,setA]=useState(0);const [b,setB]=useState(0);const [duration,setDuration]=useState("20");
  const [sharedReady,setSharedReady]=useState(false); const [padelIQ,setPadelIQ]=useState<PadelIQState>({}); const [tbA,setTbA]=useState(0); const [tbB,setTbB]=useState(0);
@@ -40,7 +41,7 @@ export default function EtapaClasificacion(){
     const {data:resultsData,error:resultsError}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_results")).maybeSingle();
     if(resultsError)throw resultsError;
     const activeCfg=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");const activeId=String(activeCfg.id||activeCfg.createdAt||"");
-    const canonicalResults=Array.isArray(tournamentState.results)?tournamentState.results:[];const persistedMatches=!resultsData?.data?.tournamentId||String(resultsData.data.tournamentId)===activeId;const persistedResults=persistedMatches&&Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];const resultKey=(r:SavedResult)=>`${Number(r.stage)||0}|${Math.min(Number(r.pairA),Number(r.pairB))}|${Math.max(Number(r.pairA),Number(r.pairB))}`;const merged=new Map<string,SavedResult>();for(const item of persistedResults)merged.set(resultKey(item),item);for(const item of canonicalResults)merged.set(resultKey(item),item);existingResults=[...merged.values()];
+    const canonicalResults=Array.isArray(tournamentState.results)?tournamentState.results:[];const persistedMatches=!resultsData?.data?.tournamentId||String(resultsData.data.tournamentId)===activeId;const persistedResults=persistedMatches&&Array.isArray(resultsData?.data?.results)?resultsData.data.results:[];existingResults=mergeTournamentResults(persistedResults,canonicalResults);
    }else{
     tournamentState=JSON.parse(localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state"))||"{}");
     const rawFixture=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-fixture"));fixture=rawFixture?JSON.parse(rawFixture) as SavedFixture:undefined;
@@ -58,7 +59,7 @@ export default function EtapaClasificacion(){
   if(tie&&!(a===6&&b===6)){window.alert("No hay empates. Si el partido llega 6-6, cargá el Super Tie-Break.");return;}
   if(tie&&(!Number.isInteger(tbA)||!Number.isInteger(tbB)||tbA<0||tbB<0)){window.alert("Ingresá puntos enteros y no negativos para el Super Tie-Break.");return;} if(tie&&(Math.max(tbA,tbB)<10||Math.abs(tbA-tbB)<2)){window.alert("El Super Tie-Break se gana al llegar a 10 puntos o más, con 2 de diferencia. Ejemplos válidos: 10-8, 11-9, 12-10.");return;}
   const result:SavedResult={id:current.id,stage:current.stage,pairA:current.pairA,pairB:current.pairB,scoreA:a,scoreB:b,tbA:a===6&&b===6?tbA:undefined,tbB:a===6&&b===6?tbB:undefined,status:"FINALIZADO"};
-  const allResults:SavedResult[]=[...existingResults.filter((r:SavedResult)=>!(r.stage===result.stage&&((r.pairA===result.pairA&&r.pairB===result.pairB)||(r.pairA===result.pairB&&r.pairB===result.pairA)))),result];
+  const allResults:SavedResult[]=mergeTournamentResults(existingResults.filter((r:SavedResult)=>tournamentResultKey(r)!==tournamentResultKey(result)),[result]);
   const pairIds=[...new Set(duels.flatMap(d=>[d.pairA,d.pairB]))];
   const iq=buildPadelIQState(pairIds,allResults);
   const winnerId=result.scoreA>result.scoreB?result.pairA:result.scoreB>result.scoreA?result.pairB:(Number(result.tbA)>Number(result.tbB)?result.pairA:result.pairB); let nextSchedule=schedule.map((m:any)=>{const sameId=Number(m.id)===Number(result.id);const ids=m.aId!==undefined&&m.bId!==undefined&&((Number(m.aId)===Number(result.pairA)&&Number(m.bId)===Number(result.pairB))||(Number(m.aId)===Number(result.pairB)&&Number(m.bId)===Number(result.pairA)));const names=(m.a===current.a&&m.b===current.b)||(m.a===current.b&&m.b===current.a);const sameDuel=sameId||(!schedule.some((x:any)=>Number(x.id)===Number(result.id))&&(ids||names));return m.source!=="CUADRO"&&sameDuel?{...m,status:"FINALIZADO",winnerId}:m;});
