@@ -153,3 +153,43 @@ test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ pa
   expect(state.padelIQ["1"].rating).toBeGreaterThan(1500);
   expect(state.padelIQ["2"].losses).toBe(1);
 });
+
+test("PadelIQ individual reparte el resultado de la pareja a sus dos jugadores", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-padeliq-individual";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: tournamentId, createdAt: tournamentId, tournamentName: "IQ Individual", type: "AMERICANO"
+    }));
+    localStorage.setItem("argenpadel-piloto-players", JSON.stringify([
+      { id: 101, name: "Jugador A", level: "6ta" },
+      { id: 102, name: "Jugador B", level: "6ta" },
+      { id: 201, name: "Jugador C", level: "6ta" },
+      { id: 202, name: "Jugador D", level: "6ta" }
+    ]));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId,
+      phase: "CUADRO",
+      fixture: {
+        tournamentId,
+        pairs: [
+          { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+          { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+        ],
+        rounds: []
+      },
+      results: [
+        { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }
+      ]
+    }));
+  });
+
+  await page.goto("/jugadores");
+  await page.getByRole("button", { name: "Ranking de jugadores" }).click();
+  await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
+  await expect(page.getByText("Jugador B", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-testid="individual-padeliq-row"]')).toHaveCount(4);
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador A" })).toContainText("1518");
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador B" })).toContainText("1518");
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador C" })).toContainText("1482");
+  await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador D" })).toContainText("1482");
+});
