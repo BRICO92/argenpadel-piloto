@@ -84,7 +84,10 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
  const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const rank=live?.rank??0; const individualRank=live?.individualRank??0; const iqChange=live?.iqChange??0;
  const pj=live?.pj??0,pg=live?.pg??0,pp=live?.pp??Math.max(0,pj-pg),win=pj?Math.round(pg/pj*1000)/10:0,dg=live?.dg??0;
  const tournaments:any[]=live?.historical?.tournaments?.length?live.historical.tournaments.map((t:any)=>[t.name,t.finalizedAt?new Date(t.finalizedAt).toLocaleDateString("es-AR"):"Torneo finalizado",`${t.wins} victorias · ${t.losses} derrotas`,`${t.change>0?"+":""}${t.change} IQ`,String(t.matches)]):live?.pairName?[[live.pairName,"Torneo actual","Participando","",String(pj)]]:[]; const matches:any[]=live?.matches??[]; const partner=live?.members?.[live?.memberIndex===0?1:0]??"—";
- const evolution:any[]=live?.evolution??[];
+ const activeEvolution:any[]=live?.evolution??[];
+ const historicalEvolution:any[]=live?.historical?.evolution??[];
+ const historicalBase=historicalEvolution.length?Number(historicalEvolution[historicalEvolution.length-1].after):1500;
+ const evolution:any[]=historicalEvolution.length?[...historicalEvolution,...activeEvolution.map((e:any,i:number)=>({...e,before:historicalBase+(Number(e.before)-1500),after:historicalBase+(Number(e.after)-1500),match:historicalEvolution.length+i+1}))]:activeEvolution;
  const points=[1500,...evolution.map((e:any)=>Number(e.after))]; const min=Math.min(...points,1500)-25; const max=Math.max(...points,1500)+25; const range=Math.max(1,max-min);
  const chartWidth=760,chartHeight=220,padX=24,padY=20;
  const chartPoints=points.map((v:number,i:number)=>{const x=padX+(i/Math.max(1,points.length-1))*(chartWidth-padX*2);const y=chartHeight-padY-((v-min)/range)*(chartHeight-padY*2);return {x,y,v}});
