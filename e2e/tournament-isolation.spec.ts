@@ -288,3 +288,21 @@ test("la ficha prioriza el PadelIQ individual persistido del estado canónico", 
   await expect(stats).toContainText("2");
   await expect(stats).toContainText("+12");
 });
+
+
+test("la ficha interpreta correctamente un 6-6 definido por tie-break", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-padeliq-profile-tiebreak";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({ id: tournamentId, createdAt: tournamentId, tournamentName: "IQ Tie Break", type: "AMERICANO" }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId, phase: "CUADRO", tournament: { category: "6ta" },
+      fixture: { tournamentId, pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ], rounds: [] },
+      results: [{ id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 6, tbA: 10, tbB: 8, status: "FINALIZADO", date: "2026-09-30" }]
+    }));
+  });
+  await page.goto("/jugadores/1-0");
+  await expect(page.getByText("Victoria", { exact: true }).last()).toBeVisible();
+});
