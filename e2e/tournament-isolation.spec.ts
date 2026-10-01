@@ -153,3 +153,49 @@ test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ pa
   expect(state.padelIQ["1"].rating).toBeGreaterThan(1500);
   expect(state.padelIQ["2"].losses).toBe(1);
 });
+
+test("PadelIQ individual reparte el resultado de la pareja a sus dos jugadores", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-padeliq-individual";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: tournamentId, createdAt: tournamentId, tournamentName: "IQ Individual", type: "AMERICANO"
+    }));
+    localStorage.setItem("argenpadel-piloto-players", JSON.stringify([
+      { id: 101, name: "Jugador A", level: "6ta" },
+      { id: 102, name: "Jugador B", level: "6ta" },
+      { id: 201, name: "Jugador C", level: "6ta" },
+      { id: 202, name: "Jugador D", level: "6ta" }
+    ]));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId,
+      phase: "CUADRO",
+      fixture: {
+        tournamentId,
+        pairs: [
+          { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+          { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+        ],
+        rounds: []
+      },
+      results: [
+        { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }
+      ]
+    }));
+  });
+
+  await page.goto("/jugadores");
+  const rankingTab = page.getByRole("button", { name: "Ranking de jugadores" });
+  await expect(rankingTab).toBeVisible();
+  await rankingTab.click();
+  await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
+  await expect(page.getByText("Jugador B", { exact: true })).toBeVisible();
+
+  const rows = page.locator('[data-testid="individual-padeliq-row"]');
+  await expect(rows).toHaveCount(4);
+  const ratings:number[] = await rows.evaluateAll<number[]>(nodes =>
+    nodes.map(node => Number(node.getAttribute("data-rating")))
+  );
+  expect(ratings.filter((rating:number) => rating > 1500)).toHaveLength(2);
+  expect(ratings.filter((rating:number) => rating < 1500)).toHaveLength(2);
+  expect(ratings[0]).toBeGreaterThan(ratings[2]);
+});
