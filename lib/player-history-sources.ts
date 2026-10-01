@@ -18,7 +18,7 @@ function archiveId(archive: PlayerHistoryArchive | null | undefined): string {
 }
 
 function isFinalizedArchive(archive: PlayerHistoryArchive | null | undefined): boolean {
-  return String(archive?.phase || "").trim().toUpperCase() === "FINALIZADO";
+  return String(archive?.phase || "").trim().toUpperCase() === "FINALIZADO" || Boolean(archive?.finalizedAt);
 }
 
 /**
