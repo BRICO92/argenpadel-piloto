@@ -65,17 +65,18 @@ export default function JugadorProfile({params}:{params:{id:string}}){
     }
    }catch{}
    const historical=buildPlayerHistoricalSummary(historicalArchives,memberPlayerId);
-   const iq=historical.tournaments.length?historical.rating:(individual?.rating??iqState[String(pairId)]?.rating??1500);
+   const useHistorical=historicalArchives.length>1&&historical.tournaments.length>0;
+   const iq=useHistorical?historical.rating:(individual?.rating??iqState[String(pairId)]?.rating??1500);
    const individualRanking=Object.values(individualIQ).sort((a:any,b:any)=>Number(b.rating)-Number(a.rating));
    const individualRank=(individualRanking.findIndex((x:any)=>Number(x.id)===memberPlayerId)+1)||0;
-   const evolution=historical.tournaments.length?historical.evolution:(individual?.evolution??[]);
-   const individualMatches=historical.tournaments.length?historical.matches:Number(individual?.matches??played.length);
-   const individualWins=historical.tournaments.length?historical.wins:Number(individual?.wins??wins);
-   const individualLosses=historical.tournaments.length?historical.losses:Number(individual?.losses??Math.max(0,individualMatches-individualWins));
-   const individualGf=historical.tournaments.length?historical.gf:Number(individual?.gf??0);
-   const individualGc=historical.tournaments.length?historical.gc:Number(individual?.gc??0);
+   const evolution=useHistorical?historical.evolution:(individual?.evolution??[]);
+   const individualMatches=useHistorical?historical.matches:Number(individual?.matches??played.length);
+   const individualWins=useHistorical?historical.wins:Number(individual?.wins??wins);
+   const individualLosses=useHistorical?historical.losses:Number(individual?.losses??Math.max(0,individualMatches-individualWins));
+   const individualGf=useHistorical?historical.gf:Number(individual?.gf??0);
+   const individualGc=useHistorical?historical.gc:Number(individual?.gc??0);
    const individualDg=individualGf-individualGc;
-   const historicalTournaments=historical.tournaments.map((t:any)=>[t.name,t.date?new Date(t.date).toLocaleDateString("es-AR"):"Histórico",`${t.wins} PG / ${t.losses} PP`,`${t.rating} IQ`,String(t.matches)]);
+   const historicalTournaments=useHistorical?historical.tournaments.map((t:any)=>[t.name,t.date?new Date(t.date).toLocaleDateString("es-AR"):"Histórico",`${t.wins} PG / ${t.losses} PP`,`${t.rating} IQ`,String(t.matches)]):[[String(state?.tournament?.tournamentName||state?.tournament?.name||"Torneo actual"),"Torneo actual",`${Number(individual?.wins??wins)} PG / ${Number(individual?.losses??Math.max(0,individualMatches-individualWins))} PP`,`${Number(individual?.rating??iq)} IQ`,String(Number(individual?.matches??played.length))]];
    const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
    const rank=ranking.findIndex((x:any)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
