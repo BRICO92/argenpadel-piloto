@@ -307,3 +307,39 @@ test("la ficha interpreta correctamente un 6-6 definido por tie-break", async ({
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("Victoria", { exact: true }).last()).toBeVisible();
 });
+
+
+test("la ficha individual incorpora torneos finalizados sin reemplazar el PadelIQ del torneo activo", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-player-history-active";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: tournamentId, createdAt: tournamentId, tournamentName: "Torneo Actual", type: "AMERICANO"
+    }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId, phase: "CUADRO", tournament: { category: "6ta" },
+      fixture: { tournamentId, pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ], rounds: [] },
+      results: [{ id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }]
+    }));
+    localStorage.setItem("argenpadel-piloto-tournament-history", JSON.stringify([
+      { id: "hist-1", name: "Americano 6ta · Agosto", finalizedAt: "2026-08-20T18:00:00Z", fixture: { pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ] }, results: [{ id: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 3, status: "FINALIZADO", date: "2026-08-20" }] },
+      { id: "hist-2", name: "Americano 6ta · Septiembre", finalizedAt: "2026-09-10T18:00:00Z", fixture: { pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ] }, results: [{ id: 1, pairA: 1, pairB: 2, scoreA: 4, scoreB: 6, status: "FINALIZADO", date: "2026-09-10" }] }
+    ]));
+  });
+
+  await page.goto("/jugadores/1-0");
+  await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
+  await expect(page.getByText("PADELIQ 1518", { exact: true })).toBeVisible();
+  await expect(page.getByText("Americano 6ta · Agosto", { exact: true })).toBeVisible();
+  await expect(page.getByText("Americano 6ta · Septiembre", { exact: true })).toBeVisible();
+  await expect(page.locator("#torneos")).toContainText("1 victorias · 0 derrotas");
+  await expect(page.locator("#torneos")).toContainText("0 victorias · 1 derrotas");
+});
