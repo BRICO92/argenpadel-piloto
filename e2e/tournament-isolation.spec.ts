@@ -152,6 +152,11 @@ test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ pa
   expect(state.padelIQ["1"].wins).toBe(1);
   expect(state.padelIQ["1"].rating).toBeGreaterThan(1500);
   expect(state.padelIQ["2"].losses).toBe(1);
+  expect(state.padelIQIndividual["101"].matches).toBe(1);
+  expect(state.padelIQIndividual["101"].wins).toBe(1);
+  expect(state.padelIQIndividual["101"].rating).toBe(1518);
+  expect(state.padelIQIndividual["201"].losses).toBe(1);
+  expect(state.padelIQIndividual["201"].rating).toBe(1482);
 });
 
 test("PadelIQ individual reparte el resultado de la pareja a sus dos jugadores", async ({ page }) => {
