@@ -193,3 +193,34 @@ test("PadelIQ individual reparte el resultado de la pareja a sus dos jugadores",
   await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador C" })).toContainText("1482");
   await expect(page.locator('[data-testid="individual-padeliq-row"]').filter({ hasText: "Jugador D" })).toContainText("1482");
 });
+
+test("la ficha individual muestra el PadelIQ y evolución del jugador, no el de la dupla", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-padeliq-profile";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id: tournamentId, createdAt: tournamentId, tournamentName: "IQ Profile", type: "AMERICANO"
+    }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId,
+      phase: "CUADRO",
+      tournament: { category: "6ta" },
+      fixture: {
+        tournamentId,
+        pairs: [
+          { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+          { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+        ],
+        rounds: []
+      },
+      results: [
+        { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }
+      ]
+    }));
+  });
+
+  await page.goto("/jugadores/1-0");
+  await expect(page.getByText("Jugador A", { exact: true })).toBeVisible();
+  await expect(page.getByText("PADELIQ 1518", { exact: true })).toBeVisible();
+  await expect(page.getByText("cambio PadelIQ individual", { exact: true })).toBeVisible();
+  await expect(page.getByText("1518", { exact: true })).toBeVisible();
+});
