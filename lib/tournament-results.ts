@@ -17,7 +17,7 @@ export function tournamentResultKey(result: Pick<TournamentResult,"stage"|"pairA
 }
 
 export function mergeTournamentResults<T extends TournamentResult>(...sources: T[][]): T[] {
-  const merged = new Map<string,TournamentResult>();
+  const merged = new Map<string,T>();
   for (const source of sources) {
     for (const result of source || []) {
       if (!result || result.pairA == null || result.pairB == null) continue;
