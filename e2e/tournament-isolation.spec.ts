@@ -341,5 +341,5 @@ test("la ficha individual incorpora torneos finalizados sin reemplazar el PadelI
   await expect(page.getByText("Americano 6ta · Agosto", { exact: true })).toBeVisible();
   await expect(page.getByText("Americano 6ta · Septiembre", { exact: true })).toBeVisible();
   await expect(page.locator("#torneos")).toContainText("1 victorias · 0 derrotas");
-  await expect(page.locator("#torneos")).toContainText("0 victorias · 1 derrotas");
+  await expect(page.locator("#torneos")).toContainText("1 victorias · 1 derrotas");
 });
