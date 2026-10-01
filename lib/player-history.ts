@@ -65,7 +65,6 @@ export function buildPlayerHistory(playerId: number, archives: Archive[]): Playe
 
   const state: PadelIQState = {};
   const tournaments: PlayerHistoryTournament[] = [];
-  let evolutionMatch = 0;
 
   for (const archive of ordered) {
     const pairs = (archive.fixture?.pairs || []).map((pair) => ({
@@ -90,7 +89,6 @@ export function buildPlayerHistory(playerId: number, archives: Archive[]): Playe
 
     const old = state[String(playerId)] || emptyPlayer(playerId);
     const previousRating = old.rating;
-    const previousEvolutionLength = old.evolution.length;
 
     for (const id of players) {
       const next = tournamentState[String(id)];
@@ -106,9 +104,9 @@ export function buildPlayerHistory(playerId: number, archives: Archive[]): Playe
         history: [...prior.history, ...next.history],
         evolution: [
           ...prior.evolution,
-          ...next.evolution.map((entry) => ({
+          ...next.evolution.map((entry, index) => ({
             ...entry,
-            match: ++evolutionMatch,
+            match: prior.evolution.length + index + 1,
           })),
         ],
       };
@@ -128,8 +126,6 @@ export function buildPlayerHistory(playerId: number, archives: Archive[]): Playe
       change: updated.rating - previousRating,
     });
 
-    // Keep the evolution sequence monotonic across competitions.
-    if (updated.evolution.length === previousEvolutionLength) evolutionMatch++;
   }
 
   const final = state[String(playerId)] || emptyPlayer(playerId);
