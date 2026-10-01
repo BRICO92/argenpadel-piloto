@@ -256,3 +256,34 @@ test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ 
   await expect(page.locator("article").filter({ hasText: "PP" }).first()).toContainText("0");
   await expect(page.locator("article").filter({ hasText: "DG" }).first()).toContainText("+2");
 });
+
+
+test("la ficha prioriza el PadelIQ individual persistido del estado canónico", async ({ page }) => {
+  await page.addInitScript(() => {
+    const tournamentId = "e2e-padeliq-profile-persisted";
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({ id: tournamentId, createdAt: tournamentId, tournamentName: "IQ Persistido", type: "AMERICANO" }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${tournamentId}`, JSON.stringify({
+      tournamentId,
+      phase: "CUADRO",
+      tournament: { category: "6ta" },
+      fixture: { tournamentId, pairs: [
+        { id: 1, a: 101, b: 102, name: "Jugador A / Jugador B" },
+        { id: 2, a: 201, b: 202, name: "Jugador C / Jugador D" }
+      ], rounds: [] },
+      results: [{ id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30" }],
+      padelIQIndividual: {
+        "101": { id: 101, rating: 1600, matches: 7, wins: 5, losses: 2, gf: 42, gc: 30, history: ["W"], lastChange: 12, evolution: [] },
+        "102": { id: 102, rating: 1590, matches: 6, wins: 4, losses: 2, gf: 36, gc: 28, history: ["W"], lastChange: 8, evolution: [] },
+        "201": { id: 201, rating: 1400, matches: 7, wins: 2, losses: 5, gf: 30, gc: 42, history: ["L"], lastChange: -12, evolution: [] },
+        "202": { id: 202, rating: 1410, matches: 6, wins: 2, losses: 4, gf: 28, gc: 36, history: ["L"], lastChange: -8, evolution: [] }
+      }
+    }));
+  });
+  await page.goto("/jugadores/1-0");
+  await expect(page.getByText("PADELIQ 1600", { exact: true })).toBeVisible();
+  const stats = page.locator("article").filter({ hasText: "PJ" }).first();
+  await expect(stats).toContainText("7");
+  await expect(stats).toContainText("5");
+  await expect(stats).toContainText("2");
+  await expect(stats).toContainText("+12");
+});
