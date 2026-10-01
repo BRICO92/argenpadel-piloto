@@ -73,4 +73,3 @@ export function buildIndividualPadelIQState(
   });
  return state;
 }
-\n
