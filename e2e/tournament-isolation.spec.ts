@@ -123,7 +123,7 @@ test("PadelIQ queda persistido dentro del estado del torneo activo", async ({ pa
     localStorage.setItem(`argenpadel-piloto-fixture-${id}`, JSON.stringify({
       tournamentId: id,
       pairs: [{ id: 1, name: "Persistida Uno" }, { id: 2, name: "Persistida Dos" }],
-      rounds: []
+      rounds: [{ round: 1, a: 1, b: 2 }]
     }));
     localStorage.setItem(`argenpadel-piloto-results-${id}`, JSON.stringify([
       { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO", date: "2026-09-30", tournamentId: id }
