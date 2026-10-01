@@ -246,4 +246,8 @@ test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ 
   });
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("PADELIQ RANKING #1", { exact: true })).toBeVisible();
+  await expect(page.locator("article").filter({ hasText: "PJ" }).first()).toContainText("1");
+  await expect(page.locator("article").filter({ hasText: "PG" }).first()).toContainText("1");
+  await expect(page.locator("article").filter({ hasText: "PP" }).first()).toContainText("0");
+  await expect(page.locator("article").filter({ hasText: "DG" }).first()).toContainText("+2");
 });
