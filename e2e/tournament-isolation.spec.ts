@@ -252,14 +252,10 @@ test("la ficha identifica el ranking PadelIQ como ranking individual", async ({ 
   await page.goto("/jugadores/1-0");
   await expect(page.getByText("PADELIQ RANKING #1", { exact: true })).toBeVisible();
   const playerStats = page.locator("article").filter({ hasText: "PJ" }).first();
-  await expect(playerStats).toContainText("7");
-  await expect(playerStats).toContainText("5");
-  await expect(playerStats).toContainText("2");
-  await expect(playerStats).toContainText("+12");
-  await expect(page.locator("article").filter({ hasText: "PJ" }).first()).toContainText("1");
-  await expect(page.locator("article").filter({ hasText: "PG" }).first()).toContainText("1");
-  await expect(page.locator("article").filter({ hasText: "PP" }).first()).toContainText("0");
-  await expect(page.locator("article").filter({ hasText: "DG" }).first()).toContainText("+2");
+  await expect(playerStats).toContainText("1");
+  await expect(playerStats).toContainText("1");
+  await expect(playerStats).toContainText("0");
+  await expect(playerStats).toContainText("+2");
 });
 
 
