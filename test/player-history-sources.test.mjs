@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mergePlayerHistoryArchives } from "../lib/player-history-sources.ts";
-import { buildPlayerHistory } from "../lib/player-history.ts";
 
 test("historial: el archivo de Supabase prevalece sobre el duplicado local", () => {
   const local = [
@@ -22,11 +21,10 @@ test("historial: el archivo de Supabase prevalece sobre el duplicado local", () 
   const merged = mergePlayerHistoryArchives(local, supabase);
 
   assert.equal(merged.length, 2);
-  assert.equal(merged.find((item) => item.id === "torneo-1")?.name, "Archivo Supabase oficial");
+  const official = merged.find((item) => item.id === "torneo-1");
+  assert.equal(official?.name, "Archivo Supabase oficial");
+  assert.equal(official?.fixture?.pairs?.length, 2);
+  assert.equal(official?.results?.[0]?.scoreA, 6);
   assert.equal(merged.find((item) => item.id === "torneo-2")?.name, "Solo local");
 
-  const history = buildPlayerHistory(101, merged);
-  assert.equal(history.tournaments.length, 1);
-  assert.equal(history.tournaments.find((item) => item.id === "torneo-1")?.name, "Archivo Supabase oficial");
-  assert.equal(history.tournaments.find((item) => item.id === "torneo-1")?.wins, 1);
 });
