@@ -34,15 +34,17 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
    const individual=individualIQ[String(memberPlayerId)];
    const iq=individual?.rating??iqState[String(pairId)]?.rating??1500;
+   const individualRanking=Object.values(individualIQ).sort((a:any,b:any)=>Number(b.rating)-Number(a.rating));
+   const individualRank=(individualRanking.findIndex((x:any)=>Number(x.id)===memberPlayerId)+1)||0;
    const evolution=individual?.evolution??[];
    const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
    const rank=ranking.findIndex((x:any)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
-   if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:played.length,pg:wins,dg,pairName:pair.name,pairId,rank:rank>0?rank:1,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
+   if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:played.length,pg:wins,dg,pairName:pair.name,pairId,rank:rank>0?rank:1,individualRank,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
   }catch{}
  })();return()=>{active=false}},[params.id]);
 
- const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const rank=live?.rank??0; const iqChange=live?.iqChange??0;
+ const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const rank=live?.rank??0; const individualRank=live?.individualRank??0; const iqChange=live?.iqChange??0;
  const pj=live?.pj??0,pg=live?.pg??0,pp=Math.max(0,pj-pg),win=pj?Math.round(pg/pj*1000)/10:0,dg=live?.dg??0;
  const tournaments:any[]=live?.pairName?[[live.pairName,"Torneo actual","Participando","",String(pj)]]:[]; const matches:any[]=live?.matches??[]; const partner=live?.members?.[live?.memberIndex===0?1:0]??"—";
  const evolution:any[]=live?.evolution??[];
@@ -53,7 +55,7 @@ export default function JugadorProfile({params}:{params:{id:string}}){
  const share=async()=>{try{if(navigator.share)await navigator.share({title:name+" · ARGENPADEL",text:"Ficha deportiva de "+name,url:window.location.href});else await navigator.clipboard.writeText(window.location.href)}catch{}};
 
  return <main className={styles.page}><header><Link href="/jugadores" className={styles.back}><ArrowLeft size={17}/> Jugadores</Link><div className={styles.brand}><Trophy size={22}/> ARGEN<span>PADEL</span></div><button className={styles.share} onClick={share}><Share2 size={16}/> Compartir</button></header>
- <section className={styles.hero}><div className={styles.identity}><div className={styles.avatar}>{name.split(" ").map((x:string)=>x[0]).join("")}</div><div><span className={styles.kicker}>FICHA DE JUGADOR</span><h1>{name}</h1><p>{category} · Caballeros · Open Club Padel</p><div className={styles.badges}><span>PADELIQ {iq}</span><span>RANKING #{rank||"—"}</span><span>{category}</span></div></div></div><div className={styles.trend}><TrendingUp size={18}/><b>{iqChange>0?"+":""}{iqChange}</b><span>cambio PadelIQ individual</span></div></section>
+ <section className={styles.hero}><div className={styles.identity}><div className={styles.avatar}>{name.split(" ").map((x:string)=>x[0]).join("")}</div><div><span className={styles.kicker}>FICHA DE JUGADOR</span><h1>{name}</h1><p>{category} · Caballeros · Open Club Padel</p><div className={styles.badges}><span>PADELIQ {iq}</span><span>PADELIQ RANKING #{individualRank||"—"}</span><span>{category}</span></div></div></div><div className={styles.trend}><TrendingUp size={18}/><b>{iqChange>0?"+":""}{iqChange}</b><span>cambio PadelIQ individual</span></div></section>
  <nav className={styles.tabs}><a href="#resumen">Resumen</a><a href="#estadisticas">Estadísticas</a><a href="#torneos">Torneos</a><a href="#parejas">Parejas</a><a href="#logros">Logros</a></nav>
  <section id="resumen" className={styles.statsGrid}>{[["PJ",pj],["PG",pg],["PP",pp],["VICTORIAS",win+"%"],["DG",dg>0?"+"+dg:dg],["PADELIQ",iq]].map(([a,b])=><article key={a}><span>{a}</span><strong>{b}</strong></article>)}</section>
  <section id="estadisticas" className={styles.panel}><div className={styles.panelTitle}><div><span>PADELIQ</span><h2>Evolución competitiva</h2></div><Target size={22}/></div>
