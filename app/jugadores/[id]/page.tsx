@@ -62,6 +62,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
     }
    }catch{}}
    const uniqueArchives=mergePlayerHistoryArchives(localArchives,supabaseRows);
+   const historical=buildPlayerHistory(memberPlayerId,uniqueArchives);
 
    const individual=individualIQ[String(memberPlayerId)];
    const iq=individual?.rating??iqState[String(pairId)]?.rating??1500;
