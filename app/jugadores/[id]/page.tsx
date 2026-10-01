@@ -48,7 +48,7 @@ export default function JugadorProfile({params}:{params:{id:string}}){
    const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
    const rank=ranking.findIndex((x:any)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x:any)=>[Number(x.id),String(x.name||"Pareja")]));
-   if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:played.length,pg:wins,dg,pairName:pair.name,pairId,rank:rank>0?rank:1,individualRank,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
+   if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:individualMatches,pg:individualWins,pp:individualLosses,gf:individualGf,gc:individualGc,dg:individualDg,pairName:pair.name,pairId,rank:rank>0?rank:1,individualRank,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames});
   }catch{}
  })();return()=>{active=false}},[params.id]);
 
