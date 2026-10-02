@@ -28,3 +28,22 @@ test("historial: el archivo de Supabase prevalece sobre el duplicado local", () 
   assert.equal(merged.find((item) => item.id === "torneo-2")?.name, "Solo local");
 
 });
+
+
+test("historial: las copias locales se resuelven por fecha y los archivos no finalizados se excluyen", () => {
+  const merged = mergePlayerHistoryArchives([
+    { id: "torneo-3", name: "Local vieja", finalizedAt: "2026-09-10T18:00:00Z", phase: "FINALIZADO" },
+    { id: "torneo-3", name: "Local nueva", finalizedAt: "2026-09-10T20:00:00Z", phase: "FINALIZADO" },
+    { id: "torneo-4", name: "Activo", phase: "EN_CURSO" }
+  ], []);
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].name, "Local nueva");
+});
+
+test("historial: una fila de Supabase con ID distinto no puede contaminar otro torneo", () => {
+  const merged = mergePlayerHistoryArchives([], [{
+    state_key: "pilot_tournament_archive-torneo-5",
+    data: { id: "torneo-6", name: "Incorrecto", finalizedAt: "2026-09-12T18:00:00Z", phase: "FINALIZADO" }
+  }]);
+  assert.equal(merged.length, 0);
+});
