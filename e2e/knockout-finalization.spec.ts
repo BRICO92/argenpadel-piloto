@@ -59,7 +59,17 @@ test("cuadro ATP avanza ganadores y finaliza el torneo en solo lectura", async (
     return state?.phase;
   })).toBe("FINALIZADO");
 
+  const archiveCheck = await page.evaluate((id) => ({
+    archive: JSON.parse(localStorage.getItem("argenpadel-piloto-archive-" + id) || "null"),
+    history: JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-history") || "[]")
+  }), "e2e-knockout-final");
+  expect(archiveCheck.archive?.phase).toBe("FINALIZADO");
+  expect(archiveCheck.archive?.champion?.id).toBe(1);
+  expect(archiveCheck.history.filter((item: { id: string }) => item.id === "e2e-knockout-final")).toHaveLength(1);
+
   await page.reload();
   await expect(page.getByText("TORNEO FINALIZADO", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirmar resultado" })).toHaveCount(0);
+  const historyAfterReload = await page.evaluate(() => JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-history") || "[]"));
+  expect(historyAfterReload.filter((item: { id: string }) => item.id === "e2e-knockout-final")).toHaveLength(1);
 });
