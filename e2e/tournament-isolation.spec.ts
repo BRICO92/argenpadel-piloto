@@ -468,7 +468,7 @@ test("Stage 3: corregir una semifinal invalida el avance y resultado de la ronda
 
   const persisted = await page.evaluate((tournamentId) => JSON.parse(
     localStorage.getItem(`argenpadel-piloto-tournament-state-${tournamentId}`) || "{}"
-  ), id);
+  ), "e2e-bracket-correction");
   expect(persisted.knockout.rounds[0][0].winner).toBe(4);
   expect(persisted.knockout.rounds[1][0].a.id).toBe(4);
   expect(persisted.knockout.rounds[1][0].winner).toBe(null);
