@@ -400,3 +400,77 @@ test("Stage 3: corregir un resultado no duplica el partido en el estado persisti
   expect(persisted[0].scoreA).toBe(4);
   expect(persisted[0].scoreB).toBe(6);
 });
+
+
+test("Stage 3: corregir una semifinal invalida el avance y resultado de la ronda siguiente", async ({ page }) => {
+  await page.addInitScript(() => {
+    const id = "e2e-bracket-correction";
+    const players = [
+      { id: 1, name: "Pareja 1", level: "6ta", rating: 1540, wins: 0, points: 0 },
+      { id: 2, name: "Pareja 2", level: "6ta", rating: 1530, wins: 0, points: 0 },
+      { id: 3, name: "Pareja 3", level: "6ta", rating: 1520, wins: 0, points: 0 },
+      { id: 4, name: "Pareja 4", level: "6ta", rating: 1510, wins: 0, points: 0 }
+    ];
+    const rounds = [
+      [
+        { a: players[0], b: players[3], scoreA: 6, scoreB: 2, tbA: 0, tbB: 0, winner: 1, label: "Cruce 1" },
+        { a: players[1], b: players[2], scoreA: 6, scoreB: 4, tbA: 0, tbB: 0, winner: 2, label: "Cruce 2" }
+      ],
+      [
+        { a: players[0], b: players[1], scoreA: 6, scoreB: 3, tbA: 0, tbB: 0, winner: 1, label: "Cruce 1" }
+      ]
+    ];
+    const state = {
+      tournamentId: id,
+      phase: "CUADRO",
+      fixture: {
+        tournamentId: id,
+        pairs: players.map(p => ({ id: p.id, name: p.name })),
+        rounds: [{ round: 1, a: 1, b: 2 }, { round: 1, a: 3, b: 4 }]
+      },
+      results: [
+        { id: 1, stage: 1, pairA: 1, pairB: 2, scoreA: 6, scoreB: 4, status: "FINALIZADO" },
+        { id: 2, stage: 1, pairA: 3, pairB: 4, scoreA: 6, scoreB: 4, status: "FINALIZADO" }
+      ],
+      knockout: {
+        rounds,
+        scores: { "0-0": [6, 2], "0-1": [6, 3], "1-0": [6, 3] },
+        tiebreaks: {},
+        saved: { "0-0": 1, "0-1": 2, "1-0": 1 },
+        closed: false,
+        champion: players[0]
+      }
+    };
+    localStorage.setItem("argenpadel-pilot-config", JSON.stringify({
+      id, createdAt: id, tournamentName: "Corrección de cuadro", type: "AMERICANO"
+    }));
+    localStorage.setItem(`argenpadel-piloto-tournament-state-${id}`, JSON.stringify(state));
+    localStorage.setItem(`argenpadel-piloto-knockout-${id}`, JSON.stringify(state.knockout));
+  });
+
+  await page.goto("/cuadro");
+  await expect(page.getByText("Pareja 1", { exact: true }).first()).toBeVisible();
+  const semifinal = page.locator('[id="match-0-0"]');
+  await semifinal.getByRole("button", { name: /Corregir marcador/ }).click();
+  await semifinal.getByRole("button", { name: /corregir/ }).first().click();
+  await semifinal.getByRole("button", { name: /corregir/ }).first().click();
+  await semifinal.getByRole("button", { name: /game/ }).nth(1).click();
+  await semifinal.getByRole("button", { name: /game/ }).nth(1).click();
+  await semifinal.getByRole("button", { name: /game/ }).nth(1).click();
+  await semifinal.getByRole("button", { name: /game/ }).nth(1).click();
+  await semifinal.getByRole("button", { name: /Guardar corrección/ }).click();
+
+  const final = page.locator('[id="match-1-0"]');
+  await expect(final).toContainText("Pareja 4");
+  await expect(final).not.toContainText("Pareja 1");
+  await expect(final).toContainText("PENDIENTE");
+  await expect(final).toContainText("0");
+
+  const persisted = await page.evaluate((tournamentId) => JSON.parse(
+    localStorage.getItem(`argenpadel-piloto-tournament-state-${tournamentId}`) || "{}"
+  ), id);
+  expect(persisted.knockout.rounds[0][0].winner).toBe(4);
+  expect(persisted.knockout.rounds[1][0].a.id).toBe(4);
+  expect(persisted.knockout.rounds[1][0].winner).toBe(null);
+  expect(persisted.knockout.saved["1-0"]).toBeUndefined();
+});
