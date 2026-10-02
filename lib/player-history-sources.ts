@@ -33,14 +33,22 @@ export function mergePlayerHistoryArchives(
 
   for (const archive of localArchives) {
     const id = archiveId(archive);
-    if (id && isFinalizedArchive(archive)) merged.set(id, archive);
+    if (!id || !isFinalizedArchive(archive)) continue;
+    const current = merged.get(id);
+    if (!current || String(archive.finalizedAt || "") > String(current.finalizedAt || "")) {
+      merged.set(id, archive);
+    }
   }
 
   for (const row of supabaseRows) {
     const archive = row?.data;
     if (!archive) continue;
     const id = archiveId(archive);
-    if (id && isFinalizedArchive(archive)) merged.set(id, archive);
+    const expectedId = String(row?.state_key || "").replace(/^pilot_tournament_archive_/, "");
+    if (!id || !isFinalizedArchive(archive)) continue;
+    if (expectedId && expectedId !== id) continue;
+    // Supabase is the canonical source when the same finalized tournament exists locally.
+    merged.set(id, archive);
   }
 
   return [...merged.values()].sort((a, b) =>
