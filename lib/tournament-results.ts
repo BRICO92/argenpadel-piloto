@@ -12,8 +12,12 @@ export type TournamentResult = {
   tournamentId?: string;
 };
 
+export function tournamentResultPairKey(result: Pick<TournamentResult,"pairA"|"pairB">): string {
+  return `${Math.min(Number(result.pairA),Number(result.pairB))}|${Math.max(Number(result.pairA),Number(result.pairB))}`;
+}
+
 export function tournamentResultKey(result: Pick<TournamentResult,"stage"|"pairA"|"pairB">): string {
-  return `${Number(result.stage)||0}|${Math.min(Number(result.pairA),Number(result.pairB))}|${Math.max(Number(result.pairA),Number(result.pairB))}`;
+  return `${Number(result.stage)||0}|${tournamentResultPairKey(result)}`;
 }
 
 export function mergeTournamentResults<T extends TournamentResult>(...sources: T[][]): T[] {
