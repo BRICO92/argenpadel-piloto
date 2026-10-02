@@ -46,7 +46,7 @@ export function mergePlayerHistoryArchives(
     const id = archiveId(archive);
     const expectedId = String(row?.state_key || "").replace(/^pilot_tournament_archive_/, "");
     if (!id || !isFinalizedArchive(archive)) continue;
-    if (expectedId && expectedId !== id) continue;
+    if (expectedId !== id) continue;
     // Supabase is the canonical source when the same finalized tournament exists locally.
     merged.set(id, archive);
   }
