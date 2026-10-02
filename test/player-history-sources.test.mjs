@@ -47,3 +47,15 @@ test("historial: una fila de Supabase con ID distinto no puede contaminar otro t
   }]);
   assert.equal(merged.length, 0);
 });
+
+
+test("historial: las filas de Supabase deben usar la clave canónica del archivo", () => {
+  const merged = mergePlayerHistoryArchives([], [{
+    state_key: "pilot_tournament_archive_torneo-7",
+    data: { id: "torneo-7", name: "Oficial", finalizedAt: "2026-09-15T18:00:00Z", phase: "FINALIZADO" }
+  }, {
+    state_key: "torneo-8",
+    data: { id: "torneo-8", name: "Clave no canónica", finalizedAt: "2026-09-15T19:00:00Z", phase: "FINALIZADO" }
+  }]);
+  assert.deepEqual(merged.map((item) => item.id), ["torneo-7"]);
+});
