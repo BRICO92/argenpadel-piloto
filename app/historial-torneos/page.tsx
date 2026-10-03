@@ -10,8 +10,7 @@ export default function HistorialTorneos(){
  useEffect(()=>{(async()=>{try{
   let localArchives=parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history"));
   const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-  const registryIds=[...new Set(registry.map((x:any)=>String(x.id)).filter(Boolean))];
-  const localById=registryIds.map((id:string)=>{
+  const localById=registry.map((id:string)=>{
     for(const key of ["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id]){
       const parsed=parseArchiveList(localStorage.getItem(key));
       if(parsed.length)return parsed[0];
