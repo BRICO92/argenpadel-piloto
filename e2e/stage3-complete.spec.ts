@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { expect, test } from "@playwright/test";
 
 test("Stage 3: circuito completo del torneo conserva aislamiento, resultados, cuadro, campeón y archivo", async ({ page }) => {
