@@ -80,12 +80,12 @@ test("Stage 3: circuito completo del torneo conserva aislamiento, resultados, cu
   // Mesa: los cruces del cuadro aparecen en la agenda y pueden programarse sin tocar resultados.
   await page.goto("/mesa");
   await expect(page.getByText("RESULTADOS DEL CUADRO ELIMINATORIO")).toBeVisible();
-  const firstKnockout = page.locator("#programar-10102");
+  const firstKnockout = page.locator("#programar-100102");
   await expect(firstKnockout).toBeVisible();
   const scheduleBefore = await page.evaluate((id) => JSON.parse(
     localStorage.getItem("argenpadel-piloto-schedule-" + id) || "[]"
   ), id);
-  const knockoutScheduleBefore = scheduleBefore.find((m: { source?: string; id: number }) => m.id === 10102);
+  const knockoutScheduleBefore = scheduleBefore.find((m: { source?: string; id: number }) => m.id === 100102);
   expect(knockoutScheduleBefore?.source).toBe("CUADRO");
 
   await firstKnockout.getByLabel("FECHA").fill("2026-10-02");
@@ -93,7 +93,7 @@ test("Stage 3: circuito completo del torneo conserva aislamiento, resultados, cu
   await firstKnockout.getByLabel("CANCHA").selectOption("1");
   await expect.poll(() => page.evaluate((id) => {
     const rows = JSON.parse(localStorage.getItem("argenpadel-piloto-schedule-" + id) || "[]");
-    return rows.find((m: { id: number }) => m.id === 10102)?.time || "";
+    return rows.find((m: { id: number }) => m.id === 100102)?.time || "";
   }, id)).toBe("10:00");
 
   const afterSchedule = await page.evaluate((id) => JSON.parse(
