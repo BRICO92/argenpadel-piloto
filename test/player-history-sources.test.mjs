@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mergePlayerHistoryArchives } from "../lib/player-history-sources.ts";
+import { buildArchiveLookupIds, mergePlayerHistoryArchives } from "../lib/player-history-sources.ts";
 
 test("historial: el archivo de Supabase prevalece sobre el duplicado local", () => {
   const local = [
@@ -58,4 +58,14 @@ test("historial: las filas de Supabase deben usar la clave canónica del archivo
     data: { id: "torneo-8", name: "Clave no canónica", finalizedAt: "2026-09-15T19:00:00Z", phase: "FINALIZADO" }
   }]);
   assert.deepEqual(merged.map((item) => item.id), ["torneo-7"]);
+});
+
+
+test("historial: la resolución de IDs es única y elimina duplicados entre fuentes", () => {
+  const ids = buildArchiveLookupIds(
+    [{ id: "local-1" }, { id: "compartido" }],
+    [{ id: "compartido" }, { id: "cloud-2" }],
+    [{ id: "local-1" }, { id: "archive-3" }],
+  );
+  assert.deepEqual(ids, ["local-1", "compartido", "cloud-2", "archive-3"]);
 });
