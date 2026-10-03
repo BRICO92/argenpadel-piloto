@@ -138,7 +138,7 @@ test("Stage 3: circuito completo del torneo conserva aislamiento, resultados, cu
   expect(finalState.history.filter((item: { id: string }) => item.id === id)).toHaveLength(1);
   expect(finalState.otherState.tournamentId).toBe(otherId);
   expect(finalState.otherState.results[0].scoreA).toBe(6);
-  expect(finalState.registry.find((item: { id: string }) => item.id === otherId)?.snapshot.pilot_tournament_state.results[0].scoreB).toBe(1);
+  expect(finalState.registry.find((item: { id: string; snapshot?: { pilot_tournament_state?: { results?: Array<{ scoreB: number }> } } }) => item.id === otherId)?.snapshot?.pilot_tournament_state?.results?.[0]?.scoreB).toBe(1);
 
   // Recarga: finalización, archivo y solo lectura sobreviven al ciclo completo.
   await page.reload();
