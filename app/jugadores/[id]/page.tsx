@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState, buildIndividualPadelIQState } from "../../../lib/padeliq-engine";
 import { buildPlayerHistory } from "../../../lib/player-history";
-import { mergePlayerHistoryArchives, parseArchiveList } from "../../../lib/player-history-sources";
+import { mergePlayerHistoryArchives, parseArchiveList, buildArchiveLookupIds } from "../../../lib/player-history-sources";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
@@ -55,10 +55,8 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const supabaseRows:any[]=[];
    if(supabase){try{
     const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
-    const cloudIds=Array.isArray(listData?.data?.tournaments)?listData.data.tournaments.map((x:any)=>String(x.id)).filter(Boolean):[];
     const localRegistry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-    const localIds=localRegistry.map((x:any)=>String(x.id)).filter(Boolean);
-    const ids=[...new Set([...localIds,...cloudIds,...localArchives.map((x:any)=>String(x.id)).filter(Boolean)])];
+    const ids=buildArchiveLookupIds(localRegistry,Array.isArray(listData?.data?.tournaments)?listData.data.tournaments:[],localArchives);
     if(ids.length){
       const {data:archiveRows}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
       supabaseRows.push(...(archiveRows||[]));

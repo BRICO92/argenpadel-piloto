@@ -3,16 +3,15 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Medal,CalendarCheck} from "lucide-react";
 import {supabase} from "../../lib/supabase";
-import { mergePlayerHistoryArchives, parseArchiveList } from "../../lib/player-history-sources";
+import { mergePlayerHistoryArchives, parseArchiveList, buildArchiveLookupIds } from "../../lib/player-history-sources";
 type Archive={id:string;name?:string;finalizedAt?:string;champion?:{name?:string};config?:any;results?:any[];knockout?:any;fixture?:any};
 export default function HistorialTorneos(){
  const [items,setItems]=useState<Archive[]>([]);const [loading,setLoading]=useState(true);
  useEffect(()=>{(async()=>{try{
   let localArchives=parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history"));
   const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-  const registryIds=[...new Set(registry.map((x:any)=>String(x.id)).filter(Boolean))];
-  const localById=registryIds.map((id:string)=>{
-    for(const key of ["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id]){
+  const localById=registry.map((item:any)=>{
+    for(const key of ["argenpadel-piloto-tournament-archive-"+String(item.id),"argenpadel-piloto-archive-"+String(item.id)]){
       const parsed=parseArchiveList(localStorage.getItem(key));
       if(parsed.length)return parsed[0];
     }
@@ -23,7 +22,7 @@ export default function HistorialTorneos(){
   if(supabase){
     const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
     const cloudRegistry=Array.isArray(listData?.data?.tournaments)?listData.data.tournaments:[];
-    const ids=[...new Set([...registryIds,...cloudRegistry.map((x:any)=>String(x.id)).filter(Boolean),...localArchives.map((x:any)=>String(x.id)).filter(Boolean)])];
+    const ids=buildArchiveLookupIds(registry,cloudRegistry,localArchives);
     if(ids.length){
       const {data:archives}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
       supabaseRows.push(...(archives||[]));

@@ -57,6 +57,18 @@ export function mergePlayerHistoryArchives(
   );
 }
 
+export function buildArchiveLookupIds(
+  localRegistry: PlayerHistoryArchive[],
+  cloudRegistry: PlayerHistoryArchive[],
+  localArchives: PlayerHistoryArchive[],
+): string[] {
+  return [...new Set([
+    ...localRegistry.map((item) => String(item?.id || "")).filter(Boolean),
+    ...cloudRegistry.map((item) => String(item?.id || "")).filter(Boolean),
+    ...localArchives.map((item) => String(item?.id || "")).filter(Boolean),
+  ])];
+}
+
 export function parseArchiveList(raw: string | null): PlayerHistoryArchive[] {
   try {
     const value = raw ? JSON.parse(raw) : [];
