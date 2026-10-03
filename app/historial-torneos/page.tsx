@@ -3,7 +3,7 @@ import Link from "next/link";
 import {useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Medal,CalendarCheck} from "lucide-react";
 import {supabase} from "../../lib/supabase";
-import { mergePlayerHistoryArchives, parseArchiveList } from "../../lib/player-history-sources";
+import { mergePlayerHistoryArchives, parseArchiveList, buildArchiveLookupIds } from "../../lib/player-history-sources";
 type Archive={id:string;name?:string;finalizedAt?:string;champion?:{name?:string};config?:any;results?:any[];knockout?:any;fixture?:any};
 export default function HistorialTorneos(){
  const [items,setItems]=useState<Archive[]>([]);const [loading,setLoading]=useState(true);
@@ -23,7 +23,7 @@ export default function HistorialTorneos(){
   if(supabase){
     const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
     const cloudRegistry=Array.isArray(listData?.data?.tournaments)?listData.data.tournaments:[];
-    const ids=[...new Set([...registryIds,...cloudRegistry.map((x:any)=>String(x.id)).filter(Boolean),...localArchives.map((x:any)=>String(x.id)).filter(Boolean)])];
+    const ids=buildArchiveLookupIds(registry,cloudRegistry,localArchives);
     if(ids.length){
       const {data:archives}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
       supabaseRows.push(...(archives||[]));
