@@ -55,9 +55,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const supabaseRows:any[]=[];
    if(supabase){try{
     const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
-    const cloudIds=Array.isArray(listData?.data?.tournaments)?listData.data.tournaments.map((x:any)=>String(x.id)).filter(Boolean):[];
     const localRegistry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-    const localIds=localRegistry.map((x:any)=>String(x.id)).filter(Boolean);
     const ids=buildArchiveLookupIds(localRegistry,Array.isArray(listData?.data?.tournaments)?listData.data.tournaments:[],localArchives);
     if(ids.length){
       const {data:archiveRows}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
