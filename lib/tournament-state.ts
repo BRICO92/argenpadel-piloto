@@ -23,7 +23,7 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
     if (migratedSharedTournamentId === tournamentId) return;
   }
   sharedMigrationInFlight = (async () => {
-    const scopedKeys = legacySharedKeys.map((key) => `${key}_${tournamentId}`);
+    const scopedKeys = legacySharedKeys.map((key) => buildTournamentSharedKey(key, tournamentId));
     const [{ data: legacyRows, error: legacyError }, { data: scopedRows, error: scopedError }] = await Promise.all([
       client.from("app_shared_state").select("state_key,data").in("state_key", legacySharedKeys),
       client.from("app_shared_state").select("state_key").in("state_key", scopedKeys)
@@ -31,7 +31,7 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
     if (legacyError || scopedError) return;
     const existing = new Set((scopedRows || []).map((row: any) => String(row.state_key)));
     const pending = (legacyRows || []).filter((row: any) => {
-      if (existing.has(`${row.state_key}_${tournamentId}`)) return false;
+      if (existing.has(buildTournamentSharedKey(row.state_key, tournamentId))) return false;
       // Never migrate an explicitly scoped legacy record into a different tournament.
       return shouldMigrateLegacySharedState(row.data, tournamentId);
     });
@@ -42,7 +42,7 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
         ? { ...value, tournamentId: value.tournamentId || tournamentId }
         : value;
       return client.from("app_shared_state").upsert({
-        state_key: `${row.state_key}_${tournamentId}`,
+        state_key: buildTournamentSharedKey(row.state_key, tournamentId),
         data,
         updated_at: updatedAt
       }, { onConflict: "state_key" });
