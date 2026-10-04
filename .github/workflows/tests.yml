@@ -3,6 +3,7 @@ name: Tests
 on:
   push:
     branches:
+      - main
       - fix/aislar-datos-por-torneo
   pull_request:
     branches:
