@@ -47,6 +47,34 @@ export function auditTournamentData(input) {
         add("error", "SAME_PAIR_MATCHUP", id, "El partido " + matchId + " enfrenta a la misma pareja.");
     }
 
+    const results = snapshot.pilot_results || tournament.results;
+    const resultRows = Array.isArray(results) ? results : Array.isArray(results?.results) ? results.results : [];
+    const resultKeys = new Set();
+    const pairIds = new Set(
+      Array.isArray(snapshot.pilot_fixture?.pairs || tournament.fixture?.pairs)
+        ? (snapshot.pilot_fixture?.pairs || tournament.fixture?.pairs).map((pair) => String(pair?.id ?? "")).filter(Boolean)
+        : []
+    );
+    for (const result of resultRows) {
+      const pairA = String(result?.pairA ?? "");
+      const pairB = String(result?.pairB ?? "");
+      const stage = String(result?.stage ?? "");
+      const resultKey = stage + "|" + [pairA, pairB].sort().join("|");
+      if (resultKey !== "|" && resultKeys.has(resultKey))
+        add("error", "DUPLICATE_RESULT", id, "El resultado " + resultKey + " está repetido.");
+      if (resultKey !== "|") resultKeys.add(resultKey);
+      if (result?.tournamentId == null || String(result.tournamentId).trim() === "")
+        add("error", "UNSCOPED_TOURNAMENT_RESULT", id, "Un resultado no tiene tournamentId explícito.");
+      else if (String(result.tournamentId) !== id)
+        add("error", "CROSS_TOURNAMENT_RESULT", id, "Un resultado pertenece al torneo " + result.tournamentId + ".");
+      if (pairIds.size && pairA && !pairIds.has(pairA))
+        add("error", "UNKNOWN_RESULT_PAIR", id, "El resultado referencia la pareja " + pairA + " que no existe en el fixture.");
+      if (pairIds.size && pairB && !pairIds.has(pairB))
+        add("error", "UNKNOWN_RESULT_PAIR", id, "El resultado referencia la pareja " + pairB + " que no existe en el fixture.");
+      if (pairA && pairB && pairA === pairB)
+        add("error", "SAME_PAIR_RESULT", id, "Un resultado enfrenta a la misma pareja.");
+    }
+
     const knockout = snapshot.pilot_knockout || state?.knockout || tournament.knockout;
     if (Array.isArray(knockout?.rounds)) {
       knockout.rounds.forEach((round, index) => {
