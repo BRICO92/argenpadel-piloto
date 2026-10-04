@@ -14,6 +14,22 @@ const legacySharedKeys = [
   "pilot_pairs"
 ];
 
+/**
+ * A legacy shared row is safe to migrate only when it explicitly identifies
+ * the same tournament that is currently active. An unscoped legacy row is
+ * ambiguous once multiple tournaments exist and must never be copied into
+ * another tournament by inference.
+ */
+export function shouldMigrateLegacySharedRecord(
+  data: unknown,
+  tournamentId: string,
+): boolean {
+  if (!tournamentId || !data || typeof data !== "object" || Array.isArray(data)) {
+    return false;
+  }
+  return String((data as { tournamentId?: unknown }).tournamentId || "") === tournamentId;
+}
+
 async function migrateLegacySharedState(tournamentId: string): Promise<void> {
   const client = supabase;
   if (!client || !tournamentId || migratedSharedTournamentId === tournamentId) return;
@@ -31,11 +47,9 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
     const existing = new Set((scopedRows || []).map((row: any) => String(row.state_key)));
     const pending = (legacyRows || []).filter((row: any) => {
       if (existing.has(`${row.state_key}_${tournamentId}`)) return false;
-      const legacyTournamentId = row.data && typeof row.data === "object" && !Array.isArray(row.data)
-        ? String(row.data.tournamentId || "")
-        : "";
-      // Never migrate an explicitly scoped legacy record into a different tournament.
-      return !legacyTournamentId || legacyTournamentId === tournamentId;
+      // Legacy data without an explicit tournament ID is ambiguous and is
+      // intentionally left untouched rather than risking cross-tournament contamination.
+      return shouldMigrateLegacySharedRecord(row.data, tournamentId);
     });
     const updatedAt = new Date().toISOString();
     const writes = await Promise.all(pending.map((row: any) => {
