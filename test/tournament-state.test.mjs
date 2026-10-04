@@ -56,3 +56,12 @@ test("la configuración local vigente gana a una caché activa obsoleta", async 
   assert.equal(chooseActiveTournamentId("torneo-2", "torneo-2"), "torneo-2");
   assert.equal(chooseActiveTournamentId("torneo-2", ""), "torneo-2");
 });
+
+
+test("estado compartido: bloquea acceso genérico a claves de torneo sin ID", async () => {
+  const { assertSafeSharedStateKey } = await import("../lib/tournament-state-guards.ts");
+  assert.throws(() => assertSafeSharedStateKey("pilot_results"), /tournamentId/);
+  assert.throws(() => assertSafeSharedStateKey("pilot_results_"), /tournamentId/);
+  assert.doesNotThrow(() => assertSafeSharedStateKey("pilot_results_torneo-1"));
+  assert.doesNotThrow(() => assertSafeSharedStateKey("active_tournament"));
+});

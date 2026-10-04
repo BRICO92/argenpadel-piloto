@@ -39,3 +39,16 @@ export function buildTournamentLocalKey(base: string, tournamentId: string): str
 export function chooseActiveTournamentId(resolvedId: string, localId: string): string {
   return resolvedId && (!localId || resolvedId === localId) ? resolvedId : localId;
 }
+
+
+/**
+ * Rejects direct access to protected tournament keys without an ID suffix.
+ * Generic shared-state helpers must not bypass tournament scoping.
+ */
+export function assertSafeSharedStateKey(key: string): void {
+  for (const base of TOURNAMENT_SHARED_BASES) {
+    if (key === base || key === base + "_") {
+      throw new Error("No se puede acceder a estado de torneo sin tournamentId");
+    }
+  }
+}
