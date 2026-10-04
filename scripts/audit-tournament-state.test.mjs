@@ -24,6 +24,26 @@ test("detecta estado y partidos cruzados, IDs duplicados y pareja contra sí mis
   ]);
 });
 
+test("detecta resultados duplicados, cruzados y con parejas inexistentes", () => {
+  const result = auditTournamentData({ tournaments: [{
+    id: "uno",
+    state: { tournamentId: "uno" },
+    fixture: { tournamentId: "uno", pairs: [{ id: 1 }, { id: 2 }] },
+    results: [
+      { stage: 1, pairA: 1, pairB: 2, tournamentId: "uno" },
+      { stage: 1, pairA: 2, pairB: 1, tournamentId: "uno" },
+      { stage: 2, pairA: 1, pairB: 3, tournamentId: "uno" },
+      { stage: 3, pairA: 1, pairB: 2, tournamentId: "dos" }
+    ]
+  }]});
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.issues.map(x => x.code), [
+    "DUPLICATE_RESULT",
+    "UNKNOWN_RESULT_PAIR",
+    "CROSS_TOURNAMENT_RESULT"
+  ]);
+});
+
 test("detecta ganador que no pertenece al cruce", () => {
   const result = auditTournamentData({ tournaments: [
     { id: "uno", knockout: { rounds: [[{ a: { id: 1 }, b: { id: 2 }, winner: 3 }]] } }
