@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { shouldMigrateLegacySharedState } from "../lib/tournament-state-guards.ts";
 
-test("estado legado: permite migrar un registro sin torneo explícito al torneo activo", () => {
-  assert.equal(shouldMigrateLegacySharedState({ results: [] }, "torneo-1"), true);
+test("estado legado: nunca migra un registro sin torneo explícito", () => {
+  assert.equal(shouldMigrateLegacySharedState({ results: [] }, "torneo-1"), false);
 });
 
 test("estado legado: permite migrar cuando el ID coincide exactamente", () => {
@@ -18,7 +18,7 @@ test("estado legado: no migra sin un torneo activo", () => {
   assert.equal(shouldMigrateLegacySharedState({ results: [] }, ""), false);
 });
 
-test("estado legado: datos primitivos se consideran migrables solo con torneo activo", () => {
-  assert.equal(shouldMigrateLegacySharedState(null, "torneo-1"), true);
-  assert.equal(shouldMigrateLegacySharedState("legacy", "torneo-1"), true);
+test("estado legado: datos primitivos no se consideran migrables", () => {
+  assert.equal(shouldMigrateLegacySharedState(null, "torneo-1"), false);
+  assert.equal(shouldMigrateLegacySharedState("legacy", "torneo-1"), false);
 });

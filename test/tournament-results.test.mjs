@@ -32,3 +32,4 @@ test("resultados: la identidad de pareja es estable para Mesa aunque se invierta
   assert.equal(tournamentResultPairKey({ pairA: 7, pairB: 3 }), "3|7");
   assert.equal(tournamentResultPairKey({ pairA: 3, pairB: 7 }), "3|7");
 });
+
