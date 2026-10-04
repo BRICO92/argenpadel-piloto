@@ -22,3 +22,15 @@ test("estado legado: datos primitivos no se consideran migrables", () => {
   assert.equal(shouldMigrateLegacySharedState(null, "torneo-1"), false);
   assert.equal(shouldMigrateLegacySharedState("legacy", "torneo-1"), false);
 });
+
+
+test("claves de torneo: nunca crea una clave global sin ID", async () => {
+  const { buildTournamentSharedKey } = await import("../lib/tournament-state-guards.ts");
+  assert.equal(buildTournamentSharedKey("pilot_results", "torneo-1"), "pilot_results_torneo-1");
+  assert.throws(() => buildTournamentSharedKey("pilot_results", ""), /tournamentId/);
+});
+
+test("claves globales legítimas siguen siendo globales", async () => {
+  const { buildTournamentSharedKey } = await import("../lib/tournament-state-guards.ts");
+  assert.equal(buildTournamentSharedKey("active_tournament", ""), "active_tournament");
+});
