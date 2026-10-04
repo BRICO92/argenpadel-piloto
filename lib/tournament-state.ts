@@ -14,6 +14,13 @@ const legacySharedKeys = [
   "pilot_pairs"
 ];
 
+export function shouldMigrateLegacySharedState(data: unknown, tournamentId: string): boolean {
+  if (!tournamentId) return false;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return true;
+  const legacyTournamentId = String((data as { tournamentId?: unknown }).tournamentId || "");
+  return !legacyTournamentId || legacyTournamentId === tournamentId;
+}
+
 async function migrateLegacySharedState(tournamentId: string): Promise<void> {
   const client = supabase;
   if (!client || !tournamentId || migratedSharedTournamentId === tournamentId) return;
@@ -31,11 +38,8 @@ async function migrateLegacySharedState(tournamentId: string): Promise<void> {
     const existing = new Set((scopedRows || []).map((row: any) => String(row.state_key)));
     const pending = (legacyRows || []).filter((row: any) => {
       if (existing.has(`${row.state_key}_${tournamentId}`)) return false;
-      const legacyTournamentId = row.data && typeof row.data === "object" && !Array.isArray(row.data)
-        ? String(row.data.tournamentId || "")
-        : "";
       // Never migrate an explicitly scoped legacy record into a different tournament.
-      return !legacyTournamentId || legacyTournamentId === tournamentId;
+      return shouldMigrateLegacySharedState(row.data, tournamentId);
     });
     const updatedAt = new Date().toISOString();
     const writes = await Promise.all(pending.map((row: any) => {
