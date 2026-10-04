@@ -1,0 +1,41 @@
+name: Main Integrity Check
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: main-integrity-check
+  cancel-in-progress: true
+
+jobs:
+  validate-main:
+    name: Validar estado integrado de main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código de main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm install
+
+      - name: Ejecutar pruebas unitarias y auditoría
+        run: npm test
+
+      - name: Construir aplicación
+        run: npm run build
+
+      - name: Instalar navegador para pruebas E2E
+        run: npx playwright install --with-deps chromium
+
+      - name: Probar circuitos principales en navegador
+        run: npm run test:e2e
