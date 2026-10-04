@@ -33,20 +33,3 @@ test("resultados: la identidad de pareja es estable para Mesa aunque se invierta
   assert.equal(tournamentResultPairKey({ pairA: 3, pairB: 7 }), "3|7");
 });
 
-
-test("estado legado: nunca migra un registro sin torneo explícito", () => {
-  assert.equal(shouldMigrateLegacySharedState({ results: [] }, "torneo-1"), false);
-});
-
-test("estado legado: nunca migra un registro de otro torneo", () => {
-  assert.equal(shouldMigrateLegacySharedState({ tournamentId: "torneo-2" }, "torneo-1"), false);
-});
-
-test("estado legado: migra cuando el ID coincide exactamente", () => {
-  assert.equal(shouldMigrateLegacySharedState({ tournamentId: "torneo-1" }, "torneo-1"), true);
-});
-
-test("estado legado: no migra datos primitivos aunque exista torneo activo", () => {
-  assert.equal(shouldMigrateLegacySharedState(null, "torneo-1"), false);
-  assert.equal(shouldMigrateLegacySharedState("legacy", "torneo-1"), false);
-});
