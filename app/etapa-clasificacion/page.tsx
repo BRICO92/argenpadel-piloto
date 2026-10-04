@@ -69,7 +69,7 @@ export default function EtapaClasificacion(){
    if(supabase){
     const writes=await Promise.all([
      supabase.from("app_shared_state").upsert({state_key:tournamentSharedKey("pilot_results",activeTournamentId),data:{tournamentId:activeTournamentId||undefined,results:allResults,padeliq:iq},updated_at:updatedAt},{onConflict:"state_key"}),
-     supabase.from("app_shared_state").upsert({state_key:tournamentSharedKey("pilot_padeliq"),data:iq,updated_at:updatedAt},{onConflict:"state_key"}),
+     supabase.from("app_shared_state").upsert({state_key:tournamentSharedKey("pilot_padeliq",activeTournamentId),data:iq,updated_at:updatedAt},{onConflict:"state_key"}),
      supabase.from("app_shared_state").upsert({state_key:tournamentSharedKey("pilot_schedule",activeTournamentId),data:{matches:nextSchedule},updated_at:updatedAt},{onConflict:"state_key"}),
      supabase.from("app_shared_state").upsert({state_key:tournamentSharedKey("pilot_tournament_state",activeTournamentId),data:nextTournamentState,updated_at:updatedAt},{onConflict:"state_key"})
     ]);
