@@ -19,7 +19,12 @@ export function auditTournamentData(input) {
     const snapshot = tournament.snapshot || {};
     const state = snapshot.pilot_tournament_state || tournament.state || null;
     const checkScope = (label, value) => {
-      if (value?.tournamentId != null && String(value.tournamentId) !== id)
+      if (!value || typeof value !== "object" || Array.isArray(value)) return;
+      if (value.tournamentId == null || String(value.tournamentId).trim() === "") {
+        add("error", "UNSCOPED_TOURNAMENT_STATE", id, label + " no tiene tournamentId explícito.");
+        return;
+      }
+      if (String(value.tournamentId) !== id)
         add("error", "CROSS_TOURNAMENT_STATE", id, label + " pertenece al torneo " + value.tournamentId + ".");
     };
     checkScope("Estado principal", state);
@@ -34,7 +39,9 @@ export function auditTournamentData(input) {
       const matchId = String(match?.id ?? "");
       if (matchId && matchIds.has(matchId)) add("error", "DUPLICATE_MATCH_ID", id, "La programación repite el partido " + matchId + ".");
       if (matchId) matchIds.add(matchId);
-      if (match?.tournamentId != null && String(match.tournamentId) !== id)
+      if (match?.tournamentId == null || String(match.tournamentId).trim() === "")
+        add("error", "UNSCOPED_TOURNAMENT_STATE", id, "El partido " + matchId + " no tiene tournamentId explícito.");
+      else if (String(match.tournamentId) !== id)
         add("error", "CROSS_TOURNAMENT_MATCH", id, "El partido " + matchId + " está asignado al torneo " + match.tournamentId + ".");
       if (match?.aId != null && match?.bId != null && String(match.aId) === String(match.bId))
         add("error", "SAME_PAIR_MATCHUP", id, "El partido " + matchId + " enfrenta a la misma pareja.");

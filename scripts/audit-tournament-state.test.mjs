@@ -15,7 +15,7 @@ test("detecta estado y partidos cruzados, IDs duplicados y pareja contra sí mis
   const result = auditTournamentData({ tournaments: [
     { id: "uno", state: { tournamentId: "dos" }, schedule: [
       { id: 7, tournamentId: "dos", aId: 1, bId: 1 },
-      { id: 7, aId: 2, bId: 3 }
+      { id: 7, tournamentId: "uno", aId: 2, bId: 3 }
     ]}
   ]});
   assert.equal(result.ok, false);
@@ -30,4 +30,21 @@ test("detecta ganador que no pertenece al cruce", () => {
   ]});
   assert.equal(result.ok, false);
   assert.equal(result.issues[0].code, "INVALID_KNOCKOUT_WINNER");
+});
+
+
+test("detecta estado de torneo sin tournamentId explícito", () => {
+  const result = auditTournamentData({ tournaments: [
+    { id: "uno", state: { phase: "EN_CURSO" }, schedule: [{ id: 1, tournamentId: "uno", aId: 1, bId: 2 }] }
+  ]});
+  assert.equal(result.ok, false);
+  assert.equal(result.issues[0].code, "UNSCOPED_TOURNAMENT_STATE");
+});
+
+test("detecta programación sin tournamentId explícito", () => {
+  const result = auditTournamentData({ tournaments: [
+    { id: "uno", state: { tournamentId: "uno" }, schedule: [{ id: 1, aId: 1, bId: 2 }] }
+  ]});
+  assert.equal(result.ok, false);
+  assert.equal(result.issues[0].code, "UNSCOPED_TOURNAMENT_STATE");
 });
