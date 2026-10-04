@@ -31,3 +31,20 @@ test("detecta ganador que no pertenece al cruce", () => {
   assert.equal(result.ok, false);
   assert.equal(result.issues[0].code, "INVALID_KNOCKOUT_WINNER");
 });
+
+
+test("detecta estado de torneo sin tournamentId explícito", () => {
+  const result = auditTournamentData({ tournaments: [
+    { id: "uno", state: { phase: "EN_CURSO" }, schedule: [{ id: 1, tournamentId: "uno", aId: 1, bId: 2 }] }
+  ]});
+  assert.equal(result.ok, false);
+  assert.equal(result.issues[0].code, "UNSCOPED_TOURNAMENT_STATE");
+});
+
+test("detecta programación sin tournamentId explícito", () => {
+  const result = auditTournamentData({ tournaments: [
+    { id: "uno", state: { tournamentId: "uno" }, schedule: [{ id: 1, aId: 1, bId: 2 }] }
+  ]});
+  assert.equal(result.ok, false);
+  assert.equal(result.issues[0].code, "UNSCOPED_TOURNAMENT_STATE");
+});
