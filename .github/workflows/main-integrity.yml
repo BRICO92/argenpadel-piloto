@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
   workflow_dispatch:
 
 concurrency:
@@ -13,12 +18,13 @@ concurrency:
 jobs:
   validate-main:
     name: Validar estado integrado de main
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar código de main
+      - name: Descargar código integrado
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || 'main' }}
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
