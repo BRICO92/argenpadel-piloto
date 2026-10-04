@@ -46,3 +46,22 @@ test("claves locales legítimas siguen siendo globales", async () => {
   const { buildTournamentLocalKey } = await import("../lib/tournament-state-guards.ts");
   assert.equal(buildTournamentLocalKey("argenpadel-pilot-config", ""), "argenpadel-pilot-config");
 });
+
+
+test("getActiveTournamentId no conserva una caché vieja contra la configuración local", async () => {
+  const previousWindow = globalThis.window;
+  const previousLocalStorage = globalThis.localStorage;
+  const store = new Map([["argenpadel-pilot-config", JSON.stringify({ id: "torneo-2" })]]);
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, String(value)),
+  };
+  try {
+    const { getActiveTournamentId } = await import("../lib/tournament-state.ts?cache=offline-guard");
+    assert.equal(getActiveTournamentId(), "torneo-2");
+  } finally {
+    globalThis.window = previousWindow;
+    globalThis.localStorage = previousLocalStorage;
+  }
+});
