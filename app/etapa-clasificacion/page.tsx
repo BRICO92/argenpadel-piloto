@@ -30,6 +30,8 @@ export default function EtapaClasificacion(){
   let fixture:SavedFixture|undefined;
   let schedule:any[]=[];
   let existingResults:SavedResult[]=[];
+  const activeTournamentId=await resolveActiveTournamentId();
+  if(!activeTournamentId){window.alert("No hay un torneo activo válido.");return;}
   try {
    if(supabase){
     const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
