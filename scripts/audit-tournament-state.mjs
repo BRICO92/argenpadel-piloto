@@ -19,7 +19,12 @@ export function auditTournamentData(input) {
     const snapshot = tournament.snapshot || {};
     const state = snapshot.pilot_tournament_state || tournament.state || null;
     const checkScope = (label, value) => {
-      if (value?.tournamentId != null && String(value.tournamentId) !== id)
+      if (!value || typeof value !== "object" || Array.isArray(value)) return;
+      if (value.tournamentId == null || String(value.tournamentId).trim() === "") {
+        add("error", "UNSCOPED_TOURNAMENT_STATE", id, label + " no tiene tournamentId explícito.");
+        return;
+      }
+      if (String(value.tournamentId) !== id)
         add("error", "CROSS_TOURNAMENT_STATE", id, label + " pertenece al torneo " + value.tournamentId + ".");
     };
     checkScope("Estado principal", state);
