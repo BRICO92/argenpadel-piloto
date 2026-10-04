@@ -65,7 +65,7 @@ test("cerrar clasificación entrega sus resultados al cuadro sin perder el estad
   )).toBe(true);
 
   await page.goto("/cuadro");
-  await expect(page.getByText("Cuadro final")).toBeVisible();
+  await expect(page.getByRole("link", { name: "6. Cuadro final" })).toBeVisible();
   await expect(page.locator("#match-0-0")).toBeVisible();
   await expect(page.locator("#match-0-1")).toBeVisible();
 
