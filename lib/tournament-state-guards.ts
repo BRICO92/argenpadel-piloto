@@ -8,3 +8,12 @@ export function shouldMigrateLegacySharedState(data: unknown, tournamentId: stri
   const legacyTournamentId = String((data as { tournamentId?: unknown }).tournamentId || "");
   return legacyTournamentId === tournamentId;
 }
+
+
+const TOURNAMENT_SHARED_BASES = new Set(["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq","pilot_pairs"]);
+
+export function buildTournamentSharedKey(base: string, tournamentId: string): string {
+  if (!TOURNAMENT_SHARED_BASES.has(base)) return base;
+  if (!tournamentId) throw new Error("No se puede generar una clave global de torneo sin tournamentId");
+  return base + "_" + tournamentId;
+}
