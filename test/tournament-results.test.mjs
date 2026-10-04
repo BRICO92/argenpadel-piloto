@@ -32,3 +32,11 @@ test("resultados: la identidad de pareja es estable para Mesa aunque se invierta
   assert.equal(tournamentResultPairKey({ pairA: 7, pairB: 3 }), "3|7");
   assert.equal(tournamentResultPairKey({ pairA: 3, pairB: 7 }), "3|7");
 });
+
+import { shouldMigrateLegacySharedRecord } from "../lib/tournament-state.ts";
+
+test("estado: nunca migra un registro legacy sin torneo explícito", () => {
+  assert.equal(shouldMigrateLegacySharedRecord({ scoreA: 6, scoreB: 3 }, "torneo-actual"), false);
+  assert.equal(shouldMigrateLegacySharedRecord({ tournamentId: "otro-torneo" }, "torneo-actual"), false);
+  assert.equal(shouldMigrateLegacySharedRecord({ tournamentId: "torneo-actual" }, "torneo-actual"), true);
+});
