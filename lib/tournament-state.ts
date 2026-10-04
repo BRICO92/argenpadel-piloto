@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { shouldMigrateLegacySharedRecord } from "./tournament-state-guards";
 
 let resolvedActiveTournamentId = "";
 let migratedSharedTournamentId = "";
@@ -13,22 +14,6 @@ const legacySharedKeys = [
   "pilot_padeliq",
   "pilot_pairs"
 ];
-
-/**
- * A legacy shared row is safe to migrate only when it explicitly identifies
- * the same tournament that is currently active. An unscoped legacy row is
- * ambiguous once multiple tournaments exist and must never be copied into
- * another tournament by inference.
- */
-export function shouldMigrateLegacySharedRecord(
-  data: unknown,
-  tournamentId: string,
-): boolean {
-  if (!tournamentId || !data || typeof data !== "object" || Array.isArray(data)) {
-    return false;
-  }
-  return String((data as { tournamentId?: unknown }).tournamentId || "") === tournamentId;
-}
 
 async function migrateLegacySharedState(tournamentId: string): Promise<void> {
   const client = supabase;
