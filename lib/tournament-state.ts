@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { buildTournamentSharedKey, shouldMigrateLegacySharedState } from "./tournament-state-guards";
+import { buildTournamentLocalKey, buildTournamentSharedKey, shouldMigrateLegacySharedState } from "./tournament-state-guards";
 
 let resolvedActiveTournamentId = "";
 let migratedSharedTournamentId = "";
@@ -104,7 +104,7 @@ export function tournamentSharedKey(base: string, tournamentId = getActiveTourna
 }
 
 export function tournamentLocalKey(base: string, tournamentId = getActiveTournamentId()): string {
-  return tournamentId ? `${base}-${tournamentId}` : base;
+  return buildTournamentLocalKey(base, tournamentId);
 }
 
 export async function resolveActiveTournamentId(): Promise<string> {
