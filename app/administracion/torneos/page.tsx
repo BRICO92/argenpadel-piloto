@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { assertSafeSharedStateKey } from "../../../lib/tournament-state-guards";
 import {useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Plus,PlayCircle,RefreshCw,CheckCircle2} from "lucide-react";
 import {supabase} from "../../../lib/supabase";
@@ -9,7 +10,7 @@ const registryKey="pilot_tournament_list";
 const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq"];
 const localKeys:Record<string,string>={pilot_fixture:"argenpadel-piloto-fixture",pilot_results:"argenpadel-piloto-results",pilot_schedule:"argenpadel-piloto-schedule",pilot_tournament_state:"argenpadel-piloto-tournament-state",pilot_knockout:"argenpadel-piloto-knockout",pilot_padeliq:"argenpadel-piloto-padeliq"};
 const local=(k:string)=>{try{const s=localStorage.getItem(k);return s?JSON.parse(s):null}catch{return null}};
-const upsertShared=async(state_key:string,data:any)=>{if(!supabase)return;const {error}=await supabase.from("app_shared_state").upsert({state_key,data,updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;};
+const upsertShared=async(state_key:string,data:any)=>{assertSafeSharedStateKey(state_key);if(!supabase)return;const {error}=await supabase.from("app_shared_state").upsert({state_key,data,updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;};
 const tournamentIdOf=(c:any)=>String(c?.id||c?.createdAt||"");
 const nameOf=(c:any)=>c?.tournamentName||c?.name||[c?.clubName||"Torneo",c?.type,c?.category||(c?.suma?"SUMA "+c.suma:"")].filter(Boolean).join(" · ");
 export default function TorneosAdmin(){
