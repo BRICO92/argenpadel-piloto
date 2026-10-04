@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import styles from "./cuadro.module.css";
 import TournamentFlow from "../components/TournamentFlow";
 import { supabase } from "../../lib/supabase";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { getActiveTournamentId, resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 import { buildPadelIQState, buildIndividualPadelIQState, type PadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
 import { mergeTournamentResults, tournamentResultKey } from "../../lib/tournament-results";
@@ -18,8 +18,7 @@ const fallback:Player[]=[
 {id:1,name:"Juan Pérez / Pedro Gómez",level:"6ta",rating:1542,wins:6,points:96},{id:2,name:"Carlos Díaz / Martín López",level:"6ta",rating:1518,wins:5,points:88},{id:3,name:"Nicolás Ruiz / Lucas Fernández",level:"6ta",rating:1498,wins:5,points:83},{id:4,name:"Tomás Silva / Santiago Torres",level:"6ta",rating:1487,wins:4,points:76},{id:5,name:"Agustín Sosa / Federico Benítez",level:"6ta",rating:1479,wins:4,points:70},{id:6,name:"Matías Acosta / Gonzalo Peralta",level:"6ta",rating:1465,wins:3,points:63},{id:7,name:"Franco Molina / Ezequiel Ríos",level:"6ta",rating:1458,wins:2,points:54},{id:8,name:"Ramiro Castro / Sebastián Vidal",level:"6ta",rating:1441,wins:1,points:46}];
 const roundNames=(size:number)=>size>=32?["Dieciseisavos de final","Octavos de final","Cuartos de final","Semifinales","Final"]:size===16?["Octavos de final","Cuartos de final","Semifinales","Final"]:size===8?["Cuartos de final","Semifinales","Final"]:size===4?["Semifinales","Final"]:["Final"];
 const seedPattern=(size:number)=>size===4?[[1,4],[2,3]]:size===8?[[1,8],[4,5],[2,7],[3,6]]:[[1,16],[8,9],[4,13],[5,12],[2,15],[7,10],[3,14],[6,11]];
-const getActiveTournamentId=()=>{const cfg=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");return String(cfg.id||cfg.createdAt||"");};
-const getKnockoutStorageKey=()=>{const cfg=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");return `argenpadel-piloto-knockout-${String(cfg.id||cfg.createdAt||cfg.name||"active")}`;};
+const getKnockoutStorageKey=()=>tournamentLocalKey("argenpadel-piloto-knockout");
 // Cuadro final: soporte de super tie-break 6-6 y corrección de JSX
 export default function Cuadro(){
  const [players,setPlayers]=useState<Player[]>([]);const [size,setSize]=useState(4);const [results,setResults]=useState<SavedResult[]>([]);const [scores,setScores]=useState<Record<string,[number,number]>>({});const [tiebreaks,setTiebreaks]=useState<Record<string,[number,number]>>({});const [saved,setSaved]=useState<Record<string,number>>({});const [rounds,setRounds]=useState<Match[][]>([]);const [editing,setEditing]=useState<Record<string,boolean>>({});const [closed,setClosed]=useState(false);const [champion,setChampion]=useState<Player|null>(null);const [padelIQ,setPadelIQ]=useState<PadelIQState>({});const [padelIQIndividual,setPadelIQIndividual]=useState<PadelIQState>({});const [classificationComplete,setClassificationComplete]=useState(false);
