@@ -29,7 +29,7 @@ export default function Americano(){
  const estimatedMinutes=useMemo(()=>((pairCount*(pairCount-1))/2)*Number(duration),[pairCount,duration]);
  const saveDuration=(value:string)=>{setDuration(value);try{const c=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");localStorage.setItem("argenpadel-pilot-config",JSON.stringify({...c,americanoDuration:value}))}catch{}};
  const start=async()=>{if(pairs.length!==pairCount){window.alert("Primero completá las inscripciones y formá todas las parejas en el paso anterior.");return;}const fixture=makeFixture(pairCount);const now=new Date().toISOString();const cfg=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");
- const tournamentKey=String(cfg.id||cfg.createdAt||"");if(!tournamentKey){window.alert("No hay un torneo activo válido para iniciar.");return;}const tournamentState={tournamentId:tournamentKey,version:1,tournament:cfg,phase:"CLASIFICACION",fixture:{tournamentId:tournamentKey,duration,pairs,rounds:fixture,createdAt:now},results:[],schedule:[],knockout:null,updatedAt:now};
+ const tournamentKey=await resolveActiveTournamentId();if(!tournamentKey){window.alert("No hay un torneo activo válido para iniciar.");return;}const tournamentState={tournamentId:tournamentKey,version:1,tournament:cfg,phase:"CLASIFICACION",fixture:{tournamentId:tournamentKey,duration,pairs,rounds:fixture,createdAt:now},results:[],schedule:[],knockout:null,updatedAt:now};
  localStorage.setItem(tournamentLocalKey("argenpadel-piloto-fixture"),JSON.stringify({duration,pairs,rounds:fixture,createdAt:now}));
  localStorage.setItem(tournamentLocalKey("argenpadel-piloto-results"),"[]");
  localStorage.setItem(tournamentLocalKey("argenpadel-piloto-tournament-state"),JSON.stringify(tournamentState));
