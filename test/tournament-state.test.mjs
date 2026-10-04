@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldMigrateLegacySharedState } from "../lib/tournament-state.ts";
+import { shouldMigrateLegacySharedState } from "../lib/tournament-state-guards.ts";
 
 test("estado legado: permite migrar un registro sin torneo explícito al torneo activo", () => {
   assert.equal(shouldMigrateLegacySharedState({ results: [] }, "torneo-1"), true);
