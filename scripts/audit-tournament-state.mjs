@@ -39,7 +39,9 @@ export function auditTournamentData(input) {
       const matchId = String(match?.id ?? "");
       if (matchId && matchIds.has(matchId)) add("error", "DUPLICATE_MATCH_ID", id, "La programación repite el partido " + matchId + ".");
       if (matchId) matchIds.add(matchId);
-      if (match?.tournamentId != null && String(match.tournamentId) !== id)
+      if (match?.tournamentId == null || String(match.tournamentId).trim() === "")
+        add("error", "UNSCOPED_TOURNAMENT_STATE", id, "El partido " + matchId + " no tiene tournamentId explícito.");
+      else if (String(match.tournamentId) !== id)
         add("error", "CROSS_TOURNAMENT_MATCH", id, "El partido " + matchId + " está asignado al torneo " + match.tournamentId + ".");
       if (match?.aId != null && match?.bId != null && String(match.aId) === String(match.bId))
         add("error", "SAME_PAIR_MATCHUP", id, "El partido " + matchId + " enfrenta a la misma pareja.");
