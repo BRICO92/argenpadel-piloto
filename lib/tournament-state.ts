@@ -96,7 +96,9 @@ export function getActiveTournamentId(): string {
   if (localId && (!resolvedActiveTournamentId || resolvedActiveTournamentId === localId)) {
     migrateLegacyLocalState(localId);
   }
-  return resolvedActiveTournamentId || localId;
+  return resolvedActiveTournamentId && (!localId || resolvedActiveTournamentId === localId)
+    ? resolvedActiveTournamentId
+    : localId;
 }
 
 export function tournamentSharedKey(base: string, tournamentId = getActiveTournamentId()): string {
