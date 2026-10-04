@@ -15,7 +15,7 @@ test("detecta estado y partidos cruzados, IDs duplicados y pareja contra sí mis
   const result = auditTournamentData({ tournaments: [
     { id: "uno", state: { tournamentId: "dos" }, schedule: [
       { id: 7, tournamentId: "dos", aId: 1, bId: 1 },
-      { id: 7, aId: 2, bId: 3 }
+      { id: 7, tournamentId: "uno", aId: 2, bId: 3 }
     ]}
   ]});
   assert.equal(result.ok, false);
