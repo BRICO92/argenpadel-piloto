@@ -34,3 +34,8 @@ export function buildTournamentLocalKey(base: string, tournamentId: string): str
   if (!tournamentId) throw new Error("No se puede generar una clave local de torneo sin tournamentId");
   return base + "-" + tournamentId;
 }
+
+
+export function chooseActiveTournamentId(resolvedId: string, localId: string): string {
+  return resolvedId && (!localId || resolvedId === localId) ? resolvedId : localId;
+}
