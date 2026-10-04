@@ -17,3 +17,20 @@ export function buildTournamentSharedKey(base: string, tournamentId: string): st
   if (!tournamentId) throw new Error("No se puede generar una clave global de torneo sin tournamentId");
   return base + "_" + tournamentId;
 }
+
+
+const TOURNAMENT_LOCAL_BASES = new Set([
+  "argenpadel-piloto-fixture",
+  "argenpadel-piloto-results",
+  "argenpadel-piloto-schedule",
+  "argenpadel-piloto-tournament-state",
+  "argenpadel-piloto-knockout",
+  "argenpadel-piloto-padeliq",
+  "argenpadel-piloto-pairs",
+]);
+
+export function buildTournamentLocalKey(base: string, tournamentId: string): string {
+  if (!TOURNAMENT_LOCAL_BASES.has(base)) return base;
+  if (!tournamentId) throw new Error("No se puede generar una clave local de torneo sin tournamentId");
+  return base + "-" + tournamentId;
+}
