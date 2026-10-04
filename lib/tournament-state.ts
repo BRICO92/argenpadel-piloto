@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { buildTournamentLocalKey, buildTournamentSharedKey, shouldMigrateLegacySharedState } from "./tournament-state-guards";
+import { buildTournamentLocalKey, buildTournamentSharedKey, chooseActiveTournamentId, shouldMigrateLegacySharedState } from "./tournament-state-guards";
 
 let resolvedActiveTournamentId = "";
 let migratedSharedTournamentId = "";
@@ -96,9 +96,7 @@ export function getActiveTournamentId(): string {
   if (localId && (!resolvedActiveTournamentId || resolvedActiveTournamentId === localId)) {
     migrateLegacyLocalState(localId);
   }
-  return resolvedActiveTournamentId && (!localId || resolvedActiveTournamentId === localId)
-    ? resolvedActiveTournamentId
-    : localId;
+  return chooseActiveTournamentId(resolvedActiveTournamentId, localId);
 }
 
 export function tournamentSharedKey(base: string, tournamentId = getActiveTournamentId()): string {
