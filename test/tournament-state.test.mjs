@@ -34,3 +34,15 @@ test("claves globales legítimas siguen siendo globales", async () => {
   const { buildTournamentSharedKey } = await import("../lib/tournament-state-guards.ts");
   assert.equal(buildTournamentSharedKey("active_tournament", ""), "active_tournament");
 });
+
+
+test("claves locales de torneo: nunca crea una clave global sin ID", async () => {
+  const { buildTournamentLocalKey } = await import("../lib/tournament-state-guards.ts");
+  assert.equal(buildTournamentLocalKey("argenpadel-piloto-results", "torneo-1"), "argenpadel-piloto-results-torneo-1");
+  assert.throws(() => buildTournamentLocalKey("argenpadel-piloto-results", ""), /tournamentId/);
+});
+
+test("claves locales legítimas siguen siendo globales", async () => {
+  const { buildTournamentLocalKey } = await import("../lib/tournament-state-guards.ts");
+  assert.equal(buildTournamentLocalKey("argenpadel-pilot-config", ""), "argenpadel-pilot-config");
+});
