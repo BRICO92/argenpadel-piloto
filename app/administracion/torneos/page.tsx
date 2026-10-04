@@ -4,7 +4,7 @@ import { assertSafeSharedStateKey } from "../../../lib/tournament-state-guards";
 import {useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Plus,PlayCircle,RefreshCw,CheckCircle2} from "lucide-react";
 import {supabase} from "../../../lib/supabase";
-import {resolveActiveTournamentId} from "../../../lib/tournament-state";
+import {resolveActiveTournamentId,tournamentLocalKey,tournamentSharedKey} from "../../../lib/tournament-state";
 type T={id:string;name:string;type:string;category?:string|null;gender?:string;phase?:string;createdAt?:string;courts?:number;config:any;snapshot?:Record<string,any>};
 const registryKey="pilot_tournament_list";
 const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq"];
