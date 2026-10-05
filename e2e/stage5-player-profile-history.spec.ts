@@ -6,7 +6,8 @@ test("el perfil de jugador resuelve el ID real y consume el archivo histórico",
     const fixture = {
       tournamentId: id,
       pairs: [
-        { id: 1, a: 101, b: 102, name: "Jugador Uno / Jugador Dos" }
+        { id: 1, a: 101, b: 102, name: "Jugador Uno / Jugador Dos" },
+        { id: 2, a: 201, b: 202, name: "Rival Uno / Rival Dos" }
       ]
     };
     const result = {
