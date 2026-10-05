@@ -19,11 +19,24 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();state=data?.data||null}
    if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));state=raw?JSON.parse(raw):null}
    const resolvedParams=await params;
-   const memberPlayerId=Number(String(resolvedParams.id));
-   if(!Number.isFinite(memberPlayerId))return;
-   const pair=state?.fixture?.pairs?.find((x:any)=>Number(x.a)===memberPlayerId||Number(x.b)===memberPlayerId);
-   if(!pair)return;
-   const memberIndex=Number(pair.a)===memberPlayerId?0:1;
+   const rawPlayerRoute=String(resolvedParams.id);
+   const legacyParts=rawPlayerRoute.split("-");
+   let memberPlayerId=Number(rawPlayerRoute);
+   let pair:any=null;
+   let memberIndex=0;
+   if(legacyParts.length===2){
+     const legacyPairId=Number(legacyParts[0]);
+     const legacyMemberIndex=Number(legacyParts[1]);
+     if(Number.isFinite(legacyPairId)&&Number.isFinite(legacyMemberIndex)){
+       pair=state?.fixture?.pairs?.find((x:any)=>Number(x.id)===legacyPairId);
+       memberIndex=legacyMemberIndex===1?1:0;
+       memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
+     }
+   }else if(Number.isFinite(memberPlayerId)){
+     pair=state?.fixture?.pairs?.find((x:any)=>Number(x.a)===memberPlayerId||Number(x.b)===memberPlayerId);
+     memberIndex=Number(pair?.a)===memberPlayerId?0:1;
+   }
+   if(!pair||!Number.isFinite(memberPlayerId))return;
    const pairId=Number(pair.id);
    const members=String(pair.name||"").split("/").map((x:string)=>x.trim()).filter(Boolean);
    const name=members[memberIndex]||"Jugador";
