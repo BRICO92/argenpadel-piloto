@@ -17,11 +17,11 @@ export default function Vinculacion(){
  const [expanded,setExpanded]=useState<number|null>(null);
  const [query,setQuery]=useState(""); const [playerSearchMode,setPlayerSearchMode]=useState<"list"|"search">("list");
  const [paid,setPaid]=useState<number[]>([]); const [pairsLoaded,setPairsLoaded]=useState(false); const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>("EFECTIVO"); const [pairColors,setPairColors]=useState<Record<number,{local:KitColor;visitante:KitColor}>>({});
- const config=useMemo(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}")}catch{return {}}},[]);
+ const [config,setConfig]=useState<Record<string,any>>({});
  const [tournamentId,setTournamentId]=useState("");
- useEffect(()=>{void resolveActiveTournamentId().then(setTournamentId)},[]);
+ useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-pilot-config");setConfig(raw?JSON.parse(raw):{})}catch{setConfig({})} void resolveActiveTournamentId().then(setTournamentId)},[]);
  const pairsStateKey=tournamentId?tournamentSharedKey("pilot_pairs",tournamentId):""; const pairsLocalKey=tournamentId?tournamentLocalKey("argenpadel-piloto-pairs",tournamentId):"";
- const syncState=async(key:string,data:unknown)=>{if(supabase){await supabase.from("app_shared_state").upsert({state_key:key,data,updated_at:new Date().toISOString()},{onConflict:"state_key"});}}; const sumaTarget=Number(config.suma)||null; const isSuma=config.type==="SUMA"; const [pairCount]=useState(()=>{try{const raw=localStorage.getItem("argenpadel-pilot-config");const n=raw?Number(JSON.parse(raw)?.pairCount):8;return [4,8,16].includes(n)?n:8}catch{return 8}});
+ const syncState=async(key:string,data:unknown)=>{if(supabase){await supabase.from("app_shared_state").upsert({state_key:key,data,updated_at:new Date().toISOString()},{onConflict:"state_key"});}}; const sumaTarget=Number(config.suma)||null; const isSuma=config.type==="SUMA"; const [pairCount,setPairCount]=useState(8); useEffect(()=>{const n=Number(config.pairCount);setPairCount([4,8,16].includes(n)?n:8)},[config.pairCount]);
  const playerCapacity=pairCount*2;
  const usedIds=pairs.flat();
  const filteredPlayers=useMemo(()=>{const list=playerSearchMode==="search"?players.filter(p=>p.name.toLowerCase().includes(query.trim().toLowerCase())):players;return [...list].sort((a,b)=>a.name.localeCompare(b.name,"es"));},[players,playerSearchMode,query]);
