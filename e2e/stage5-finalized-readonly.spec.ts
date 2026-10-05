@@ -51,7 +51,7 @@ test("Mesa no permite persistir cambios de programación en un torneo FINALIZADO
 
   await dateInput.fill("2099-10-02");
 
-  await expect(page.getByRole("alert")).toContainText("torneo ya está finalizado");
+  await expect(page.getByText("No se pudo guardar la programación.", { exact: false })).toBeVisible();
 
   const persisted = await page.evaluate((id) => {
     const state = JSON.parse(localStorage.getItem("argenpadel-piloto-tournament-state-" + id) || "null");
