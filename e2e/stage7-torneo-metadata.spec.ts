@@ -31,7 +31,6 @@ test("Torneo muestra el nombre y metadatos de la configuración activa aunque el
 
   await expect(page.getByRole("heading", { name: /Americano Primavera E2E/ })).toBeVisible();
   await expect(page.getByText("Club E2E", { exact: true })).toBeVisible();
-  await expect(page.getByText("MASCULINO", { exact: true })).toBeVisible();
-  await expect(page.getByText("6ta", { exact: true })).toBeVisible();
-  await expect(page.getByText("30 min", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("6ta · MASCULINO", { exact: true })).toBeVisible();
+    await expect(page.getByText("30 min", { exact: true }).first()).toBeVisible();
 });
