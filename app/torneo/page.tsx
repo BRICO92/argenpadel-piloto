@@ -36,6 +36,11 @@ export default function TorneoCentral() {
     const hydrate = async () => {
       try {
         const activeTournamentId = await resolveActiveTournamentId();
+        let config:any = null;
+        try {
+          const rawConfig = localStorage.getItem("argenpadel-pilot-config");
+          config = rawConfig ? JSON.parse(rawConfig) : null;
+        } catch {}
         let state:any = null;
         if (supabase) {
           const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
@@ -46,7 +51,17 @@ export default function TorneoCentral() {
           state = raw ? JSON.parse(raw) : null;
         }
         if (!state || cancelled) return;
-        if (state.tournament) setLiveTournament(state.tournament);
+        const tournamentMeta = state.tournament || (config ? {
+          id: activeTournamentId,
+          name: config.tournamentName || config.name || "Torneo ARGENPADEL",
+          club: config.clubName,
+          type: config.type,
+          category: config.category,
+          gender: config.gender,
+          duration: config.americanoDuration ? `${config.americanoDuration} min` : undefined,
+          status: state.phase === "FINALIZADO" ? "FINALIZADO" : undefined,
+        } : null);
+        if (tournamentMeta) setLiveTournament(tournamentMeta);
         const fixturePairs = state.fixture?.pairs || [];
         const results = Array.isArray(state.results) ? state.results : [];
         setLiveResults(results.filter((r:any) => r.status === "FINALIZADO").slice().sort((a:any,b:any) => Number(b.id||0)-Number(a.id||0)).slice(0,6));
