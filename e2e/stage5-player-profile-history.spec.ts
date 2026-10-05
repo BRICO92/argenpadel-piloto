@@ -51,7 +51,7 @@ test("el perfil de jugador resuelve el ID real y consume el archivo histórico",
 
   await expect(page.getByRole("heading", { name: "Jugador Uno" })).toBeVisible();
   await expect(page.getByText("Torneo Histórico E2E", { exact: true })).toBeVisible();
-  await expect(page.getByText("1 victorias · 0 derrotas", { exact: true })).toBeVisible();
+  await expect(page.locator("#torneos").getByText("1 victorias · 0 derrotas", { exact: true })).toBeVisible();
 
   await page.goto("/jugadores/102");
 
