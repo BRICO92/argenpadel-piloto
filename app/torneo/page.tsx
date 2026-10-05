@@ -202,6 +202,7 @@ export default function TorneoCentral() {
           <div className={styles.meta}>
             <span><CalendarDays size={15} /> {liveTournament?.date || "Fecha del torneo pendiente"}</span>
             <span><MapPin size={15} /> {liveTournament?.club || "Club Central"}{liveTournament?.city ? ` · ${liveTournament.city}` : ""}</span>
+            {(liveTournament?.category || liveTournament?.gender) && <span><Users size={15} /> {[liveTournament?.category, liveTournament?.gender].filter(Boolean).join(" · ")}</span>}
             <span className={styles.status}><Radio size={14} /> {liveKnockout?.closed || liveChampion ? "FINALIZADO" : (liveTournament?.status || "CARGANDO")}</span>
           </div>
         </div>
