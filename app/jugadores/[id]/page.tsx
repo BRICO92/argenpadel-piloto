@@ -19,11 +19,14 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();state=data?.data||null}
    if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));state=raw?JSON.parse(raw):null}
    const resolvedParams=await params;
-   const parts=String(resolvedParams.id).split("-"); const pairId=Number(parts[0]); const memberIndex=Number(parts[1]||0);
-   const pair=state?.fixture?.pairs?.find((x:any)=>Number(x.id)===pairId);
+   const memberPlayerId=Number(String(resolvedParams.id));
+   if(!Number.isFinite(memberPlayerId))return;
+   const pair=state?.fixture?.pairs?.find((x:any)=>Number(x.a)===memberPlayerId||Number(x.b)===memberPlayerId);
    if(!pair)return;
+   const memberIndex=Number(pair.a)===memberPlayerId?0:1;
+   const pairId=Number(pair.id);
    const members=String(pair.name||"").split("/").map((x:string)=>x.trim()).filter(Boolean);
-   const name=members[memberIndex]||members[0]||"Jugador";
+   const name=members[memberIndex]||"Jugador";
    const results=Array.isArray(state?.results)?state.results.filter((r:any)=>r.status==="FINALIZADO"):[];
    const played=results.filter((r:any)=>Number(r.pairA)===pairId||Number(r.pairB)===pairId);
    const won=(r:any)=>{if(Number(r.scoreA)!==Number(r.scoreB))return Number(r.pairA)===pairId?Number(r.scoreA)>Number(r.scoreB):Number(r.scoreB)>Number(r.scoreA);if(Number(r.scoreA)===6&&Number(r.scoreB)===6&&r.tbA!==undefined&&r.tbB!==undefined)return Number(r.pairA)===pairId?Number(r.tbA)>Number(r.tbB):Number(r.tbB)>Number(r.tbA);return false;};
@@ -36,7 +39,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const calculatedIndividualIQ=buildIndividualPadelIQState(individualIds,individualPairs,results);
    const persistedIndividualIQ=state?.padelIQIndividual&&typeof state.padelIQIndividual==="object"?state.padelIQIndividual:null;
    const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
-   const memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
+
    let localArchives:any[]=[];
    localArchives.push(...parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history")));
    try{
