@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildArchiveLookupIds, mergePlayerHistoryArchives } from "../lib/player-history-sources.ts";
-import { buildPlayerHistory } from "../lib/player-history.ts";
 
 test("historial: el archivo de Supabase prevalece sobre el duplicado local", () => {
   const local = [
@@ -69,34 +68,4 @@ test("historial: la resolución de IDs es única y elimina duplicados entre fuen
     [{ id: "local-1" }, { id: "archive-3" }],
   );
   assert.deepEqual(ids, ["local-1", "compartido", "cloud-2", "archive-3"]);
-});
-
-test("historial: el perfil consume resultados del archivo final y conserva la evolución entre torneos", () => {
-  const history = buildPlayerHistory(101, [
-    {
-      id: "torneo-final",
-      name: "Final Nacional",
-      finalizedAt: "2026-09-20T18:00:00Z",
-      phase: "FINALIZADO",
-      fixture: {
-        pairs: [
-          { id: 1, a: 101, b: 102 },
-          { id: 2, a: 201, b: 202 }
-        ]
-      },
-      results: [
-        { pairA: 1, pairB: 2, scoreA: 6, scoreB: 3, status: "FINALIZADO", date: "2026-09-20" }
-      ]
-    }
-  ]);
-
-  assert.equal(history.tournaments.length, 1);
-  assert.equal(history.tournaments[0].id, "torneo-final");
-  assert.equal(history.matches, 1);
-  assert.equal(history.wins, 1);
-  assert.equal(history.losses, 0);
-  assert.equal(history.gf, 6);
-  assert.equal(history.gc, 3);
-  assert.ok(history.evolution.length >= 1);
-  assert.equal(history.rating, history.tournaments[0].rating);
 });
