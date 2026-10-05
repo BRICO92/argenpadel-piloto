@@ -65,6 +65,13 @@ test("cuadro ATP avanza ganadores y finaliza el torneo en solo lectura", async (
   }), "e2e-knockout-final");
   expect(archiveCheck.archive?.phase).toBe("FINALIZADO");
   expect(archiveCheck.archive?.champion?.id).toBe(1);
+  expect(archiveCheck.archive?.knockout?.closed).toBe(true);
+  expect(archiveCheck.archive?.knockout?.champion?.id).toBe(1);
+  expect(archiveCheck.archive?.results?.some((result: { stage: number; pairA: number; pairB: number }) =>
+    Number(result.stage) >= 1000 &&
+    ((Number(result.pairA) === 1 && Number(result.pairB) === 2) ||
+      (Number(result.pairA) === 2 && Number(result.pairB) === 1))
+  )).toBe(true);
   expect(archiveCheck.history.filter((item: { id: string }) => item.id === "e2e-knockout-final")).toHaveLength(1);
 
   await page.reload();
