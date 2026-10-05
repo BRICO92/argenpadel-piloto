@@ -12,18 +12,6 @@ import { buildPadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 
-const pairs = [
-  { id: 1, name: "Juan Pérez / Pedro Gómez", pos: 1, pts: 18, record: "4 ganados · 1 perdido", form: ["V", "V", "V", "P", "V"] },
-  { id: 2, name: "Carlos Díaz / Martín López", pos: 2, pts: 16, record: "4 ganados · 1 perdido", form: ["V", "P", "V", "V", "V"] },
-  { id: 3, name: "Nicolás Ruiz / Lucas Fernández", pos: 3, pts: 13, record: "3 ganados · 2 perdidos", form: ["P", "V", "V", "P", "V"] },
-  { id: 4, name: "Tomás Silva / Santiago Torres", pos: 4, pts: 11, record: "2 ganados · 3 perdidos", form: ["V", "P", "P", "V", "P"] },
-];
-
-const matches: Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; source?: "CLASIFICACION"|"CUADRO"}> = [
-  { time: "20:30", court: "Cancha 2", a: "Juan Pérez / Pedro Gómez", b: "Nicolás Ruiz / Lucas Fernández", live: true },
-  { time: "21:00", court: "Cancha 1", a: "Carlos Díaz / Martín López", b: "Tomás Silva / Santiago Torres", live: false },
-];
-
 const menu = [
   ["inicio", "Inicio", "Todo lo importante"],
   ["partidos", "Partidos", "Ahora y próximos"],
@@ -33,8 +21,8 @@ const menu = [
 
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
-  const [livePairs, setLivePairs] = useState<Array<any>>(pairs);
-  const [liveMatches, setLiveMatches] = useState<Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: "CLASIFICACION"|"CUADRO"}>>(matches);
+  const [livePairs, setLivePairs] = useState<Array<any>>([]);
+  const [liveMatches, setLiveMatches] = useState<Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: "CLASIFICACION"|"CUADRO"}>>([]);
   const [liveResults, setLiveResults] = useState<Array<any>>([]);
   const [liveKnockout, setLiveKnockout] = useState<any>(null);
   const [liveTournament, setLiveTournament] = useState<any>(null);
@@ -175,7 +163,7 @@ export default function TorneoCentral() {
     const url = window.location.href;
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-        await navigator.share({ title: "Americano 6ta · ARGENPADEL", text: "Mirá el torneo en ARGENPADEL", url });
+        await navigator.share({ title: liveTournament?.name || "ARGENPADEL", text: liveTournament?.name ? `Mirá ${liveTournament.name} en ARGENPADEL` : "Mirá el torneo en ARGENPADEL", url });
       } else if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
         await navigator.clipboard.writeText(url);
         window.alert("Enlace del torneo copiado.");
@@ -193,18 +181,18 @@ export default function TorneoCentral() {
 
       <section className={styles.hero}>
         <div>
-          <div className="eyebrow">TORNEO · {liveTournament?.type || "AMERICANO"}</div>
-          <h1>{liveTournament?.name || "Americano 6ta"} <em>· {liveTournament?.club || "Club Central"}</em></h1>
+          <div className="eyebrow">TORNEO · {liveTournament?.type || "—"}</div>
+          <h1>{liveTournament?.name || "Torneo ARGENPADEL"} <em>· {liveTournament?.club || "Club pendiente"}</em></h1>
           <p>Todo el torneo está ordenado en 4 lugares: inicio, partidos, clasificación y personas.</p>
           <div className={styles.meta}>
             <span><CalendarDays size={15} /> {liveTournament?.date || "Fecha del torneo pendiente"}</span>
             <span><MapPin size={15} /> {liveTournament?.club || "Club Central"}{liveTournament?.city ? ` · ${liveTournament.city}` : ""}</span>
-            <span className={styles.status}><Radio size={14} /> {liveKnockout?.closed || liveChampion ? "FINALIZADO" : (liveTournament?.status || "EN JUEGO")}</span>
+            <span className={styles.status}><Radio size={14} /> {liveKnockout?.closed || liveChampion ? "FINALIZADO" : (liveTournament?.status || "CARGANDO")}</span>
           </div>
         </div>
         <div className={styles.nextMatch}>
           <span>AHORA / PRÓXIMO</span>
-          <b>{liveMatches[0]?.date ? `${liveMatches[0].date} · ` : ""}{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "20 min"}</b>
+          <b>{liveMatches[0]?.date ? `${liveMatches[0].date} · ` : ""}{liveMatches[0]?.time || "--:--"} · {liveMatches[0]?.court || "Cancha pendiente"} · {liveTournament?.duration || "Duración pendiente"}</b>
           <strong>{liveMatches[0]?.a || "Pareja pendiente"}</strong>
           <small>vs {liveMatches[0]?.b || "Rival pendiente"}</small>
           <Link href={liveMatches[0]?.live ? (liveMatches[0]?.source === "CUADRO" ? `/cuadro?match=${liveMatches[0]?.id || ""}` : `/etapa-clasificacion?match=${liveMatches[0]?.id || ""}`) : "/mesa"} className={styles.liveButton}>{liveMatches[0]?.live ? "Ver partido en vivo" : "Ver agenda"} <ChevronRight size={16} /></Link>
@@ -278,7 +266,7 @@ export default function TorneoCentral() {
         <div className={styles.panel}><div className="eyebrow">HISTORIAL</div><h3>Rivalidades</h3>{liveRivalry ? <div className={styles.challenge}><Swords /><div><strong>{liveRivalry.aName} vs {liveRivalry.bName}</strong><span>{liveRivalry.matches} enfrentamiento{liveRivalry.matches === 1 ? "" : "s"} · último resultado: {liveRivalry.lastScore}</span></div><b>{liveRivalry.winsA}–{liveRivalry.winsB}</b></div> : <p className={styles.lead}>Las rivalidades aparecerán a medida que se jueguen partidos.</p>}</div>
       </section>}
 
-      <section className={styles.footerLinks}><Link href="/torneos"><ArrowLeft size={15}/> Volver a torneos</Link><Link href="/galeria"><Camera size={15}/> Fotos y Tercer Tiempo</Link><span><Clock3 size={15}/> Americano: 20 o 30 min por partido</span></section>
+      <section className={styles.footerLinks}><Link href="/torneos"><ArrowLeft size={15}/> Volver a torneos</Link><Link href="/galeria"><Camera size={15}/> Fotos y Tercer Tiempo</Link><span><Clock3 size={15}/> La duración se muestra según la configuración del torneo</span></section>
       <footer>ARGENPADEL · partido → clasificación → cuadro → campeón</footer>
     </main>
   );
