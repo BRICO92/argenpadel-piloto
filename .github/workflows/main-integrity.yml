@@ -11,8 +11,12 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+  statuses: write
+
 concurrency:
-  group: main-integrity-check
+  group: main-integrity-${{ github.event_name }}-${{ github.event.pull_request.merge_commit_sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -45,3 +49,22 @@ jobs:
 
       - name: Probar circuitos principales en navegador
         run: npm run test:e2e
+
+      - name: Publicar estado verificable sobre el SHA integrado
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const targetSha =
+              context.eventName === "pull_request"
+                ? context.payload.pull_request.merge_commit_sha
+                : context.sha;
+
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: targetSha,
+              state: "success",
+              context: "Main Integrity Check",
+              description: "Unit, audit, build y E2E validados sobre el SHA integrado.",
+            });
