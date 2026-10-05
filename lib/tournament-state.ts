@@ -74,7 +74,7 @@ function migrateLegacyLocalState(tournamentId: string): void {
     const configuredId = String(config.id || config.createdAt || "");
     if (configuredId !== tournamentId) return;
     for (const baseKey of legacyLocalKeys) {
-      const scopedKey = `${baseKey}-${tournamentId}`;
+      const scopedKey = buildTournamentLocalKey(baseKey, tournamentId);
       if (localStorage.getItem(scopedKey) !== null) continue;
       const legacyValue = localStorage.getItem(baseKey);
       if (legacyValue !== null) localStorage.setItem(scopedKey, legacyValue);
