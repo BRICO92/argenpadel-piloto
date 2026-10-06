@@ -114,13 +114,13 @@ test("programar partido guarda fecha, hora y cancha por torneo", async ({ page }
   await page.goto("/mesa");
   const match = page.locator("#programar-1");
   await expect(match).toBeVisible();
-  await match.locator('input[type="date"]').fill("2026-10-05");
+  await match.locator('input[type="date"]').fill("2099-01-01");
   await match.locator('input[type="time"]').fill("18:30");
   await match.locator("select").selectOption("2");
   await expect.poll(() => page.evaluate(() => {
     const rows = JSON.parse(localStorage.getItem("argenpadel-piloto-schedule-e2e-manual-schedule") || "[]");
     return rows[0] ? [rows[0].date, rows[0].time, rows[0].court] : null;
-  })).toEqual(["2026-10-05", "18:30", 2]);
+  })).toEqual(["2099-01-01", "18:30", 2]);
 });
 
 
