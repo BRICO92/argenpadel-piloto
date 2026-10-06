@@ -1,3 +1,1 @@
-export function hasAdminRole(user: {
-  app_metadata?: { role?: unknown } | null;
-} | null | undefined): boolean;
+export function hasAdminRole(user: unknown): boolean;
