@@ -11,18 +11,12 @@ type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
 type Slot={id:string;date:string;time:string;court:string;duration:60|90;status:"LIBRE"|"RESERVADA";name?:string;surname?:string;paymentMethod?:PaymentMethod};
 type Recurring={id:string;court:string;time:string;days:string;from:string;to:string;responsible:string};
 
-const initial:Slot[]=[
-{id:"1",date:"HOY",time:"18:00",court:"Cancha 1",duration:60,status:"LIBRE"},
-{id:"2",date:"HOY",time:"19:30",court:"Cancha 1",duration:90,status:"RESERVADA",name:"Martín",surname:"López",paymentMethod:"EFECTIVO"},
-{id:"3",date:"HOY",time:"18:00",court:"Cancha 2",duration:60,status:"RESERVADA",name:"Sofía",surname:"Gómez",paymentMethod:"TRANSFERENCIA_BANCARIA"},
-{id:"4",date:"HOY",time:"19:30",court:"Cancha 2",duration:90,status:"LIBRE"},
-{id:"5",date:"HOY",time:"18:00",court:"Cancha 3",duration:60,status:"LIBRE"},
-{id:"6",date:"HOY",time:"19:30",court:"Cancha 3",duration:90,status:"LIBRE"}];
+const initial:Slot[]=[];
 
 export default function AdminCanchas(){
  const router=useRouter();
  const [slots,setSlots]=useState<Slot[]>(initial);
- const [wa,setWa]=useState("5491112345678");
+ const [wa,setWa]=useState("");
  const [form,setForm]=useState({date:"HOY",time:"20:00",court:"Cancha 1",duration:"60" as "60"|"90",name:"",surname:"",paymentMethod:"EFECTIVO" as PaymentMethod});
  const [recurring,setRecurring]=useState<Recurring[]>([]);
  const [rf,setRf]=useState({court:"Cancha 1",time:"20:00",days:"Todos los martes",from:"01/09/2026",to:"15/12/2026",responsible:""});
