@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
+import { hasAdminRole } from "../../../lib/admin-auth";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -20,8 +21,11 @@ export default function AdminLogin() {
     }
     supabase.auth.getUser().then(({ data }) => {
       if (!mounted) return;
-      if (data.user) router.replace("/admin/operacion-pro");
-      else setChecking(false);
+      if (data.user && hasAdminRole(data.user)) router.replace("/admin/operacion-pro");
+      else {
+        if (data.user) setError("Tu usuario está autenticado, pero no tiene permisos de administración.");
+        setChecking(false);
+      }
     });
     return () => { mounted = false; };
   }, [router]);
@@ -34,9 +38,15 @@ export default function AdminLogin() {
       return;
     }
     setSaving(true);
-    const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (authError) {
+    const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (authError || !data.user) {
       setError("No pudimos iniciar sesión. Verificá tus credenciales.");
+      setSaving(false);
+      return;
+    }
+    if (!hasAdminRole(data.user)) {
+      await supabase.auth.signOut();
+      setError("Tu usuario no tiene permisos de administración.");
       setSaving(false);
       return;
     }
