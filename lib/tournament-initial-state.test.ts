@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildInitialTournamentStates } from "./tournament-initial-state";
+import { buildInitialTournamentStates } from "./tournament-initial-state.ts";
 
 test("el estado inicial de un torneo queda explícitamente scoped", () => {
  const states = buildInitialTournamentStates("torneo-123", "2026-10-06T01:00:00.000Z");
