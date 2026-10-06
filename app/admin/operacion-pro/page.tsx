@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Activity, BarChart3, CalendarDays, CircleDot, Clock3, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
@@ -13,13 +14,14 @@ const base:Slot[]=[{id:"1",date:"HOY",time:"18:00",court:"Cancha 1",status:"LIBR
 const recurring:Recurring[]=[{id:"r1",court:"Cancha 1",time:"20:00",days:"Todos los martes",from:"01/09/2026",to:"15/12/2026",responsible:"Club 360"},{id:"r2",court:"Cancha 2",time:"19:30",days:"Todos los jueves",from:"03/09/2026",to:"17/12/2026",responsible:"Martín López"}];
 
 export default function OperacionPro(){
+ const router=useRouter();
  const [slots,setSlots]=useState<Slot[]>(base);
  const [wa,setWa]=useState("5491112345678");
  const [openMatches,setOpenMatches]=useState<OpenMatch[]>([]);
  const [monthIncome,setMonthIncome]=useState(0);
  const [monthExpense,setMonthExpense]=useState(0);
  const [activePlayers,setActivePlayers]=useState(48);
- useEffect(()=>{(async()=>{try{
+ useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!user){router.replace("/admin/login");return;}try{
    const sharedSlots=await readSharedState<Slot[]>("court_slots");
    if(Array.isArray(sharedSlots)) setSlots(sharedSlots); else {const raw=localStorage.getItem("argenpadel-court-slots");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setSlots(p)}}
    const sharedRecurring=await readSharedState<Recurring[]>("recurring_bookings");
