@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasAdminRole } from "./admin-auth";
+import { hasAdminRole } from "./admin-auth.ts";
 
 test("admin role requires explicit app_metadata role", () => {
   assert.equal(hasAdminRole({ app_metadata: { role: "admin" } }), true);
