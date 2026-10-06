@@ -10,12 +10,7 @@ type Tx={id:string;kind:"INGRESO"|"EGRESO";category:string;concept:string;amount
 type Visibility={public_show_court_prices:boolean;public_show_tournament_price:boolean;public_show_open_match_price:boolean;public_show_prize:boolean;public_show_registration_price:boolean};
 type CashClose={id?:string;closing_date:string;expected_cash:number;counted_cash:number;difference:number;notes?:string|null};
 type Config={id?:string;club_name:string;court_cost_60:number;court_cost_90:number;court_price_60:number;court_price_90:number;tournament_entry_price:number;open_match_player_price:number;open_match_court_cost_60:number;open_match_court_cost_90:number};
-const demo:Tx[]=[
-{id:"1",kind:"INGRESO",category:"CANCHA",concept:"Reserva cancha 1 · 60 min",amount:18000,date:"2026-09-14",duration:60,paymentMethod:"EFECTIVO"},
-{id:"2",kind:"INGRESO",category:"INSCRIPCIÓN",concept:"Torneo Americano · 8 parejas",amount:160000,date:"2026-09-14",paymentMethod:"TRANSFERENCIA_BANCARIA"},
-{id:"3",kind:"INGRESO",category:"PARTIDO_ABIERTO",concept:"Partido abierto · 4 jugadores",amount:32000,date:"2026-09-14",duration:60,paymentMethod:"EFECTIVO"},
-{id:"4",kind:"EGRESO",category:"CANCHA",concept:"Costo operativo cancha 1 · 60 min",amount:7000,date:"2026-09-14",duration:60,paymentMethod:"TRANSFERENCIA_BANCARIA"},
-{id:"5",kind:"EGRESO",category:"PREMIO",concept:"Premio torneo",amount:45000,date:"2026-09-14",paymentMethod:"EFECTIVO"}];
+const demo:Tx[]=[];
 const money=(n:number)=>n.toLocaleString("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0});
 export default function Finanzas(){
 const router=useRouter();
