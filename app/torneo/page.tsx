@@ -51,16 +51,19 @@ export default function TorneoCentral() {
           state = raw ? JSON.parse(raw) : null;
         }
         if (!state || cancelled) return;
-        const tournamentMeta = state.tournament || (config ? {
-          id: activeTournamentId,
-          name: config.tournamentName || config.name || "Torneo ARGENPADEL",
-          club: config.clubName,
-          type: config.type,
-          category: config.category,
-          gender: config.gender,
-          duration: config.americanoDuration ? `${config.americanoDuration} min` : undefined,
-          status: state.phase === "FINALIZADO" ? "FINALIZADO" : undefined,
-        } : null);
+        const tournamentMeta = config || state.tournament ? {
+          ...(config ? {
+            id: activeTournamentId,
+            name: config.tournamentName || config.name || "Torneo ARGENPADEL",
+            club: config.clubName,
+            type: config.type,
+            category: config.category,
+            gender: config.gender,
+            duration: config.americanoDuration ? String(config.americanoDuration) + " min" : undefined,
+          } : {}),
+          ...(state.tournament || {}),
+          status: state.tournament?.status || (state.phase === "FINALIZADO" ? "FINALIZADO" : undefined),
+        } : null;
         if (tournamentMeta) setLiveTournament(tournamentMeta);
         const fixturePairs = state.fixture?.pairs || [];
         const results = Array.isArray(state.results) ? state.results : [];
