@@ -1,0 +1,22 @@
+export function buildInitialTournamentStates(
+ tournamentId:string,
+ updatedAt:string
+):{
+ fixture:{tournamentId:string};
+ results:{tournamentId:string;results:never[]};
+ schedule:{tournamentId:string;matches:never[]};
+ knockout:{tournamentId:string};
+ padeliq:{tournamentId:string};
+ pairs:{tournamentId:string;pairs:never[];paid:never[];pairColors:Record<string,never>};
+ tournamentState:{
+  tournamentId:string;
+  version:number;
+  phase:"CONFIGURACION";
+  fixture:null;
+  results:never[];
+  schedule:never[];
+  knockout:null;
+  padeliq:Record<string,never>;
+  updatedAt:string;
+ };
+};
