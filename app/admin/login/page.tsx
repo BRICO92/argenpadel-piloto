@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth";
+import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 
 export default function AdminLogin() {
   const router = useRouter();
