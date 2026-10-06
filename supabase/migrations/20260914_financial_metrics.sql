@@ -30,13 +30,17 @@ create table if not exists public.financial_transactions (
 alter table public.club_financial_config enable row level security;
 alter table public.financial_transactions enable row level security;
 drop policy if exists club_financial_config_read on public.club_financial_config;
-create policy club_financial_config_read on public.club_financial_config for select using (true);
+revoke all on table public.club_financial_config from anon;
+grant select, insert, update, delete on table public.club_financial_config to authenticated;
+create policy club_financial_config_read on public.club_financial_config for select to authenticated using (true);
 drop policy if exists club_financial_config_write on public.club_financial_config;
-create policy club_financial_config_write on public.club_financial_config for all using (true) with check (true);
+create policy club_financial_config_write on public.club_financial_config for all to authenticated using (true) with check (true);
 drop policy if exists financial_transactions_read on public.financial_transactions;
-create policy financial_transactions_read on public.financial_transactions for select using (true);
+revoke all on table public.financial_transactions from anon;
+grant select, insert, update, delete on table public.financial_transactions to authenticated;
+create policy financial_transactions_read on public.financial_transactions for select to authenticated using (true);
 drop policy if exists financial_transactions_write on public.financial_transactions;
-create policy financial_transactions_write on public.financial_transactions for all using (true) with check (true);
+create policy financial_transactions_write on public.financial_transactions for all to authenticated using (true) with check (true);
 
 alter table public.club_financial_config
   add column if not exists public_show_court_prices boolean not null default true,
@@ -68,6 +72,8 @@ create index if not exists financial_transactions_payment_method_idx on public.f
 -- Cierres y arqueos de caja.
 create table if not exists public.cash_closings (id uuid primary key default gen_random_uuid(), closing_date date not null default current_date, expected_cash numeric(12,2) not null default 0, counted_cash numeric(12,2) not null default 0, difference numeric(12,2) not null default 0, notes text, created_at timestamptz not null default now());
 alter table public.cash_closings enable row level security;
-drop policy if exists cash_closings_read on public.cash_closings; create policy cash_closings_read on public.cash_closings for select using (true);
-drop policy if exists cash_closings_write on public.cash_closings; create policy cash_closings_write on public.cash_closings for all using (true) with check (true);
+drop policy if exists cash_closings_read on public.cash_closings; revoke all on table public.cash_closings from anon;
+grant select, insert, update, delete on table public.cash_closings to authenticated;
+create policy cash_closings_read on public.cash_closings for select to authenticated using (true);
+drop policy if exists cash_closings_write on public.cash_closings; create policy cash_closings_write on public.cash_closings for all to authenticated using (true) with check (true);
 create index if not exists cash_closings_date_idx on public.cash_closings(closing_date);
