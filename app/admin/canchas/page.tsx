@@ -55,7 +55,7 @@ export default function AdminCanchas(){
        const price=reserved.duration===60?Number(cfg.court_price_60):Number(cfg.court_price_90);
        const cost=reserved.duration===60?Number(cfg.court_cost_60):Number(cfg.court_cost_90);
        const rows=buildCourtReservationTransactions(
-         { ...reserved, name: reserved.name ?? "", surname: reserved.surname ?? "" },
+         { ...reserved, name: reserved.name ?? "", surname: reserved.surname ?? "", paymentMethod: reserved.paymentMethod ?? "EFECTIVO" },
          reserved.date,
          reserved.time,
          price,
