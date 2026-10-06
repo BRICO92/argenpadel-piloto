@@ -35,12 +35,34 @@ export default function TorneoCentral() {
     let cancelled = false;
     const hydrate = async () => {
       try {
-        const activeTournamentId = await resolveActiveTournamentId();
+        const requestedTournamentId = typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || ""
+          : "";
+        const activeTournamentId = requestedTournamentId || await resolveActiveTournamentId();
         let config:any = null;
         try {
           const rawConfig = localStorage.getItem("argenpadel-pilot-config");
-          config = rawConfig ? JSON.parse(rawConfig) : null;
+          const localConfig = rawConfig ? JSON.parse(rawConfig) : null;
+          const localConfigId = String(localConfig?.id || localConfig?.createdAt || "");
+          if (!requestedTournamentId || requestedTournamentId === localConfigId) config = localConfig;
         } catch {}
+        if (requestedTournamentId && supabase) {
+          const { data: registryRow } = await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
+          const match = Array.isArray(registryRow?.data?.tournaments)
+            ? registryRow.data.tournaments.find((item:any) => String(item?.id || "") === requestedTournamentId)
+            : null;
+          config = match?.config || match || config;
+        }
+        if (requestedTournamentId && !config) {
+          try {
+            const rawRegistry = localStorage.getItem("argenpadel-tournament-registry");
+            const registry = rawRegistry ? JSON.parse(rawRegistry) : [];
+            const match = Array.isArray(registry)
+              ? registry.find((item:any) => String(item?.id || "") === requestedTournamentId)
+              : null;
+            config = match?.config || match || null;
+          } catch {}
+        }
         let state:any = null;
         if (supabase) {
           const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
@@ -178,7 +200,10 @@ export default function TorneoCentral() {
   }, []);
 
   const shareTournament = async () => {
-    const url = window.location.href;
+    const shareUrl = new URL(window.location.href);
+    const tournamentId = String(liveTournament?.id || "");
+    if (tournamentId) shareUrl.searchParams.set("tournamentId", tournamentId);
+    const url = shareUrl.toString();
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
         await navigator.share({ title: liveTournament?.name || "ARGENPADEL", text: liveTournament?.name ? `Mirá ${liveTournament.name} en ARGENPADEL` : "Mirá el torneo en ARGENPADEL", url });
