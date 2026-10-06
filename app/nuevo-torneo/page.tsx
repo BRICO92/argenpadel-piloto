@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
-import { buildInitialTournamentStates } from "../../lib/tournament-initial-state";
+import { buildInitialTournamentStates } from "../../lib/tournament-initial-state.mjs";
 import Link from "next/link";
 import { ArrowLeft, Trophy, ChevronRight, Check, CalendarDays, Users, Medal, Layers3, Images } from "lucide-react";
 import styles from "./nuevo.module.css";
