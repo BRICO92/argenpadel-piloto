@@ -6,6 +6,7 @@ import { CalendarPlus, Save, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "./canchas-admin.module.css";
 import { supabase } from "../../../lib/supabase";
+import { buildCourtReservationTransactions } from "../../../lib/court-financial-sync.mjs";
 
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
 type Slot={id:string;date:string;time:string;court:string;duration:60|90;status:"LIBRE"|"RESERVADA";name?:string;surname?:string;paymentMethod?:PaymentMethod};
@@ -53,13 +54,26 @@ export default function AdminCanchas(){
      if(cfg){
        const price=reserved.duration===60?Number(cfg.court_price_60):Number(cfg.court_price_90);
        const cost=reserved.duration===60?Number(cfg.court_cost_60):Number(cfg.court_cost_90);
-       const sourceKey="COURT-"+reserved.id+"-"+reserved.date+"-"+reserved.time;
-       const {data:existingTx}=await supabase.from("financial_transactions").select("id").eq("source_key",sourceKey).limit(1).maybeSingle();
-       if(!existingTx){
-         await supabase.from("financial_transactions").insert([
-           {kind:"INGRESO",category:"CANCHA",concept:"Reserva "+reserved.court+" · "+reserved.duration+" min · "+reserved.name+" "+reserved.surname,amount:price,duration_minutes:reserved.duration,payment_method:reserved.paymentMethod,transaction_date:new Date().toISOString().slice(0,10),source_type:"COURT_RESERVATION",source_id:reserved.id,source_key:sourceKey+"-IN"},
-           {kind:"EGRESO",category:"CANCHA",concept:"Costo "+reserved.court+" · "+reserved.duration+" min",amount:cost,duration_minutes:reserved.duration,payment_method:"TRANSFERENCIA_BANCARIA",transaction_date:new Date().toISOString().slice(0,10),source_type:"COURT_RESERVATION",source_id:reserved.id,source_key:sourceKey+"-OUT"}
-         ]);
+       const rows=buildCourtReservationTransactions(
+         { ...reserved, name: reserved.name ?? "", surname: reserved.surname ?? "", paymentMethod: reserved.paymentMethod ?? "EFECTIVO" },
+         reserved.date,
+         reserved.time,
+         price,
+         cost,
+         new Date().toISOString().slice(0,10),
+       );
+       const {data:existingRows}=await supabase
+         .from("financial_transactions")
+         .select("id,kind")
+         .eq("source_type","COURT_RESERVATION")
+         .eq("source_id",reserved.id);
+       for(const row of rows){
+         const existing=existingRows?.find((item:any)=>item.kind===row.kind);
+         if(existing){
+           await supabase.from("financial_transactions").update(row).eq("id",existing.id);
+         }else{
+           await supabase.from("financial_transactions").insert(row);
+         }
        }
      }
    }
