@@ -6,7 +6,7 @@ import { CalendarPlus, Save, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "./canchas-admin.module.css";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth";
+import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { buildCourtReservationTransactions } from "../../../lib/court-financial-sync.mjs";
 
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
