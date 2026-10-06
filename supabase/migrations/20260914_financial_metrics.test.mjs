@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("financial tables deny anon and allow only authenticated users", async () => {
-  const sql = await readFile("supabase/migrations/20260914_financial_metrics.sql", "utf8");
+  const sql = await readFile("supabase/migrations/20261006020100_harden_financial_rls.sql", "utf8");
   for (const table of ["club_financial_config", "financial_transactions", "cash_closings"]) {
     assert.match(sql, new RegExp(`revoke all on table public\\.${table} from anon;`));
     assert.match(sql, new RegExp(`grant select, insert, update, delete on table public\\.${table} to authenticated;`));
