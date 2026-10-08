@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Activity, BarChart3, CalendarDays, CircleDot, Clock3, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
+import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { readSharedState } from "../../../lib/shared-state";
 import styles from "./operacion.module.css";
 
@@ -21,7 +22,7 @@ export default function OperacionPro(){
  const [monthIncome,setMonthIncome]=useState(0);
  const [monthExpense,setMonthExpense]=useState(0);
  const [activePlayers,setActivePlayers]=useState(0);
- useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!user){router.replace("/admin/login");return;}try{
+ useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}try{
    const sharedSlots=await readSharedState<Slot[]>("court_slots");
    if(Array.isArray(sharedSlots)) setSlots(sharedSlots); else {const raw=localStorage.getItem("argenpadel-court-slots");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setSlots(p)}}
    const sharedRecurring=await readSharedState<Recurring[]>("recurring_bookings");

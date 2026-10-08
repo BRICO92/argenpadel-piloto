@@ -6,6 +6,7 @@ import { CalendarPlus, Save, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "./canchas-admin.module.css";
 import { supabase } from "../../../lib/supabase";
+import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { buildCourtReservationTransactions } from "../../../lib/court-financial-sync.mjs";
 
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
@@ -22,7 +23,7 @@ export default function AdminCanchas(){
  const [recurring,setRecurring]=useState<Recurring[]>([]);
  const [rf,setRf]=useState({court:"Cancha 1",time:"20:00",days:"Todos los martes",from:"01/09/2026",to:"15/12/2026",responsible:""});
 
- useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!user){router.replace("/admin/login");return;}try{
+ useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}try{
    let sharedSlots=false; let sharedRecurring=false;
    if(supabase){
      const {data}=await supabase.from("app_shared_state").select("data").eq("state_key","court_slots").maybeSingle();
