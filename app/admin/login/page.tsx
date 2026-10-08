@@ -45,7 +45,7 @@ export default function AdminLogin() {
       return;
     }
     if (!hasAdminRole(data.user)) {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: "local" });
       setError("Tu usuario no tiene permisos de administración.");
       setSaving(false);
       return;
