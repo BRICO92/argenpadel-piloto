@@ -15,7 +15,7 @@ const demo:Tx[]=[];
 const money=(n:number)=>n.toLocaleString("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0});
 export default function Finanzas(){
 const router=useRouter();
-const [config,setConfig]=useState<Config>({club_name:"Club",court_cost_60:7000,court_cost_90:10000,court_price_60:18000,court_price_90:25000,tournament_entry_price:20000,open_match_player_price:8000,open_match_court_cost_60:7000,open_match_court_cost_90:10000});
+const [config,setConfig]=useState<Config>({club_name:"",court_cost_60:0,court_cost_90:0,court_price_60:0,court_price_90:0,tournament_entry_price:0,open_match_player_price:0,open_match_court_cost_60:0,open_match_court_cost_90:0});
 const [saving,setSaving]=useState(false); const [movementSaving,setMovementSaving]=useState(false); const [countedCash,setCountedCash]=useState(0); const [closeNotes,setCloseNotes]=useState(""); const [closeSaving,setCloseSaving]=useState(false); const [lastClose,setLastClose]=useState<CashClose|null>(null);
 const [tx,setTx]=useState<Tx[]>(demo); const [period,setPeriod]=useState("MES"); const [tournamentKey,setTournamentKey]=useState(""); const [tournamentName,setTournamentName]=useState(""); const [tournamentCourtCost,setTournamentCourtCost]=useState(0);
 const [visibility,setVisibility]=useState<Visibility>({public_show_court_prices:true,public_show_tournament_price:true,public_show_open_match_price:true,public_show_prize:true,public_show_registration_price:true});
