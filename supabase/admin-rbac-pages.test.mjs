@@ -18,6 +18,6 @@ test("admin routes require the explicit admin role", async () => {
 test("admin login rejects authenticated users without admin role", async () => {
   const source = await readFile("app/admin/login/page.tsx", "utf8");
   assert.match(source, /hasAdminRole\(data\.user\)/);
-  assert.match(source, /supabase\.auth\.signOut\(\)/);
+  assert.match(source, /supabase\.auth\.signOut\(\{\s*scope:\s*"local"\s*\}\)/);
   assert.match(source, /no tiene permisos de administración/);
 });
