@@ -167,6 +167,6 @@ revoke execute on function public.record_match_point(uuid, public.match_side, uu
 revoke execute on function public.undo_last_match_point(uuid) from public, anon;
 revoke execute on function public.lock_match_score(uuid, uuid) from public, anon;
 
-grant execute on function public.record_match_point(uuid, public.match_side, uuid) to authenticated, service_role;
-grant execute on function public.undo_last_match_point(uuid) to authenticated, service_role;
-grant execute on function public.lock_match_score(uuid, uuid) to authenticated, service_role;
+grant execute on function public.record_match_point(uuid, public.match_side, uuid) to authenticated;
+grant execute on function public.undo_last_match_point(uuid) to authenticated;
+grant execute on function public.lock_match_score(uuid, uuid) to authenticated;
