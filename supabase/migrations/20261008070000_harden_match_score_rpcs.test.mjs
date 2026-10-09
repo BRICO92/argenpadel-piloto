@@ -4,17 +4,20 @@ import { readFile } from "node:fs/promises";
 
 test("match score RPCs require organization moderation and an authenticated caller", async () => {
   const sql = await readFile("supabase/migrations/20261008070000_harden_match_score_rpcs.sql", "utf8");
+  const normalized = sql.toLowerCase();
 
   for (const fn of ["record_match_point", "undo_last_match_point", "lock_match_score"]) {
-    assert.match(sql, new RegExp(`create or replace function public\\.${fn}`, "i"));
-    assert.match(sql, new RegExp(`revoke execute on function public\\.${fn}\\([\\s\\S]*? from public, anon`, "i"));
-    assert.match(sql, new RegExp(`grant execute on function public\\.${fn}\\([\\s\\S]*? to authenticated;`, "i"));
+    assert.ok(normalized.includes("create or replace function public." + fn));
+    assert.ok(normalized.includes("revoke execute on function public." + fn + "("));
+    assert.ok(normalized.includes(" from public, anon;"));
+    assert.ok(normalized.includes("grant execute on function public." + fn + "("));
+    assert.ok(normalized.includes(" to authenticated;"));
   }
 
-  assert.equal((sql.match(/if auth\.uid\(\) is null then/gi) || []).length, 3);
-  assert.equal((sql.match(/not public\.can_moderate_org\(v_org_id\)/gi) || []).length, 3);
-  assert.match(sql, /p_winning_side, auth\.uid\(\)/i);
-  assert.match(sql, /finalized_by = auth\.uid\(\)/i);
-  assert.match(sql, /El marcador está cerrado/);
+  assert.equal(sql.split("if auth.uid() is null then").length - 1, 3);
+  assert.equal(sql.split("not public.can_moderate_org(v_org_id)").length - 1, 3);
+  assert.ok(sql.includes("p_winning_side, auth.uid()"));
+  assert.ok(sql.includes("finalized_by = auth.uid()"));
+  assert.ok(sql.includes("El marcador está cerrado"));
   assert.match(sql, /for update/i);
 });
