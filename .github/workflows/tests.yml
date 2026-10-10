@@ -28,7 +28,7 @@ jobs:
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
 
-      - name: Ejecutar bot de auditoría de seguridad
+      - name: Ejecutar bot de auditoría de seguridad estática
         run: npm run audit:security
 
       - name: Construir aplicación
@@ -39,3 +39,36 @@ jobs:
 
       - name: Probar pantallas principales en navegador
         run: npm run test:e2e
+
+  live-supabase-audit:
+    name: Auditoría de seguridad Supabase en vivo
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar cliente PostgreSQL
+        if: env.SUPABASE_DB_URL != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Auditar permisos reales de la RPC PadelIQ
+        run: npm run audit:supabase-rpc
+
+      - name: Informar auditoría en vivo no ejecutada
+        if: env.SUPABASE_DB_URL == ''
+        run: |
+          echo "::warning::Supabase live audit NOT RUN: falta el secreto SUPABASE_DB_URL."
+          {
+            echo "## Auditoría de Supabase en vivo"
+            echo "**Estado: NO VERIFICADO.** No se configuró el secreto `SUPABASE_DB_URL`; este workflow no confirma los permisos reales de la base de datos."
+            echo "Configurar el secreto en Settings → Secrets and variables → Actions para habilitar la consulta de solo lectura."
+          } >> "$GITHUB_STEP_SUMMARY"
