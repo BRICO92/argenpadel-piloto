@@ -24,7 +24,89 @@ ROLLBACK;
 
 function configHasExpectedSearchPath(config) {
   const values = Array.isArray(config) ? config : typeof config === "string" ? [config] : [];
-  return values.some((value) => /^search_path\s*=\s*public\s*,\s*pg_temp$/i.test(value));
+  return values.some((value) => /^search_path\\s*=\\s*public\\s*,\\s*pg_temp$/i.test(value));
+}
+
+/** Parse a PostgreSQL URI into libpq environment variables without putting secrets in argv. */
+export function parseConnectionString(connectionString) {
+  let url;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error("SUPABASE_DB_URL no tiene un formato PostgreSQL válido.");
+  }
+
+  if (!["postgres:", "postgresql:"].includes(url.protocol)) {
+    throw new Error("SUPABASE_DB_URL debe usar el protocolo PostgreSQL.");
+  }
+  if (!url.hostname || !url.username || !url.password || !url.pathname || url.pathname === "/") {
+    throw new Error("SUPABASE_DB_URL está incompleta: faltan host, usuario, contraseña o base de datos.");
+  }
+
+  let user;
+  let password;
+  let database;
+  try {
+    user = decodeURIComponent(url.username);
+    password = decodeURIComponent(url.password);
+    database = decodeURIComponent(url.pathname.slice(1));
+  } catch {
+    throw new Error("SUPABASE_DB_URL contiene codificación inválida.");
+  }
+  if (!user || !password || !database) {
+    throw new Error("SUPABASE_DB_URL está incompleta: faltan usuario, contraseña o base de datos.");
+  }
+
+  const sslmode = url.searchParams.get("sslmode") || "require";
+  const allowedSslModes = new Set(["require", "verify-ca", "verify-full"]);
+  if (!allowedSslModes.has(sslmode)) {
+    throw new Error("La conexión debe usar sslmode=require o una validación TLS más estricta.");
+  }
+
+  return {
+    PGHOST: url.hostname,
+    PGPORT: url.port || "5432",
+    PGUSER: user,
+    PGPASSWORD: password,
+    PGDATABASE: database,
+    PGSSLMODE: sslmode,
+  };
+}
+
+export function classifyConnectionFailure(stderr = "", errorCode = "") {
+  const message = String(stderr).toLowerCase();
+  if (errorCode === "ENOENT") return {
+    code: "PSQL_NOT_INSTALLED",
+    message: "No está instalado psql; no se pudo consultar Supabase.",
+  };
+  if (errorCode === "ETIMEDOUT" || /connection timed out|timeout expired|operation timed out/.test(message)) return {
+    code: "SUPABASE_CONNECTION_TIMEOUT",
+    message: "Se agotó el tiempo de conexión. Revisar host, puerto y disponibilidad del pooler.",
+  };
+  if (/password authentication failed|authentication failed|invalid password/.test(message)) return {
+    code: "SUPABASE_AUTH_FAILED",
+    message: "Supabase rechazó la autenticación. Revisar usuario y contraseña del auditor en el secreto, sin compartirlos.",
+  };
+  if (/could not translate host name|name or service not known|temporary failure in name resolution/.test(message)) return {
+    code: "SUPABASE_DNS_FAILED",
+    message: "No se pudo resolver el host de Supabase. Revisar el host de Session pooler.",
+  };
+  if (/no pg_hba.conf entry|not allowed to connect|connection refused|network is unreachable/.test(message)) return {
+    code: "SUPABASE_NETWORK_OR_ACCESS_DENIED",
+    message: "La conexión fue rechazada por la red o la política de acceso. Revisar host, puerto y configuración del pooler.",
+  };
+  if (/ssl|tls|certificate/.test(message)) return {
+    code: "SUPABASE_TLS_FAILED",
+    message: "Falló la negociación TLS. Verificar que la URI de Session pooler use SSL.",
+  };
+  if (/does not exist|permission denied|must be member|insufficient privilege/.test(message)) return {
+    code: "SUPABASE_ROLE_OR_PERMISSION_FAILED",
+    message: "La conexión llegó a PostgreSQL pero el usuario o sus permisos no permiten completar la consulta de auditoría.",
+  };
+  return {
+    code: "SUPABASE_QUERY_FAILED",
+    message: "Falló la consulta de solo lectura a Supabase. Revisar conexión y permisos del secreto sin exponer credenciales.",
+  };
 }
 
 /**
@@ -69,7 +151,7 @@ export function evaluateSupabaseRpcAudit(snapshot) {
 }
 
 export function parsePsqlSnapshot(stdout) {
-  const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = stdout.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
   const jsonLine = [...lines].reverse().find((line) => line.startsWith("{") && line.endsWith("}"));
   if (!jsonLine) throw new Error("La consulta no devolvió un resultado JSON verificable.");
   return JSON.parse(jsonLine);
@@ -89,8 +171,26 @@ async function main() {
       reason: "SUPABASE_DB_URL no está configurada; la base de datos en vivo NO fue verificada.",
       action: "Configurar SUPABASE_DB_URL como secreto protegido de GitHub Actions para habilitar esta comprobación.",
     });
-    // Fail closed: an unexecuted live audit must block the security check.
     process.exitCode = 3;
+    return;
+  }
+
+  let connectionEnv;
+  try {
+    connectionEnv = parseConnectionString(connectionString);
+  } catch (error) {
+    printReport({
+      status: "failed",
+      ok: false,
+      checked: "live-supabase",
+      errors: 1,
+      findings: [{
+        severity: "error",
+        code: "SUPABASE_URL_INVALID",
+        message: error.message,
+      }],
+    });
+    process.exitCode = 2;
     return;
   }
 
@@ -102,25 +202,20 @@ async function main() {
       timeout: 30_000,
       maxBuffer: 1024 * 1024,
       windowsHide: true,
-      // libpq accepts a PostgreSQL URI in PGDATABASE; keep it out of argv.
-      env: { ...process.env, PGDATABASE: connectionString },
+      // Credentials stay in environment variables, never in process arguments or logs.
+      env: { ...process.env, ...connectionEnv },
     },
   );
 
   if (result.error || result.status !== 0) {
-    // Never print stderr: it may contain connection details or sensitive values.
+    // Classify stderr internally but never print it: it may contain connection details.
+    const finding = classifyConnectionFailure(result.stderr, result.error?.code);
     printReport({
       status: "failed",
       ok: false,
       checked: "live-supabase",
       errors: 1,
-      findings: [{
-        severity: "error",
-        code: "SUPABASE_QUERY_FAILED",
-        message: result.error?.code === "ENOENT"
-          ? "No está instalado psql; no se pudo consultar Supabase."
-          : "Falló la consulta de solo lectura a Supabase. Revisar conexión y permisos del secreto sin exponer credenciales.",
-      }],
+      findings: [{ severity: "error", ...finding }],
     });
     process.exitCode = 2;
     return;
