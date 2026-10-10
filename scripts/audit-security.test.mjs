@@ -20,7 +20,7 @@ test("acepta una función SECURITY DEFINER con search_path, auth.uid y revocaci�
   assert.equal(report.warnings, 0);
 });
 
-test("detecta SECURITY DEFINER sin search_path como error bloqueante", () => {
+test("advierte cuando una función SECURITY DEFINER no fija search_path", () => {
   const report = auditSecurityFiles({
     "supabase/migrations/002.sql": `
       create or replace function public.unsafe_action()
@@ -52,4 +52,33 @@ test("detecta variables de secretos expuestas con prefijo NEXT_PUBLIC_", () => {
   });
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((finding) => finding.code === "PUBLIC_SECRET_ENV"));
+});
+
+test("reconoce REVOKE ALL PRIVILEGES sobre una función SECURITY DEFINER", () => {
+  const report = auditSecurityFiles({
+    "supabase/migrations/004.sql": [
+      "create or replace function public.safe_action()",
+      "returns void language plpgsql security definer",
+      "set search_path = public, pg_temp",
+      "as $function$ begin perform auth.uid(); end; $function$;",
+      "revoke all privileges on function public.safe_action() from PUBLIC;"
+    ].join("\n")
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.warnings, 0);
+});
+
+test("no confunde un rol que contiene la palabra public con el rol PUBLIC", () => {
+  const report = auditSecurityFiles({
+    "supabase/migrations/005.sql": [
+      "create or replace function public.weak_action()",
+      "returns void language plpgsql security definer",
+      "set search_path = public, pg_temp",
+      "as $function$ begin perform auth.uid(); end; $function$;",
+      "revoke execute on function public.weak_action() from some_public_role;"
+    ].join("\n")
+  });
+  assert.ok(report.findings.some((finding) =>
+    finding.code === "DEFINER_EXECUTE_NOT_REVOKED" && finding.severity === "warning"
+  ));
 });
