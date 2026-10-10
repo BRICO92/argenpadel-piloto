@@ -24,7 +24,7 @@ ROLLBACK;
 
 function configHasExpectedSearchPath(config) {
   const values = Array.isArray(config) ? config : typeof config === "string" ? [config] : [];
-  return values.some((value) => /^search_path\\s*=\\s*public\\s*,\\s*pg_temp$/i.test(value));
+  return values.some((value) => /^search_path\s*=\s*public\s*,\s*pg_temp$/i.test(value));
 }
 
 /** Parse a PostgreSQL URI into libpq environment variables without putting secrets in argv. */
@@ -151,7 +151,7 @@ export function evaluateSupabaseRpcAudit(snapshot) {
 }
 
 export function parsePsqlSnapshot(stdout) {
-  const lines = stdout.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+  const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const jsonLine = [...lines].reverse().find((line) => line.startsWith("{") && line.endsWith("}"));
   if (!jsonLine) throw new Error("La consulta no devolvió un resultado JSON verificable.");
   return JSON.parse(jsonLine);
