@@ -94,8 +94,15 @@ async function main() {
 
   const result = spawnSync(
     "psql",
-    [connectionString, "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", LIVE_QUERY],
-    { encoding: "utf8", timeout: 30_000, maxBuffer: 1024 * 1024, windowsHide: true },
+    ["-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", LIVE_QUERY],
+    {
+      encoding: "utf8",
+      timeout: 30_000,
+      maxBuffer: 1024 * 1024,
+      windowsHide: true,
+      // libpq accepts a PostgreSQL URI in PGDATABASE; keep it out of argv.
+      env: { ...process.env, PGDATABASE: connectionString },
+    },
   );
 
   if (result.error || result.status !== 0) {
