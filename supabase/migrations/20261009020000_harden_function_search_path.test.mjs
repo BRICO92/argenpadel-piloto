@@ -25,7 +25,7 @@ test('all advisor-flagged helper and trigger functions pin search_path', () => {
     assert.match(
       sql,
       new RegExp('ALTER\\s+FUNCTION\\s+public\\.' + name + '\\s*\\([^;]*\\)\\s+SET\\s+search_path\\s*=\\s*public\\s*,\\s*pg_temp', 'i'),
-      \`missing fixed search_path for \${name}\`,
+      'missing fixed search_path for ' + name,
     );
   }
   assert.equal((sql.match(/ALTER\s+FUNCTION/gi) ?? []).length, functions.length);
