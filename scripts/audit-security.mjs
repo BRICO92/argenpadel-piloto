@@ -19,7 +19,7 @@ export function auditSecurityFiles(files) {
     }
     if (!file.endsWith(".sql")) continue;
 
-    const starts = [...content.matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(public\.)?("?[\a-z_][\w$]*"?)\s*\(/gi)];
+    const starts = [...content.matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(public\.)?("?[a-z_][\w$]*"?)\s*\(/gi)];
     for (let index = 0; index < starts.length; index++) {
       const match = starts[index];
       if (!match[1]) continue;
