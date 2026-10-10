@@ -43,7 +43,7 @@ jobs:
       - name: Ejecutar pruebas unitarias y auditoría
         run: npm test
 
-      - name: Ejecutar bot de auditoría de seguridad
+      - name: Ejecutar bot de auditoría de seguridad estática
         run: npm run audit:security
 
       - name: Construir aplicación
@@ -71,5 +71,42 @@ jobs:
               sha: targetSha,
               state: "success",
               context: "Main Integrity Check",
-              description: "Unit, audit, build y E2E validados sobre el SHA integrado.",
+              description: "Unit, auditoría estática, build y E2E validados sobre el SHA integrado.",
             });
+
+  live-supabase-audit:
+    name: Verificar permisos reales de Supabase
+    needs: validate-main
+    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Descargar código integrado
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar cliente PostgreSQL
+        if: env.SUPABASE_DB_URL != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Auditar permisos reales de la RPC PadelIQ
+        run: npm run audit:supabase-rpc
+
+      - name: Informar auditoría en vivo no ejecutada
+        if: env.SUPABASE_DB_URL == ''
+        run: |
+          echo "::warning::Supabase live audit NOT RUN: falta el secreto SUPABASE_DB_URL."
+          {
+            echo "## Auditoría de Supabase en vivo"
+            echo "**Estado: NO VERIFICADO.** No se configuró el secreto `SUPABASE_DB_URL`; Main Integrity no confirma los permisos reales de la base de datos."
+            echo "Configurar el secreto en Settings → Secrets and variables → Actions para habilitar la consulta de solo lectura."
+          } >> "$GITHUB_STEP_SUMMARY"
