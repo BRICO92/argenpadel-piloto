@@ -5,6 +5,21 @@ import { pathToFileURL } from "node:url";
 const IGNORED_DIRS = new Set([".git", ".next", "node_modules", "coverage", "playwright-report", "test-results"]);
 const SOURCE_EXTENSIONS = new Set([".sql", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".json", ".yml", ".yaml"]);
 
+function hasExplicitRevokeForPublicOrAnon(functionName, sql) {
+  const escapedName = functionName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\export function auditSecurityFiles(files) {");
+  const pattern = new RegExp(
+    "\\\\brevoke\\\\s+(?:all(?:\\\\s+privileges)?|execute)\\\\s+on\\\\s+function\\\\s+public\\\\.(?:\\\"" + escapedName + "\\\"|" + escapedName + ")\\\\s*\\\\([^;]*?\\\\)\\\\s+from\\\\s+([^;]+)(?:;|$)",
+    "gi",
+  );
+  for (const match of sql.matchAll(pattern)) {
+    const roles = match[1]
+      .split(",")
+      .map((role) => role.trim().replace(/^\"(.*)\"$/, "$1").toLowerCase());
+    if (roles.includes("public") || roles.includes("anon")) return true;
+  }
+  return false;
+}
+
 export function auditSecurityFiles(files) {
   const findings = [];
   const add = (severity, code, file, message) => findings.push({ severity, code, file, message });
@@ -42,8 +57,7 @@ export function auditSecurityFiles(files) {
       if (!/\bauth\.uid\s*\(\s*\)/i.test(body)) {
         add("warning", "DEFINER_WITHOUT_AUTH_UID", location, "La función SECURITY DEFINER no referencia auth.uid(); verificar autorización dentro de la función.");
       }
-      const revokePattern = new RegExp("revoke\\s+(?:all|execute)\\s+on\\s+function\\s+public\\." + functionName + "\\s*\\([^;]*?\\)\\s+from\\s+[^;]*(?:public|anon)", "i");
-      if (!revokePattern.test(allSql)) {
+      if (!hasExplicitRevokeForPublicOrAnon(functionName, allSql)) {
         add("warning", "DEFINER_EXECUTE_NOT_REVOKED", location, "No se encontró una revocación explícita de ejecución para PUBLIC/anon en las migraciones del repositorio.");
       }
     }
