@@ -9,7 +9,8 @@
     "lint": "echo \"Lint omitido en piloto\"",
     "test": "node --experimental-strip-types --test",
     "test:e2e": "playwright test",
-    "audit:tournaments": "node scripts/audit-tournament-state.mjs"
+    "audit:tournaments": "node scripts/audit-tournament-state.mjs",
+    "audit:security": "node scripts/audit-security.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "latest",
