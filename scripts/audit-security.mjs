@@ -26,8 +26,8 @@ export function auditSecurityFiles(files) {
 
   for (const [file, content] of entries) {
     if (!SOURCE_EXTENSIONS.has(path.extname(file))) continue;
-    if (!file.endsWith(".test.mjs") && (/NEXT_PUBLIC_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET_KEY|SB_SECRET)/i.test(content) ||
-        /NEXT_PUBLIC_[A-Z0-9_]*(?:SUPABASE_)?SERVICE_ROLE_KEY/i.test(content))) {
+    if (/NEXT_PUBLIC_[A-Z0-9_]*(?:SERVICE_ROLE|SECRET_KEY|SB_SECRET)/i.test(content) ||
+        /NEXT_PUBLIC_[A-Z0-9_]*(?:SUPABASE_)?SERVICE_ROLE_KEY/i.test(content)) {
       add("error", "PUBLIC_SECRET_ENV", file, "Una variable secreta parece expuesta con prefijo NEXT_PUBLIC_.");
     }
     if (!file.endsWith(".sql")) continue;
