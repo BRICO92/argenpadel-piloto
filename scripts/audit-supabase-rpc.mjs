@@ -89,6 +89,8 @@ async function main() {
       reason: "SUPABASE_DB_URL no está configurada; la base de datos en vivo NO fue verificada.",
       action: "Configurar SUPABASE_DB_URL como secreto protegido de GitHub Actions para habilitar esta comprobación.",
     });
+    // Fail closed: an unexecuted live audit must block the security check.
+    process.exitCode = 3;
     return;
   }
 
