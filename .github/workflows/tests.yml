@@ -28,6 +28,9 @@ jobs:
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
 
+      - name: Ejecutar bot de auditoría de seguridad
+        run: npm run audit:security
+
       - name: Construir aplicación
         run: npm run build
 
