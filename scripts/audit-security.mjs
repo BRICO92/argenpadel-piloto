@@ -6,7 +6,19 @@ const IGNORED_DIRS = new Set([".git", ".next", "node_modules", "coverage", "play
 const SOURCE_EXTENSIONS = new Set([".sql", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".json", ".yml", ".yaml"]);
 
 function hasExplicitRevokeForPublicOrAnon(functionName, sql) {
-  const escapedName = functionName.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\export function auditSecurityFiles(files) {");
+  const revokes = sql.matchAll(/\brevoke\s+(?:all(?:\s+privileges)?|execute)\s+on\s+function\s+public\.(\"?[a-z_][\w$]*\"?)\s*\([^;]*?\)\s+from\s+([^;]+)(?:;|$)/gi);
+  for (const match of revokes) {
+    const revokedName = match[1].replaceAll('"', "").toLowerCase();
+    if (revokedName !== functionName.toLowerCase()) continue;
+    const roles = match[2]
+      .split(",")
+      .map((role) => role.trim().replace(/^"(.*)"$/, "$1").toLowerCase());
+    if (roles.includes("public") || roles.includes("anon")) return true;
+  }
+  return false;
+}
+
+export function auditSecurityFiles(files) {");
   const pattern = new RegExp(
     "\\\\brevoke\\\\s+(?:all(?:\\\\s+privileges)?|execute)\\\\s+on\\\\s+function\\\\s+public\\\\.(?:\\\"" + escapedName + "\\\"|" + escapedName + ")\\\\s*\\\\([^;]*?\\\\)\\\\s+from\\\\s+([^;]+)(?:;|$)",
     "gi",
