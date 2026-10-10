@@ -28,7 +28,9 @@ jobs:
       - name: Descargar código integrado
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || 'main' }}
+          # Validar exactamente el SHA que disparó el workflow; no una versión
+          # potencialmente más nueva de main si entra otro merge en paralelo.
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
