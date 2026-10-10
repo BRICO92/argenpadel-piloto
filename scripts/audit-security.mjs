@@ -18,20 +18,6 @@ function hasExplicitRevokeForPublicOrAnon(functionName, sql) {
   return false;
 }
 
-export function auditSecurityFiles(files) {");
-  const pattern = new RegExp(
-    "\\\\brevoke\\\\s+(?:all(?:\\\\s+privileges)?|execute)\\\\s+on\\\\s+function\\\\s+public\\\\.(?:\\\"" + escapedName + "\\\"|" + escapedName + ")\\\\s*\\\\([^;]*?\\\\)\\\\s+from\\\\s+([^;]+)(?:;|$)",
-    "gi",
-  );
-  for (const match of sql.matchAll(pattern)) {
-    const roles = match[1]
-      .split(",")
-      .map((role) => role.trim().replace(/^\"(.*)\"$/, "$1").toLowerCase());
-    if (roles.includes("public") || roles.includes("anon")) return true;
-  }
-  return false;
-}
-
 export function auditSecurityFiles(files) {
   const findings = [];
   const add = (severity, code, file, message) => findings.push({ severity, code, file, message });
