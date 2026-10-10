@@ -65,7 +65,10 @@ test("avisa si cambia el modo SECURITY DEFINER para revisión humana", () => {
 });
 
 test("extrae JSON de salida de psql sin depender de espacios", () => {
-  assert.deepEqual(parsePsqlSnapshot('BEGIN\\n{"functionFound":true,"anonCanExecute":false}\\nROLLBACK\\n'), {
+  assert.deepEqual(parsePsqlSnapshot(`BEGIN
+{"functionFound":true,"anonCanExecute":false}
+ROLLBACK
+`), {
     functionFound: true,
     anonCanExecute: false,
   });
