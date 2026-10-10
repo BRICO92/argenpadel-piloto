@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRpcAudit, parsePsqlSnapshot } from "./audit-supabase-rpc.mjs";
+import { evaluateSupabaseRpcAudit, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
 
 const healthySnapshot = {
   functionFound: true,
@@ -76,4 +76,30 @@ ROLLBACK
 
 test("rechaza una salida sin resultado JSON verificable", () => {
   assert.throws(() => parsePsqlSnapshot("NOTICE: no data"), /no devolvió un resultado JSON/);
+});
+
+
+test("parsea URI de Session pooler en variables libpq sin exponer credenciales", () => {
+  const parsed = parseConnectionString("postgresql://argenpadel_auditor.projectref:Clave123@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require");
+  assert.equal(parsed.PGUSER, "argenpadel_auditor.projectref");
+  assert.equal(parsed.PGPASSWORD, "Clave123");
+  assert.equal(parsed.PGHOST, "aws-0-sa-east-1.pooler.supabase.com");
+  assert.equal(parsed.PGPORT, "5432");
+  assert.equal(parsed.PGDATABASE, "postgres");
+  assert.equal(parsed.PGSSLMODE, "require");
+});
+
+test("rechaza una URI incompleta sin mostrar credenciales", () => {
+  assert.throws(() => parseConnectionString("postgresql://postgres:secret@host"), /incompleta/);
+});
+
+test("clasifica error de autenticación sin exponer el mensaje original", () => {
+  const finding = classifyConnectionFailure("FATAL: password authentication failed for user \"secret-user\"");
+  assert.equal(finding.code, "SUPABASE_AUTH_FAILED");
+  assert.doesNotMatch(finding.message, /secret-user|password authentication failed/i);
+});
+
+test("clasifica problemas de DNS y timeout", () => {
+  assert.equal(classifyConnectionFailure("could not translate host name").code, "SUPABASE_DNS_FAILED");
+  assert.equal(classifyConnectionFailure("connection timed out").code, "SUPABASE_CONNECTION_TIMEOUT");
 });
