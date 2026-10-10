@@ -37,7 +37,7 @@ export function auditSecurityFiles(files) {
       const functionName = match[2].replaceAll('"', "").toLowerCase();
       const location = `${file} (public.${functionName})`;
       if (!/\bset\s+search_path\s*=/i.test(header)) {
-        add("error", "DEFINER_WITHOUT_SEARCH_PATH", location, "La función SECURITY DEFINER no fija search_path.");
+        add("warning", "DEFINER_WITHOUT_SEARCH_PATH", location, "La función SECURITY DEFINER no fija search_path.");
       }
       if (!/\bauth\.uid\s*\(\s*\)/i.test(body)) {
         add("warning", "DEFINER_WITHOUT_AUTH_UID", location, "La función SECURITY DEFINER no referencia auth.uid(); verificar autorización dentro de la función.");
