@@ -69,6 +69,6 @@ jobs:
           echo "::warning::Supabase live audit NOT RUN: falta el secreto SUPABASE_DB_URL."
           {
             echo "## Auditoría de Supabase en vivo"
-            echo "**Estado: NO VERIFICADO.** No se configuró el secreto `SUPABASE_DB_URL`; este workflow no confirma los permisos reales de la base de datos."
+            echo "**Estado: NO VERIFICADO.** No se configuró el secreto SUPABASE_DB_URL; este workflow no confirma los permisos reales de la base de datos."
             echo "Configurar el secreto en Settings → Secrets and variables → Actions para habilitar la consulta de solo lectura."
           } >> "$GITHUB_STEP_SUMMARY"
