@@ -146,6 +146,17 @@ test("aprueba helpers RLS en private con permisos para evaluar políticas", () =
   assert.equal(report.warnings, 0);
 });
 
+
+test("falla si un helper RLS permanece en public aunque también exista en private", () => {
+  const report = evaluateSecurityDefinerExposure([
+    ...healthyDefinerSnapshot,
+    { signature: "match_org_id(uuid)", functionConfig: fixedPath, anonCanExecute: true,
+      authenticatedCanExecute: true, serviceRoleCanExecute: true },
+  ]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "RLS_HELPER_STILL_PUBLIC"));
+});
+
 test("falla ante una nueva función SECURITY DEFINER ejecutable públicamente", () => {
   const report = evaluateSecurityDefinerExposure([
     ...healthyDefinerSnapshot,
