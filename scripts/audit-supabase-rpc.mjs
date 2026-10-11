@@ -19,7 +19,7 @@ security_definers AS (
     has_function_privilege('service_role', p.oid, 'EXECUTE') AS "serviceRoleCanExecute"
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
-  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.prosecdef
+  WHERE n.nspname IN ('public', 'private') AND p.prokind = 'f' AND p.prosecdef
 )
 SELECT json_build_object(
   'target', (
@@ -187,6 +187,15 @@ const PUBLIC_RLS_HELPERS = new Set([
   "match_org_id(uuid)",
   "tournament_category_org_id(uuid)",
 ]);
+const PRIVATE_RLS_HELPERS = new Set([
+  "private.can_manage_org(uuid)",
+  "private.can_moderate_org(uuid)",
+  "private.has_org_role(uuid,app_role[])",
+  "private.is_org_member(uuid)",
+  "private.is_superadmin()",
+  "private.match_org_id(uuid)",
+  "private.tournament_category_org_id(uuid)",
+]);
 const AUTHENTICATED_RPCS = new Set([
   "generate_tournament_sessions(uuid,date,integer,integer)",
   "lock_match_score(uuid,uuid)",
@@ -217,10 +226,10 @@ export function evaluateSecurityDefinerExposure(functions) {
       }
 
       if (PUBLIC_RLS_HELPERS.has(signature)) {
+        add("error", "RLS_HELPER_STILL_PUBLIC", `La función auxiliar RLS ${signature} sigue en public y puede exponerse como RPC; debe residir en private.`);
+      } else if (PRIVATE_RLS_HELPERS.has(signature)) {
         if (fn.anonCanExecute !== true || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
           add("error", "RLS_HELPER_EXECUTE_CHANGED", `La función auxiliar RLS ${signature} perdió un permiso requerido por las políticas actuales.`);
-        } else {
-          add("warning", "PUBLIC_RLS_HELPER_EXPOSED", `La función auxiliar SECURITY DEFINER ${signature} sigue expuesta como RPC pública; revisar su traslado a un esquema no expuesto sin romper RLS.`);
         }
       } else if (AUTHENTICATED_RPCS.has(signature)) {
         if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
@@ -239,7 +248,7 @@ export function evaluateSecurityDefinerExposure(functions) {
       }
     }
 
-    for (const signature of [...PUBLIC_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...SERVICE_ONLY_RPCS]) {
+    for (const signature of [...PRIVATE_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...SERVICE_ONLY_RPCS]) {
       if (!seen.has(signature)) {
         add("error", "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING", `No se encontró la función SECURITY DEFINER esperada ${signature} en public.`);
       }
