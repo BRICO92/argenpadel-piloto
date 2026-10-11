@@ -8,7 +8,11 @@ const migrationPath = path.join(
   "supabase/migrations/20261011030000_harden_definer_rpc_exposure.sql",
 );
 const migration = fs.readFileSync(migrationPath, "utf8");
-const statements = migration.split(";").map((statement) => statement.trim()).filter(Boolean);
+const statements = migration
+  .replace(/^--.*$/gm, "")
+  .split(";")
+  .map((statement) => statement.trim())
+  .filter(Boolean);
 
 const hardenedFunctions = [
   "can_manage_org",
