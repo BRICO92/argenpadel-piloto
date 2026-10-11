@@ -38,10 +38,9 @@ test("pins the search_path for every SECURITY DEFINER helper found in the live a
 
 test("revokes unauthenticated execution of the tournament-session mutation RPC", () => {
   const revoke = statements.find((item) =>
-    item.startsWith("REVOKE EXECUTE ON FUNCTION public.generate_tournament_sessions(")
-  );
+    item.toLowerCase().startsWith("revoke execute on function public.generate_tournament_sessions(")
   const grant = statements.find((item) =>
-    item.startsWith("GRANT EXECUTE ON FUNCTION public.generate_tournament_sessions(")
+    item.toLowerCase().startsWith("grant execute on function public.generate_tournament_sessions(")
   );
   assert.ok(revoke && revoke.includes("FROM PUBLIC, anon"));
   assert.ok(grant && grant.includes("TO authenticated, service_role"));
