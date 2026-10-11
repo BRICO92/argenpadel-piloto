@@ -7,18 +7,46 @@ const EXPECTED_SIGNATURE =
 
 const LIVE_QUERY = String.raw`
 BEGIN READ ONLY;
+WITH target AS (
+  SELECT to_regprocedure('public.apply_padeliq_result(uuid,uuid,numeric,numeric,numeric,integer,integer,numeric)') AS oid
+),
+security_definers AS (
+  SELECT
+    p.oid::regprocedure::text AS signature,
+    p.proconfig AS "functionConfig",
+    has_function_privilege('anon', p.oid, 'EXECUTE') AS "anonCanExecute",
+    has_function_privilege('authenticated', p.oid, 'EXECUTE') AS "authenticatedCanExecute",
+    has_function_privilege('service_role', p.oid, 'EXECUTE') AS "serviceRoleCanExecute"
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.prosecdef
+)
 SELECT json_build_object(
-  'functionFound', p.oid IS NOT NULL,
-  'signature', CASE WHEN p.oid IS NULL THEN NULL ELSE p.oid::regprocedure::text END,
-  'securityDefiner', p.prosecdef,
-  'functionConfig', p.proconfig,
-  'acl', p.proacl::text,
-  'anonCanExecute', CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('anon', p.oid, 'EXECUTE') END,
-  'authenticatedCanExecute', CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('authenticated', p.oid, 'EXECUTE') END,
-  'serviceRoleCanExecute', CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('service_role', p.oid, 'EXECUTE') END
-)::text
-FROM (SELECT to_regprocedure('public.apply_padeliq_result(uuid,uuid,numeric,numeric,numeric,integer,integer,numeric)') AS oid) target
-LEFT JOIN pg_proc p ON p.oid = target.oid;
+  'target', (
+    SELECT json_build_object(
+      'functionFound', p.oid IS NOT NULL,
+      'signature', CASE WHEN p.oid IS NULL THEN NULL ELSE p.oid::regprocedure::text END,
+      'securityDefiner', p.prosecdef,
+      'functionConfig', p.proconfig,
+      'acl', p.proacl::text,
+      'anonCanExecute', CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('anon', p.oid, 'EXECUTE') END,
+      'authenticatedCanExecute', CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('authenticated', p.oid, 'EXECUTE') END,
+      'serviceRoleCanExecute', CASE WHEN p.oid IS NULL THEN NULL ELSE has_function_privilege('service_role', p.oid, 'EXECUTE') END
+    )
+    FROM target LEFT JOIN pg_proc p ON p.oid = target.oid
+  ),
+  'securityDefinerFunctions',
+  COALESCE(
+    (SELECT json_agg(json_build_object(
+      'signature', signature,
+      'functionConfig', "functionConfig",
+      'anonCanExecute', "anonCanExecute",
+      'authenticatedCanExecute', "authenticatedCanExecute",
+      'serviceRoleCanExecute', "serviceRoleCanExecute"
+    ) ORDER BY signature) FROM security_definers),
+    '[]'::json
+  )
+)::text;
 ROLLBACK;
 `;
 
@@ -150,6 +178,79 @@ export function evaluateSupabaseRpcAudit(snapshot) {
   };
 }
 
+const PUBLIC_RLS_HELPERS = new Set([
+  "can_manage_org(uuid)",
+  "can_moderate_org(uuid)",
+  "has_org_role(uuid,app_role[])",
+  "is_org_member(uuid)",
+  "is_superadmin()",
+  "match_org_id(uuid)",
+  "tournament_category_org_id(uuid)",
+]);
+const AUTHENTICATED_RPCS = new Set([
+  "generate_tournament_sessions(uuid,date,integer,integer)",
+  "lock_match_score(uuid,uuid)",
+  "record_match_point(uuid,match_side,uuid)",
+  "undo_last_match_point(uuid)",
+]);
+const SERVICE_ONLY_RPCS = new Set([
+  EXPECTED_SIGNATURE,
+  "tournament_org_id(uuid)",
+]);
+
+export function evaluateSecurityDefinerExposure(functions) {
+  const findings = [];
+  const add = (severity, code, message) => findings.push({ severity, code, message });
+  if (!Array.isArray(functions)) {
+    add("error", "SECDEF_AUDIT_MISSING", "No se pudo enumerar la superficie SECURITY DEFINER del esquema public.");
+  } else {
+    const seen = new Set();
+    for (const fn of functions) {
+      const signature = typeof fn?.signature === "string" ? fn.signature : "";
+      if (!signature) {
+        add("error", "SECDEF_SIGNATURE_MISSING", "Se encontró una función SECURITY DEFINER sin firma verificable.");
+        continue;
+      }
+      seen.add(signature);
+      if (!configHasExpectedSearchPath(fn.functionConfig)) {
+        add("error", "SECDEF_SEARCH_PATH_UNSAFE", `La función ${signature} no tiene search_path fijo public, pg_temp.`);
+      }
+
+      if (PUBLIC_RLS_HELPERS.has(signature)) {
+        if (fn.anonCanExecute !== true || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
+          add("error", "RLS_HELPER_EXECUTE_CHANGED", `La función auxiliar RLS ${signature} perdió un permiso requerido por las políticas actuales.`);
+        } else {
+          add("warning", "PUBLIC_RLS_HELPER_EXPOSED", `La función auxiliar SECURITY DEFINER ${signature} sigue expuesta como RPC pública; revisar su traslado a un esquema no expuesto sin romper RLS.`);
+        }
+      } else if (AUTHENTICATED_RPCS.has(signature)) {
+        if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
+          add("error", "AUTHENTICATED_RPC_ACL_CHANGED", `Los permisos esperados de la RPC autenticada ${signature} cambiaron.`);
+        }
+      } else if (SERVICE_ONLY_RPCS.has(signature)) {
+        if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== false || fn.serviceRoleCanExecute !== true) {
+          add("error", "SERVICE_ONLY_RPC_ACL_CHANGED", `La RPC de servicio ${signature} tiene permisos de ejecución inesperados.`);
+        }
+      } else {
+        if (fn.anonCanExecute === true || fn.authenticatedCanExecute === true) {
+          add("error", "UNEXPECTED_SECURITY_DEFINER_EXECUTE", `La función SECURITY DEFINER ${signature} no está en la lista revisada y es ejecutable por un rol público.`);
+        } else {
+          add("warning", "UNREVIEWED_SECURITY_DEFINER_FUNCTION", `La función SECURITY DEFINER ${signature} no está en la lista revisada; requiere revisión humana.`);
+        }
+      }
+    }
+
+    for (const signature of [...PUBLIC_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...SERVICE_ONLY_RPCS]) {
+      if (!seen.has(signature)) {
+        add("error", "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING", `No se encontró la función SECURITY DEFINER esperada ${signature} en public.`);
+      }
+    }
+  }
+
+  const errors = findings.filter((item) => item.severity === "error").length;
+  const warnings = findings.filter((item) => item.severity === "warning").length;
+  return { status: errors ? "failed" : warnings ? "warning" : "passed", ok: errors === 0, errors, warnings, findings };
+}
+
 export function parsePsqlSnapshot(stdout) {
   const lines = stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
   const jsonLine = [...lines].reverse().find((line) => line.startsWith("{") && line.endsWith("}"));
@@ -236,7 +337,17 @@ async function main() {
     return;
   }
 
-  const report = evaluateSupabaseRpcAudit(snapshot);
+  const targetSnapshot = snapshot?.target ?? snapshot;
+  const report = evaluateSupabaseRpcAudit(targetSnapshot);
+  const exposureReport = evaluateSecurityDefinerExposure(snapshot?.securityDefinerFunctions);
+  report.findings.push(...exposureReport.findings);
+  report.errors += exposureReport.errors;
+  report.warnings += exposureReport.warnings;
+  report.ok = report.errors === 0;
+  report.status = report.errors ? "failed" : report.warnings ? "warning" : "passed";
+  report.securityDefinerFunctionsChecked = Array.isArray(snapshot?.securityDefinerFunctions)
+    ? snapshot.securityDefinerFunctions.length
+    : 0;
   printReport(report);
   if (!report.ok) process.exitCode = 1;
 }
