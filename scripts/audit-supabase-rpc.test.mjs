@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRpcAudit, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
+import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
 
 const healthySnapshot = {
   functionFound: true,
@@ -102,4 +102,82 @@ test("clasifica error de autenticación sin exponer el mensaje original", () => 
 test("clasifica problemas de DNS y timeout", () => {
   assert.equal(classifyConnectionFailure("could not translate host name").code, "SUPABASE_DNS_FAILED");
   assert.equal(classifyConnectionFailure("connection timed out").code, "SUPABASE_CONNECTION_TIMEOUT");
+});
+
+const fixedPath = ["search_path=public, pg_temp"];
+const rlsHelperSignatures = [
+  "can_manage_org(uuid)",
+  "can_moderate_org(uuid)",
+  "has_org_role(uuid,app_role[])",
+  "is_org_member(uuid)",
+  "is_superadmin()",
+  "match_org_id(uuid)",
+  "tournament_category_org_id(uuid)",
+];
+const authenticatedRpcSignatures = [
+  "generate_tournament_sessions(uuid,date,integer,integer)",
+  "lock_match_score(uuid,uuid)",
+  "record_match_point(uuid,match_side,uuid)",
+  "undo_last_match_point(uuid)",
+];
+const serviceOnlySignatures = [
+  "apply_padeliq_result(uuid,uuid,numeric,numeric,numeric,integer,integer,numeric)",
+  "tournament_org_id(uuid)",
+];
+const healthyDefinerSnapshot = [
+  ...rlsHelperSignatures.map((signature) => ({
+    signature, functionConfig: fixedPath, anonCanExecute: true,
+    authenticatedCanExecute: true, serviceRoleCanExecute: true,
+  })),
+  ...authenticatedRpcSignatures.map((signature) => ({
+    signature, functionConfig: fixedPath, anonCanExecute: false,
+    authenticatedCanExecute: true, serviceRoleCanExecute: true,
+  })),
+  ...serviceOnlySignatures.map((signature) => ({
+    signature, functionConfig: fixedPath, anonCanExecute: false,
+    authenticatedCanExecute: false, serviceRoleCanExecute: true,
+  })),
+];
+
+test("audita todos los SECURITY DEFINER conocidos y registra helpers RLS como deuda", () => {
+  const report = evaluateSecurityDefinerExposure(healthyDefinerSnapshot);
+  assert.equal(report.ok, true);
+  assert.equal(report.errors, 0);
+  assert.equal(report.warnings, 7);
+  assert.equal(report.findings.filter((item) => item.code === "PUBLIC_RLS_HELPER_EXPOSED").length, 7);
+});
+
+test("falla ante una nueva función SECURITY DEFINER ejecutable públicamente", () => {
+  const report = evaluateSecurityDefinerExposure([
+    ...healthyDefinerSnapshot,
+    { signature: "new_admin_rpc(uuid)", functionConfig: fixedPath, anonCanExecute: true,
+      authenticatedCanExecute: false, serviceRoleCanExecute: true },
+  ]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "UNEXPECTED_SECURITY_DEFINER_EXECUTE"));
+});
+
+test("falla si un helper RLS pierde ejecución requerida por políticas existentes", () => {
+  const functions = healthyDefinerSnapshot.map((item) =>
+    item.signature === "match_org_id(uuid)" ? { ...item, anonCanExecute: false } : item
+  );
+  const report = evaluateSecurityDefinerExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "RLS_HELPER_EXECUTE_CHANGED"));
+});
+
+test("falla si cualquier SECURITY DEFINER carece de search_path fijo", () => {
+  const functions = healthyDefinerSnapshot.map((item) =>
+    item.signature === "record_match_point(uuid,match_side,uuid)" ? { ...item, functionConfig: [] } : item
+  );
+  const report = evaluateSecurityDefinerExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "SECDEF_SEARCH_PATH_UNSAFE"));
+});
+
+test("falla si falta una función esperada en el inventario live", () => {
+  const functions = healthyDefinerSnapshot.filter((item) => item.signature !== "tournament_org_id(uuid)");
+  const report = evaluateSecurityDefinerExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING"));
 });
