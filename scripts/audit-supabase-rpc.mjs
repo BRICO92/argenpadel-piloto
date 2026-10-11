@@ -214,6 +214,12 @@ export function evaluateSecurityDefinerExposure(functions) {
     add("error", "SECDEF_AUDIT_MISSING", "No se pudo enumerar la superficie SECURITY DEFINER del esquema public.");
   } else {
     const seen = new Set();
+    const functionSignatures = new Set(functions.map((fn) => typeof fn?.signature === "string" ? fn.signature : ""));
+    // The release sequence applies database migrations only after Production is READY.
+    // Accept the complete pre-migration state as a warning, but reject partial moves.
+    const legacyRlsHelperState =
+      [...PUBLIC_RLS_HELPERS].every((signature) => functionSignatures.has(signature)) &&
+      [...PRIVATE_RLS_HELPERS].every((signature) => !functionSignatures.has(signature));
     for (const fn of functions) {
       const signature = typeof fn?.signature === "string" ? fn.signature : "";
       if (!signature) {
@@ -226,7 +232,11 @@ export function evaluateSecurityDefinerExposure(functions) {
       }
 
       if (PUBLIC_RLS_HELPERS.has(signature)) {
-        add("error", "RLS_HELPER_STILL_PUBLIC", `La función auxiliar RLS ${signature} sigue en public y puede exponerse como RPC; debe residir en private.`);
+        if (legacyRlsHelperState) {
+          add("warning", "RLS_HELPER_MIGRATION_PENDING", `La función auxiliar RLS ${signature} sigue en public; aplicar la migración de traslado después de verificar Production.`);
+        } else {
+          add("error", "RLS_HELPER_STILL_PUBLIC", `La función auxiliar RLS ${signature} sigue en public mientras la migración privada está aplicada o incompleta.`);
+        }
       } else if (PRIVATE_RLS_HELPERS.has(signature)) {
         if (fn.anonCanExecute !== true || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
           add("error", "RLS_HELPER_EXECUTE_CHANGED", `La función auxiliar RLS ${signature} perdió un permiso requerido por las políticas actuales.`);
@@ -250,7 +260,8 @@ export function evaluateSecurityDefinerExposure(functions) {
 
     for (const signature of [...PRIVATE_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...SERVICE_ONLY_RPCS]) {
       if (!seen.has(signature)) {
-        add("error", "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING", `No se encontró la función SECURITY DEFINER esperada ${signature} en public.`);
+        if (legacyRlsHelperState && PRIVATE_RLS_HELPERS.has(signature)) continue;
+        add("error", "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING", `No se encontró la función SECURITY DEFINER esperada ${signature} en los esquemas auditados.`);
       }
     }
   }
