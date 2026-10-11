@@ -8,6 +8,7 @@ const migrationPath = path.join(
   "supabase/migrations/20261011030000_harden_definer_rpc_exposure.sql",
 );
 const migration = fs.readFileSync(migrationPath, "utf8");
+const statements = migration.split(";").map((statement) => statement.trim()).filter(Boolean);
 
 const hardenedFunctions = [
   "can_manage_org",
@@ -23,21 +24,21 @@ const hardenedFunctions = [
 
 test("pins the search_path for every SECURITY DEFINER helper found in the live audit", () => {
   for (const name of hardenedFunctions) {
-    assert.match(
-      migration,
-      new RegExp("ALTER\\s+FUNCTION\\s+public\\." + name + "\\s*\\([\\s\\S]*?\\)\\s+SET\\s+search_path\\s*=\\s*public\\s*,\\s*pg_temp", "i"),
-      name + " must explicitly put pg_temp last in search_path",
+    const statement = statements.find((item) =>
+      item.toLowerCase().startsWith("alter function public." + name + "(")
     );
+    assert.ok(statement, name + " must have an ALTER FUNCTION statement");
+    assert.match(statement, /SET\s+search_path\s*=\s*public\s*,\s*pg_temp/i);
   }
 });
 
 test("revokes unauthenticated execution of the tournament-session mutation RPC", () => {
-  assert.match(
-    migration,
-    /REVOKE\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.generate_tournament_sessions\\s*\\([\\s\\S]*?\\)\\s+FROM\\s+PUBLIC\\s*,\\s*anon/i,
-  );
-  assert.match(
-    migration,
-    /GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.generate_tournament_sessions\\s*\\([\\s\\S]*?\\)\\s+TO\\s+authenticated\\s*,\\s*service_role/i,
-  );
+  assert.ok(statements.some((item) =>
+    /^REVOKE EXECUTE ON FUNCTION public\.generate_tournament_sessions\(/i.test(item) &&
+    /FROM PUBLIC, anon/i.test(item)
+  ));
+  assert.ok(statements.some((item) =>
+    /^GRANT EXECUTE ON FUNCTION public\.generate_tournament_sessions\(/i.test(item) &&
+    /TO authenticated, service_role/i.test(item)
+  ));
 });
