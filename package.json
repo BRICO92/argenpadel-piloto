@@ -10,7 +10,8 @@
     "test": "node --experimental-strip-types --test",
     "test:e2e": "playwright test",
     "audit:tournaments": "node scripts/audit-tournament-state.mjs",
-    "audit:security": "node scripts/audit-security.mjs"
+    "audit:security": "node scripts/audit-security.mjs",
+    "audit:supabase-rpc": "node scripts/audit-supabase-rpc.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "latest",
