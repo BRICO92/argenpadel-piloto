@@ -36,3 +36,17 @@ test("elimina EXECUTE implícito de PUBLIC para todos los helpers", () => {
   const revokeStatements = migration.match(/REVOKE ALL ON FUNCTION private\.[^;]+ FROM PUBLIC;/gi) || [];
   assert.equal(revokeStatements.length, 7);
 });
+
+test("actualiza las RPCs dependientes para llamar a helpers privados", () => {
+  for (const signature of [
+    "private.can_manage_org(",
+    "private.match_org_id(",
+    "private.can_moderate_org(",
+  ]) {
+    assert.ok(migration.includes(signature), `Falta la referencia esperada: ${signature}`);
+  }
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.generate_tournament_sessions/i);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.lock_match_score/i);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.record_match_point/i);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION public\.undo_last_match_point/i);
+});
