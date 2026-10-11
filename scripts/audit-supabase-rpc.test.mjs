@@ -106,13 +106,13 @@ test("clasifica problemas de DNS y timeout", () => {
 
 const fixedPath = ["search_path=public, pg_temp"];
 const rlsHelperSignatures = [
-  "can_manage_org(uuid)",
-  "can_moderate_org(uuid)",
-  "has_org_role(uuid,app_role[])",
-  "is_org_member(uuid)",
-  "is_superadmin()",
-  "match_org_id(uuid)",
-  "tournament_category_org_id(uuid)",
+  "private.can_manage_org(uuid)",
+  "private.can_moderate_org(uuid)",
+  "private.has_org_role(uuid,app_role[])",
+  "private.is_org_member(uuid)",
+  "private.is_superadmin()",
+  "private.match_org_id(uuid)",
+  "private.tournament_category_org_id(uuid)",
 ];
 const authenticatedRpcSignatures = [
   "generate_tournament_sessions(uuid,date,integer,integer)",
@@ -139,12 +139,11 @@ const healthyDefinerSnapshot = [
   })),
 ];
 
-test("audita todos los SECURITY DEFINER conocidos y registra helpers RLS como deuda", () => {
+test("aprueba helpers RLS en private con permisos para evaluar políticas", () => {
   const report = evaluateSecurityDefinerExposure(healthyDefinerSnapshot);
   assert.equal(report.ok, true);
   assert.equal(report.errors, 0);
-  assert.equal(report.warnings, 7);
-  assert.equal(report.findings.filter((item) => item.code === "PUBLIC_RLS_HELPER_EXPOSED").length, 7);
+  assert.equal(report.warnings, 0);
 });
 
 test("falla ante una nueva función SECURITY DEFINER ejecutable públicamente", () => {
@@ -157,9 +156,9 @@ test("falla ante una nueva función SECURITY DEFINER ejecutable públicamente", 
   assert.ok(report.findings.some((item) => item.code === "UNEXPECTED_SECURITY_DEFINER_EXECUTE"));
 });
 
-test("falla si un helper RLS pierde ejecución requerida por políticas existentes", () => {
+test("falla si un helper RLS privado pierde ejecución requerida por políticas existentes", () => {
   const functions = healthyDefinerSnapshot.map((item) =>
-    item.signature === "match_org_id(uuid)" ? { ...item, anonCanExecute: false } : item
+    item.signature === "private.match_org_id(uuid)" ? { ...item, anonCanExecute: false } : item
   );
   const report = evaluateSecurityDefinerExposure(functions);
   assert.equal(report.ok, false);
