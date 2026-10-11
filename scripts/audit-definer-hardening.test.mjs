@@ -28,17 +28,17 @@ test("pins the search_path for every SECURITY DEFINER helper found in the live a
       item.toLowerCase().startsWith("alter function public." + name + "(")
     );
     assert.ok(statement, name + " must have an ALTER FUNCTION statement");
-    assert.match(statement, /SET\s+search_path\s*=\s*public\s*,\s*pg_temp/i);
+    assert.ok(statement.includes("SET search_path = public, pg_temp"), name + " must pin search_path");
   }
 });
 
 test("revokes unauthenticated execution of the tournament-session mutation RPC", () => {
-  assert.ok(statements.some((item) =>
-    /^REVOKE EXECUTE ON FUNCTION public\.generate_tournament_sessions\(/i.test(item) &&
-    /FROM PUBLIC, anon/i.test(item)
-  ));
-  assert.ok(statements.some((item) =>
-    /^GRANT EXECUTE ON FUNCTION public\.generate_tournament_sessions\(/i.test(item) &&
-    /TO authenticated, service_role/i.test(item)
-  ));
+  const revoke = statements.find((item) =>
+    item.startsWith("REVOKE EXECUTE ON FUNCTION public.generate_tournament_sessions(")
+  );
+  const grant = statements.find((item) =>
+    item.startsWith("GRANT EXECUTE ON FUNCTION public.generate_tournament_sessions(")
+  );
+  assert.ok(revoke && revoke.includes("FROM PUBLIC, anon"));
+  assert.ok(grant && grant.includes("TO authenticated, service_role"));
 });
