@@ -21,15 +21,11 @@ test("preserva privilegios CRUD y el control de acceso mediante RLS", () => {
   assert.doesNotMatch(migration, /REVOKE\s+(?:ALL|SELECT|INSERT|UPDATE|DELETE)\b/i);
 });
 
-test("aplica el mismo endurecimiento a futuras tablas para ambos roles propietarios", () => {
-  for (const owner of ["postgres", "supabase_admin"]) {
-    assert.match(
-      migration,
-      new RegExp(
-        "ALTER DEFAULT PRIVILEGES FOR ROLE " + owner +
-        "[\\s\\S]*?REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated",
-        "i",
-      ),
-    );
-  }
+test("endurece ACL por defecto para futuras tablas creadas por el rol de migración", () => {
+  assert.match(
+    migration,
+    /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public\s+REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated/i,
+  );
+  assert.doesNotMatch(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin/i);
+  assert.match(migration, /remain a separately tracked item requiring authorized access/i);
 });
