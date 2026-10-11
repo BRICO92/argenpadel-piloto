@@ -147,6 +147,18 @@ test("aprueba helpers RLS en private con permisos para evaluar políticas", () =
 });
 
 
+test("acepta como warning el estado previo completo mientras la migración espera su ventana", () => {
+  const legacySnapshot = healthyDefinerSnapshot.map((item) => ({
+    ...item,
+    signature: item.signature.startsWith("private.") ? item.signature.slice("private.".length) : item.signature,
+  }));
+  const report = evaluateSecurityDefinerExposure(legacySnapshot);
+  assert.equal(report.ok, true);
+  assert.equal(report.errors, 0);
+  assert.equal(report.warnings, 7);
+  assert.equal(report.findings.filter((item) => item.code === "RLS_HELPER_MIGRATION_PENDING").length, 7);
+});
+
 test("falla si un helper RLS permanece en public aunque también exista en private", () => {
   const report = evaluateSecurityDefinerExposure([
     ...healthyDefinerSnapshot,
