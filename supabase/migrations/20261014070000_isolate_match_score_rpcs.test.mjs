@@ -17,7 +17,7 @@ test('moves all four SECURITY DEFINER implementations into the private schema', 
 });
 
 test('keeps exposed public RPC wrappers SECURITY INVOKER', () => {
-  assert.equal((sql.match(/^\\s*SECURITY INVOKER\\s*$/gm) ?? []).length, 4);
+  assert.equal((sql.match(/^\s*SECURITY INVOKER\s*$/gm) ?? []).length, 4);
   for (const name of ['generate_tournament_sessions', 'lock_match_score', 'record_match_point', 'undo_last_match_point']) {
     assert.ok(sql.includes(`CREATE FUNCTION public.${name}(`), `missing public wrapper: ${name}`);
     assert.ok(sql.includes(`SELECT private.${name}(`), `wrapper must delegate to private implementation: ${name}`);
