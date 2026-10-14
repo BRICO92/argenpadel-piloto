@@ -197,6 +197,12 @@ const PRIVATE_RLS_HELPERS = new Set([
   "private.tournament_category_org_id(uuid)",
 ]);
 const AUTHENTICATED_RPCS = new Set([
+  "private.generate_tournament_sessions(uuid,date,integer,integer)",
+  "private.lock_match_score(uuid,uuid)",
+  "private.record_match_point(uuid,match_side,uuid)",
+  "private.undo_last_match_point(uuid)",
+]);
+const LEGACY_AUTHENTICATED_RPCS = new Set([
   "generate_tournament_sessions(uuid,date,integer,integer)",
   "lock_match_score(uuid,uuid)",
   "record_match_point(uuid,match_side,uuid)",
@@ -220,6 +226,9 @@ export function evaluateSecurityDefinerExposure(functions) {
     const legacyRlsHelperState =
       [...PUBLIC_RLS_HELPERS].every((signature) => functionSignatures.has(signature)) &&
       [...PRIVATE_RLS_HELPERS].every((signature) => !functionSignatures.has(signature));
+    const legacyAuthenticatedRpcState =
+      [...LEGACY_AUTHENTICATED_RPCS].every((signature) => functionSignatures.has(signature)) &&
+      [...AUTHENTICATED_RPCS].every((signature) => !functionSignatures.has(signature));
     for (const fn of functions) {
       const signature = typeof fn?.signature === "string" ? fn.signature : "";
       if (!signature) {
@@ -241,6 +250,12 @@ export function evaluateSecurityDefinerExposure(functions) {
         if (fn.anonCanExecute !== true || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
           add("error", "RLS_HELPER_EXECUTE_CHANGED", `La función auxiliar RLS ${signature} perdió un permiso requerido por las políticas actuales.`);
         }
+      } else if (LEGACY_AUTHENTICATED_RPCS.has(signature)) {
+        if (legacyAuthenticatedRpcState) {
+          add("warning", "MATCH_RPC_MIGRATION_PENDING", `La implementación privilegiada ${signature} sigue en public; aplicar el traslado a private después de verificar Production.`);
+        } else {
+          add("error", "MATCH_RPC_STILL_PUBLIC", `La implementación privilegiada ${signature} sigue en public mientras la migración privada está aplicada o incompleta.`);
+        }
       } else if (AUTHENTICATED_RPCS.has(signature)) {
         if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
           add("error", "AUTHENTICATED_RPC_ACL_CHANGED", `Los permisos esperados de la RPC autenticada ${signature} cambiaron.`);
@@ -261,6 +276,7 @@ export function evaluateSecurityDefinerExposure(functions) {
     for (const signature of [...PRIVATE_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...SERVICE_ONLY_RPCS]) {
       if (!seen.has(signature)) {
         if (legacyRlsHelperState && PRIVATE_RLS_HELPERS.has(signature)) continue;
+        if (legacyAuthenticatedRpcState && AUTHENTICATED_RPCS.has(signature)) continue;
         add("error", "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING", `No se encontró la función SECURITY DEFINER esperada ${signature} en los esquemas auditados.`);
       }
     }

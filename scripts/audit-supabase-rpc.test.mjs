@@ -115,10 +115,10 @@ const rlsHelperSignatures = [
   "private.tournament_category_org_id(uuid)",
 ];
 const authenticatedRpcSignatures = [
-  "generate_tournament_sessions(uuid,date,integer,integer)",
-  "lock_match_score(uuid,uuid)",
-  "record_match_point(uuid,match_side,uuid)",
-  "undo_last_match_point(uuid)",
+  "private.generate_tournament_sessions(uuid,date,integer,integer)",
+  "private.lock_match_score(uuid,uuid)",
+  "private.record_match_point(uuid,match_side,uuid)",
+  "private.undo_last_match_point(uuid)",
 ];
 const serviceOnlySignatures = [
   "apply_padeliq_result(uuid,uuid,numeric,numeric,numeric,integer,integer,numeric)",
@@ -155,8 +155,9 @@ test("acepta como warning el estado previo completo mientras la migración esper
   const report = evaluateSecurityDefinerExposure(legacySnapshot);
   assert.equal(report.ok, true);
   assert.equal(report.errors, 0);
-  assert.equal(report.warnings, 7);
+  assert.equal(report.warnings, 11);
   assert.equal(report.findings.filter((item) => item.code === "RLS_HELPER_MIGRATION_PENDING").length, 7);
+  assert.equal(report.findings.filter((item) => item.code === "MATCH_RPC_MIGRATION_PENDING").length, 4);
 });
 
 test("falla si un helper RLS permanece en public aunque también exista en private", () => {
@@ -190,7 +191,7 @@ test("falla si un helper RLS privado pierde ejecución requerida por políticas 
 
 test("falla si cualquier SECURITY DEFINER carece de search_path fijo", () => {
   const functions = healthyDefinerSnapshot.map((item) =>
-    item.signature === "record_match_point(uuid,match_side,uuid)" ? { ...item, functionConfig: [] } : item
+    item.signature === "private.record_match_point(uuid,match_side,uuid)" ? { ...item, functionConfig: [] } : item
   );
   const report = evaluateSecurityDefinerExposure(functions);
   assert.equal(report.ok, false);
