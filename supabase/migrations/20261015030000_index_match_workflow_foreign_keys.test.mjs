@@ -20,12 +20,15 @@ const expectedIndexes = [
 
 test("migration adds all expected match workflow FK indexes repeat-safely", () => {
   for (const name of expectedIndexes) {
-    assert.match(migration, new RegExp("CREATE\\s+INDEX\\s+IF\\s+NOT\\s+EXISTS\\s+" + name, "i"));
+    assert.ok(migration.includes("CREATE INDEX IF NOT EXISTS " + name), "missing index: " + name);
   }
-  assert.equal((migration.match(/CREATE\\s+INDEX\\s+IF\\s+NOT\\s+EXISTS/gi) ?? []).length, expectedIndexes.length);
+  assert.equal(
+    migration.split("CREATE INDEX IF NOT EXISTS ").length - 1,
+    expectedIndexes.length,
+  );
 });
 
 test("migration is additive and does not alter data or access controls", () => {
-  assert.doesNotMatch(migration, /\\b(DROP|TRUNCATE|DELETE|UPDATE|ALTER\\s+TABLE)\\b/i);
-  assert.doesNotMatch(migration, /\\b(GRANT|REVOKE|CREATE\\s+POLICY|DROP\\s+POLICY)\\b/i);
+  assert.doesNotMatch(migration, /\b(DROP|TRUNCATE|DELETE|UPDATE|ALTER\s+TABLE)\b/i);
+  assert.doesNotMatch(migration, /\b(GRANT|REVOKE|CREATE\s+POLICY|DROP\s+POLICY)\b/i);
 });
