@@ -191,7 +191,7 @@ test("falla si un helper RLS privado pierde ejecución requerida por políticas 
 
 test("falla si cualquier SECURITY DEFINER carece de search_path fijo", () => {
   const functions = healthyDefinerSnapshot.map((item) =>
-    item.signature === "record_match_point(uuid,match_side,uuid)" ? { ...item, functionConfig: [] } : item
+    item.signature === "private.record_match_point(uuid,match_side,uuid)" ? { ...item, functionConfig: [] } : item
   );
   const report = evaluateSecurityDefinerExposure(functions);
   assert.equal(report.ok, false);
