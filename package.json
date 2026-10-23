@@ -11,7 +11,8 @@
     "test:e2e": "playwright test",
     "audit:tournaments": "node scripts/audit-tournament-state.mjs",
     "audit:security": "node scripts/audit-security.mjs",
-    "audit:supabase-rpc": "node scripts/audit-supabase-rpc.mjs"
+    "audit:supabase-rpc": "node scripts/audit-supabase-rpc.mjs",
+    "audit:supabase-rls": "node scripts/audit-supabase-rls.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "latest",
