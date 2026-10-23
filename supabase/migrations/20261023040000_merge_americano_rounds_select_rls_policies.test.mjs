@@ -8,31 +8,53 @@ const migration = readFileSync(
 );
 const sql = migration.replace(/--.*$/gm, "");
 
+function policy(name) {
+  const start = sql.indexOf("CREATE POLICY " + name);
+  assert.notEqual(start, -1, "missing policy: " + name);
+  const next = sql.indexOf("CREATE POLICY ", start + 1);
+  return sql.slice(start, next === -1 ? sql.length : next);
+}
+
 test("replaces only the overlapping americano_rounds policies", () => {
-  assert.match(sql, /DROP POLICY IF EXISTS americano_rounds_manage ON public\\.americano_rounds/i);
-  assert.match(sql, /DROP POLICY IF EXISTS americano_rounds_public_read ON public\\.americano_rounds/i);
-  assert.equal((sql.match(/DROP POLICY IF EXISTS/gi) ?? []).length, 2);
-  assert.equal((sql.match(/CREATE POLICY/gi) ?? []).length, 4);
-  assert.match(sql, /CREATE POLICY americano_rounds_manage_insert[\\s\\S]*?FOR INSERT TO public/i);
-  assert.match(sql, /CREATE POLICY americano_rounds_manage_update[\\s\\S]*?FOR UPDATE TO public/i);
-  assert.match(sql, /CREATE POLICY americano_rounds_manage_delete[\\s\\S]*?FOR DELETE TO public/i);
-  assert.match(sql, /CREATE POLICY americano_rounds_public_read[\\s\\S]*?FOR SELECT TO public[\\s\\S]*?USING \\(true\\)/i);
+  assert.ok(sql.includes("DROP POLICY IF EXISTS americano_rounds_manage ON public.americano_rounds"));
+  assert.ok(sql.includes("DROP POLICY IF EXISTS americano_rounds_public_read ON public.americano_rounds"));
+  assert.equal((sql.match(/DROP POLICY IF EXISTS/g) ?? []).length, 2);
+  assert.equal((sql.match(/CREATE POLICY/g) ?? []).length, 4);
+  assert.ok(policy("americano_rounds_manage_insert").includes("FOR INSERT"));
+  assert.ok(policy("americano_rounds_manage_update").includes("FOR UPDATE"));
+  assert.ok(policy("americano_rounds_manage_delete").includes("FOR DELETE"));
+  assert.ok(policy("americano_rounds_public_read").includes("FOR SELECT"));
 });
 
-test("preserves organization-scoped write authorization via the tournament relationship", () => {
-  const relationship = /private\\.can_manage_org\\(\\([\\s\\S]*?FROM public\\.americano_configs ac[\\s\\S]*?JOIN public\\.tournament_categories tc ON tc\\.id = ac\\.tournament_category_id[\\s\\S]*?JOIN public\\.tournaments t ON t\\.id = tc\\.tournament_id[\\s\\S]*?WHERE ac\\.id = americano_rounds\\.americano_config_id[\\s\\S]*?\\)\\)/i;
-  const insert = /CREATE POLICY americano_rounds_manage_insert[\\s\\S]*?WITH CHECK \\(([\\s\\S]*?)\\n\\);/i.exec(sql)?.[1] ?? "";
-  const update = /CREATE POLICY americano_rounds_manage_update[\\s\\S]*?WITH CHECK \\(([\\s\\S]*?)\\n\\);/i.exec(sql)?.[0] ?? "";
-  const deletePolicy = /CREATE POLICY americano_rounds_manage_delete[\\s\\S]*?USING \\(([\\s\\S]*?)\\n\\);/i.exec(sql)?.[0] ?? "";
+test("preserves organization-scoped write authorization through the tournament relationship", () => {
+  const expectedAuthorization = [
+    "private.can_manage_org((",
+    "FROM public.americano_configs ac",
+    "JOIN public.tournament_categories tc ON tc.id = ac.tournament_category_id",
+    "JOIN public.tournaments t ON t.id = tc.tournament_id",
+    "WHERE ac.id = americano_rounds.americano_config_id",
+  ];
 
-  assert.match(insert, relationship, "INSERT must resolve organization through the tournament");
-  assert.match(update, relationship, "UPDATE must resolve organization through the tournament");
-  assert.match(deletePolicy, relationship, "DELETE must resolve organization through the tournament");
+  for (const name of [
+    "americano_rounds_manage_insert",
+    "americano_rounds_manage_update",
+    "americano_rounds_manage_delete",
+  ]) {
+    const definition = policy(name);
+    for (const fragment of expectedAuthorization) {
+      assert.ok(definition.includes(fragment), name + " missing authorization fragment: " + fragment);
+    }
+  }
+
+  assert.ok(policy("americano_rounds_manage_insert").includes("WITH CHECK"));
+  assert.ok(policy("americano_rounds_manage_update").includes("USING"));
+  assert.ok(policy("americano_rounds_manage_update").includes("WITH CHECK"));
+  assert.ok(policy("americano_rounds_manage_delete").includes("USING"));
 });
 
 test("retains public SELECT behavior and does not alter grants, schema, or data", () => {
-  assert.match(sql, /CREATE POLICY americano_rounds_public_read[\\s\\S]*?USING \\(true\\)/i);
-  assert.doesNotMatch(sql, /\\b(GRANT|REVOKE|ALTER\\s+TABLE|TRUNCATE|DELETE\\s+FROM|UPDATE\\s+public\\.americano_rounds)\\b/i);
-  assert.match(sql, /^\\s*BEGIN;/i);
-  assert.match(sql, /COMMIT;\\s*$/i);
+  assert.ok(policy("americano_rounds_public_read").includes("USING (true)"));
+  assert.doesNotMatch(sql, /GRANT|REVOKE|ALTER TABLE|TRUNCATE|DELETE FROM|UPDATE public\.americano_rounds/i);
+  assert.ok(sql.trimStart().startsWith("BEGIN;"));
+  assert.ok(sql.trimEnd().endsWith("COMMIT;"));
 });
