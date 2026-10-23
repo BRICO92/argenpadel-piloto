@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("./20261023010000_optimize_auth_rls_initplans.sql", import.meta.url), "utf8");
+const executableSql = migration.replace(/--.*$/gm, "");
 const expectedPolicies = [
   "replacement_read_participant",
   "notifications_self",
@@ -25,19 +26,19 @@ const expectedPolicies = [
 
 test("migration optimizes all 17 audited RLS policies", () => {
   for (const policy of expectedPolicies) {
-    assert.ok(migration.includes("ALTER POLICY " + policy + " ON public."), "missing policy: " + policy);
+    assert.ok(executableSql.includes("ALTER POLICY " + policy + " ON public."), "missing policy: " + policy);
   }
-  assert.equal((migration.match(/ALTER POLICY /g) || []).length, expectedPolicies.length);
+  assert.equal((executableSql.match(/ALTER POLICY /g) || []).length, expectedPolicies.length);
 });
 
 test("auth helper calls are wrapped in scalar SELECTs", () => {
-  assert.match(migration, /\(SELECT auth\.uid\(\)\)/);
-  assert.match(migration, /\(SELECT auth\.jwt\(\)\)/);
-  assert.doesNotMatch(migration, /(?<!SELECT )auth\.uid\(\)/i);
-  assert.doesNotMatch(migration, /(?<!SELECT )auth\.jwt\(\)/i);
+  assert.match(executableSql, /\(SELECT auth\.uid\(\)\)/);
+  assert.match(executableSql, /\(SELECT auth\.jwt\(\)\)/);
+  assert.doesNotMatch(executableSql, /(?<!SELECT )auth\.uid\(\)/i);
+  assert.doesNotMatch(executableSql, /(?<!SELECT )auth\.jwt\(\)/i);
 });
 
 test("migration does not change policy names, roles, data, or table structure", () => {
   const forbiddenSql = /\bDROP\b|\bTRUNCATE\b|\bDELETE\b|\bUPDATE\s+public\b|\bALTER\s+TABLE\b|\bGRANT\b|\bREVOKE\b|\bCREATE\s+POLICY\b/i;
-  assert.equal(forbiddenSql.test(migration), false);
+  assert.equal(forbiddenSql.test(executableSql), false);
 });
