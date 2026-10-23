@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateSupabaseRlsAudit } from "./audit-supabase-rls.mjs";
+
+const table = (overrides = {}) => ({
+  schema: "public",
+  table: "example",
+  rlsEnabled: true,
+  forceRls: false,
+  privileges: {
+    anon: { select: false, insert: false, update: false, delete: false },
+    authenticated: { select: true, insert: true, update: true, delete: true },
+  },
+  policyCount: 1,
+  policies: [{ name: "example_owner_select", command: "SELECT" }],
+  ...overrides,
+});
+
+test("aprueba tabla accesible con RLS y políticas verificables", () => {
+  const report = evaluateSupabaseRlsAudit({ tables: [table()] });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "passed");
+  assert.equal(report.tablesChecked, 1);
+});
+
+test("falla si una tabla con permisos públicos no tiene RLS", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({ rlsEnabled: false })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "PUBLIC_TABLE_WITHOUT_RLS"));
+});
+
+test("avisa cuando RLS está deshabilitado pero no hay permisos directos públicos", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      rlsEnabled: false,
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: false, insert: false, update: false, delete: false },
+      },
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "warning");
+  assert.ok(report.findings.some((item) => item.code === "RLS_DISABLED_NO_PUBLIC_GRANT"));
+});
+
+test("clasifica sin políticas y sin grants como acceso restringido, no como fallo", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      policyCount: 0,
+      policies: [],
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: false, insert: false, update: false, delete: false },
+      },
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "passed");
+  assert.ok(report.findings.some((item) => item.code === "RLS_NO_POLICIES_SERVICE_ONLY"));
+});
+
+test("avisa si hay grants pero RLS activo sin políticas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({ policyCount: 0, policies: [] })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "warning");
+  assert.ok(report.findings.some((item) => item.code === "RLS_NO_POLICIES_WITH_GRANTS"));
+});
+
+test("falla si faltan los detalles de la superficie a auditar", () => {
+  const report = evaluateSupabaseRlsAudit({});
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "RLS_SNAPSHOT_MISSING"));
+});
+
+test("no considera suficiente una lista de políticas que no puede inspeccionar", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({ policies: null })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "RLS_POLICY_DETAILS_MISSING"));
+});
