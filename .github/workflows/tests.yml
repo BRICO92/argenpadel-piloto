@@ -34,10 +34,22 @@ jobs:
       - name: Construir aplicación
         run: npm run build
 
-      - name: Instalar navegador para pruebas E2E
-        run: npx playwright install --with-deps chromium
+      - name: Instalar dependencias del navegador E2E
+        timeout-minutes: 10
+        run: npx playwright install-deps chromium
+
+      - name: Cachear navegador Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar Chromium para pruebas E2E
+        timeout-minutes: 5
+        run: npx playwright install chromium
 
       - name: Probar pantallas principales en navegador
+        timeout-minutes: 10
         run: npm run test:e2e
 
   live-supabase-audit:
