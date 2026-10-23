@@ -75,6 +75,9 @@ jobs:
       - name: Auditar permisos reales de la RPC PadelIQ
         run: npm run audit:supabase-rpc
 
+      - name: Auditar RLS, grants y políticas de tablas públicas
+        run: npm run audit:supabase-rls
+
       - name: Informar auditoría en vivo no ejecutada
         if: always() && env.SUPABASE_DB_URL == ''
         run: |
