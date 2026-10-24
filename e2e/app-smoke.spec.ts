@@ -4,11 +4,20 @@ const routes = [
   "/",
   "/administracion",
   "/administracion/torneos",
+  "/torneos",
+  "/torneos-guardados",
   "/nuevo-torneo",
+  "/torneo",
+  "/americano",
+  "/clasificacion",
   "/etapa-clasificacion",
   "/cuadro",
+  "/manual-admin",
   "/mesa",
   "/historial-torneos",
+  "/historial-parejas",
+  "/categorias",
+  "/jugadores",
 ];
 
 for (const route of routes) {
