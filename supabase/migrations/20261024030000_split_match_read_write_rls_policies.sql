@@ -1,5 +1,5 @@
 -- Split management policies away from public SELECT policies.
--- Preserve the exact organization-manager predicate for all write operations.
+-- Preserve the exact organization-manager predicate for each write operation.
 
 DROP POLICY IF EXISTS matches_manage ON public.matches;
 
