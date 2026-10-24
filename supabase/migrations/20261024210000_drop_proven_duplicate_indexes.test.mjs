@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const sql = readFileSync(new URL('./20261024100000_drop_proven_duplicate_indexes.sql', import.meta.url), 'utf8');
+const sql = readFileSync(new URL('./20261024210000_drop_proven_duplicate_indexes.sql', import.meta.url), 'utf8');
 
 test('drops only unused non-unique indexes covered by unique indexes', () => {
   const candidates = [
