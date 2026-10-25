@@ -25,6 +25,9 @@ jobs:
       - name: Instalar dependencias
         run: npm install
 
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
 
