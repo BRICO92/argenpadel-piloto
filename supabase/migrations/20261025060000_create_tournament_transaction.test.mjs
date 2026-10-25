@@ -8,7 +8,9 @@ test("tournament creation initializes all scoped and global state atomically und
   assert.match(sql, /SECURITY INVOKER/i);
   assert.match(sql, /SET search_path = public, pg_temp/i);
   assert.match(sql, /SET row_security = on/i);
+  assert.match(sql, /payload must be a JSON array/i);
   assert.match(sql, /requires exactly 10 state entries/i);
+  assert.ok(sql.indexOf("IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN") < sql.indexOf("IF jsonb_array_length(p_entries) <> 10 THEN"), "validate the JSON type before reading its length");
   assert.match(sql, /unexpected key or payload/i);
   assert.match(sql, /missing a required state entry or has duplicate keys/i);
   assert.match(sql, /Scoped tournament state does not match/i);
