@@ -23,7 +23,7 @@ jobs:
           node-version: 22
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm ci
 
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
