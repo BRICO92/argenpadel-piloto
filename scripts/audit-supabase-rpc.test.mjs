@@ -110,7 +110,7 @@ const healthyTransactionalRpcs = [
 ].map((signature) => ({
   signature,
   securityDefiner: false,
-  functionConfig: fixedPath,
+  functionConfig: ["search_path=public, pg_temp"],
   anonCanExecute: false,
   authenticatedCanExecute: true,
   serviceRoleCanExecute: false,
