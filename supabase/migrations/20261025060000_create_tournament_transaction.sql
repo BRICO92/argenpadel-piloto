@@ -31,8 +31,12 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_entries) <> 10 THEN
+  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Tournament creation payload must be a JSON array'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF jsonb_array_length(p_entries) <> 10 THEN
     RAISE EXCEPTION 'Tournament creation requires exactly 10 state entries'
       USING ERRCODE = '22023';
   END IF;
