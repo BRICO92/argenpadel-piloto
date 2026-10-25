@@ -9,7 +9,7 @@ test("new tournament state and active registry are committed before local state 
   assert.ok(start >= 0 && end > start, "continueFlow must exist");
   const flow = source.slice(start, end);
   const transaction = flow.indexOf('db.rpc("create_tournament_transaction"');
-  const clearLegacy = flow.indexOf('localStorage.removeItem("argenpadel-piloto-fixture")');
+  const clearLegacy = flow.indexOf('for(const key of ["argenpadel-piloto-fixture"');
   const saveConfig = flow.indexOf('localStorage.setItem("argenpadel-pilot-config"');
   const saveRegistry = flow.indexOf('localStorage.setItem("argenpadel-tournament-registry"');
   assert.ok(transaction >= 0, "shared creation must use the database transaction");
