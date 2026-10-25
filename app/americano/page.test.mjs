@@ -10,6 +10,6 @@ test("Americano does not persist a started tournament locally before shared writ
   assert.ok(cloudWrite >= 0, "shared-state write must exist");
   assert.ok(failureGuard > cloudWrite, "cloud failure must be checked after writes");
   assert.ok(persistCall > failureGuard, "local state must persist only after cloud writes succeed");
-  assert.ok(source.includes("}else{persistLocal();}window.location.href"), "local-only pilot mode must keep its fallback");
+  assert.ok(source.includes("}}}else{persistLocal();}window.location.href"), "local-only pilot mode must keep its fallback outside the cloud branch");
   assert.match(source, /const persistLocal=\(\)=>\{[\s\S]*?argenpadel-piloto-fixture[\s\S]*?argenpadel-piloto-results[\s\S]*?argenpadel-piloto-tournament-state/);
 });
