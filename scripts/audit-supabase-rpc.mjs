@@ -45,6 +45,24 @@ SELECT json_build_object(
       'serviceRoleCanExecute', "serviceRoleCanExecute"
     ) ORDER BY signature) FROM security_definers),
     '[]'::json
+  ),
+  'transactionalRpcs',
+  COALESCE(
+    (SELECT json_agg(json_build_object(
+      'signature', p.oid::regprocedure::text,
+      'securityDefiner', p.prosecdef,
+      'functionConfig', p.proconfig,
+      'anonCanExecute', has_function_privilege('anon', p.oid, 'EXECUTE'),
+      'authenticatedCanExecute', has_function_privilege('authenticated', p.oid, 'EXECUTE'),
+      'serviceRoleCanExecute', has_function_privilege('service_role', p.oid, 'EXECUTE')
+    ) ORDER BY p.proname)
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prokind = 'f'
+      AND p.proname IN ('persist_app_shared_state_batch', 'create_tournament_transaction')
+    ),
+    '[]'::json
   )
 )::text;
 ROLLBACK;
@@ -174,6 +192,53 @@ export function evaluateSupabaseRpcAudit(snapshot) {
     function: EXPECTED_SIGNATURE,
     errors,
     warnings,
+    findings,
+  };
+}
+
+const EXPECTED_TRANSACTIONAL_RPCS = [
+  "persist_app_shared_state_batch(jsonb)",
+  "create_tournament_transaction(text,jsonb)",
+];
+
+export function evaluateTransactionalRpcExposure(functions) {
+  const findings = [];
+  const add = (code, message) => findings.push({ severity: "error", code, message });
+  if (!Array.isArray(functions)) {
+    add("TRANSACTIONAL_RPC_SNAPSHOT_MISSING", "No se pudo verificar el inventario de RPC transaccionales.");
+  } else {
+    const bySignature = new Map(functions.map((fn) => [fn?.signature, fn]));
+    for (const signature of EXPECTED_TRANSACTIONAL_RPCS) {
+      const fn = bySignature.get(signature);
+      if (!fn) {
+        add("TRANSACTIONAL_RPC_MISSING", `No se encontró la RPC transaccional esperada ${signature}.`);
+        continue;
+      }
+      if (fn.securityDefiner !== false) {
+        add("TRANSACTIONAL_RPC_SECURITY_DEFINER", `La RPC ${signature} debe seguir siendo SECURITY INVOKER.`);
+      }
+      if (!configHasExpectedSearchPath(fn.functionConfig)) {
+        add("TRANSACTIONAL_RPC_SEARCH_PATH_UNSAFE", `La RPC ${signature} no tiene search_path fijo public, pg_temp.`);
+      }
+      if (fn.anonCanExecute !== false) {
+        add("TRANSACTIONAL_RPC_ANON_EXECUTE", `El rol anon puede ejecutar ${signature} o no se pudo verificar el permiso.`);
+      }
+      if (fn.authenticatedCanExecute !== true) {
+        add("TRANSACTIONAL_RPC_AUTHENTICATED_EXECUTE", `El rol authenticated no puede ejecutar ${signature} o no se pudo verificar el permiso.`);
+      }
+      if (fn.serviceRoleCanExecute !== false) {
+        add("TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE", `El rol service_role tiene EXECUTE inesperado en ${signature} o no se pudo verificar el permiso.`);
+      }
+    }
+  }
+  const errors = findings.length;
+  return {
+    status: errors ? "failed" : "passed",
+    ok: errors === 0,
+    checked: "live-supabase-transactional-rpcs",
+    functionsChecked: Array.isArray(functions) ? functions.length : 0,
+    errors,
+    warnings: 0,
     findings,
   };
 }
@@ -376,14 +441,16 @@ async function main() {
   const targetSnapshot = snapshot?.target ?? snapshot;
   const report = evaluateSupabaseRpcAudit(targetSnapshot);
   const exposureReport = evaluateSecurityDefinerExposure(snapshot?.securityDefinerFunctions);
-  report.findings.push(...exposureReport.findings);
-  report.errors += exposureReport.errors;
-  report.warnings += exposureReport.warnings;
+  const transactionalReport = evaluateTransactionalRpcExposure(snapshot?.transactionalRpcs);
+  report.findings.push(...exposureReport.findings, ...transactionalReport.findings);
+  report.errors += exposureReport.errors + transactionalReport.errors;
+  report.warnings += exposureReport.warnings + transactionalReport.warnings;
   report.ok = report.errors === 0;
   report.status = report.errors ? "failed" : report.warnings ? "warning" : "passed";
   report.securityDefinerFunctionsChecked = Array.isArray(snapshot?.securityDefinerFunctions)
     ? snapshot.securityDefinerFunctions.length
     : 0;
+  report.transactionalRpcsChecked = transactionalReport.functionsChecked;
   printReport(report);
   if (!report.ok) process.exitCode = 1;
 }

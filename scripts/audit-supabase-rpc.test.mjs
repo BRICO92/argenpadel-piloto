@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
+import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
 
 const healthySnapshot = {
   functionFound: true,
@@ -102,6 +102,56 @@ test("clasifica error de autenticación sin exponer el mensaje original", () => 
 test("clasifica problemas de DNS y timeout", () => {
   assert.equal(classifyConnectionFailure("could not translate host name").code, "SUPABASE_DNS_FAILED");
   assert.equal(classifyConnectionFailure("connection timed out").code, "SUPABASE_CONNECTION_TIMEOUT");
+});
+
+const healthyTransactionalRpcs = [
+  "persist_app_shared_state_batch(jsonb)",
+  "create_tournament_transaction(text,jsonb)",
+].map((signature) => ({
+  signature,
+  securityDefiner: false,
+  functionConfig: ["search_path=public, pg_temp"],
+  anonCanExecute: false,
+  authenticatedCanExecute: true,
+  serviceRoleCanExecute: false,
+}));
+
+test("aprueba RPC transaccionales solo con SECURITY INVOKER y ACL mínimos", () => {
+  const report = evaluateTransactionalRpcExposure(healthyTransactionalRpcs);
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "passed");
+  assert.equal(report.errors, 0);
+  assert.equal(report.functionsChecked, 2);
+});
+
+test("falla si una RPC transaccional queda ejecutable por anon", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature.startsWith("create_tournament_transaction") ? { ...fn, anonCanExecute: true } : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ANON_EXECUTE"));
+});
+
+test("falla si una RPC transaccional pasa a SECURITY DEFINER o pierde search_path", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature.startsWith("persist_app_shared_state_batch")
+      ? { ...fn, securityDefiner: true, functionConfig: [] }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SECURITY_DEFINER"));
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SEARCH_PATH_UNSAFE"));
+});
+
+test("falla si falta una RPC transaccional o service_role obtiene EXECUTE", () => {
+  const report = evaluateTransactionalRpcExposure([
+    { ...healthyTransactionalRpcs[0], serviceRoleCanExecute: true },
+  ]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_MISSING"));
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE"));
 });
 
 const fixedPath = ["search_path=public, pg_temp"];
