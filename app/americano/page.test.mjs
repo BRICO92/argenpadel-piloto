@@ -14,4 +14,6 @@ test("Americano does not persist a started tournament locally before shared writ
   assert.ok(localFixtureWrite > failureGuard, "fixture must not be saved before cloud success");
   assert.ok(localResultsWrite > failureGuard, "results must not be saved before cloud success");
   assert.ok(localStateWrite > failureGuard, "tournament state must not be saved before cloud success");
+  const cloudBlockEnd = source.indexOf('}}}localStorage.setItem(tournamentLocalKey("argenpadel-piloto-fixture")');
+  assert.ok(cloudBlockEnd >= 0, "local fallback writes must run after the optional cloud block, including when Supabase is disabled");
 });
