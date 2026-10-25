@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 import { buildInitialTournamentStates } from "../../lib/tournament-initial-state.mjs";
+import { mergeTournamentRegistry } from "../../lib/tournament-registry.mjs";
 import Link from "next/link";
 import { ArrowLeft, Trophy, ChevronRight, Check, CalendarDays, Users, Medal, Layers3, Images } from "lucide-react";
 import styles from "./nuevo.module.css";
@@ -31,9 +32,7 @@ export default function NuevoTorneo(){
     const {data:registryRow,error:registryError}=await db.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
     if(registryError)throw registryError;
     if(Array.isArray(registryRow?.data?.tournaments)){
-     const byId=new Map<string,any>();
-     [...registryRow.data.tournaments,...registry].forEach((item:any)=>{if(item?.id)byId.set(String(item.id),{...byId.get(String(item.id)),...item});});
-     registry=Array.from(byId.values());
+     registry=mergeTournamentRegistry(registry,registryRow.data.tournaments);
     }
    }
    if(currentConfig?.id){
