@@ -11,9 +11,12 @@ AS $function$
 DECLARE
   v_tournament_id text;
 BEGIN
-  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_entries) < 1
-     OR jsonb_array_length(p_entries) > 6 THEN
+  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Expected a JSON array of shared-state entries'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF jsonb_array_length(p_entries) < 1 OR jsonb_array_length(p_entries) > 6 THEN
     RAISE EXCEPTION 'Expected between 1 and 6 shared-state entries'
       USING ERRCODE = '22023';
   END IF;
