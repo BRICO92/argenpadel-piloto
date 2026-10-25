@@ -70,7 +70,7 @@ export default function NuevoTorneo(){
    localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(registry));
    window.location.href=(americano||sumaType)?"/vinculacion":"/cap";
   }catch(error){console.error("No se pudo crear el torneo",error);window.alert("No se pudo guardar el torneo compartido. Revisá la conexión e intentá nuevamente. Los datos anteriores se conservaron.");}
- }
+ };
  return <main className={styles.page}><header><Link href="/" className={styles.back}><ArrowLeft size={18}/> Volver</Link><div className={styles.brand}><Trophy size={23}/> ARGEN<span>PADEL</span></div><div/></header>
  <TournamentFlow current="torneo" />
  <section className={styles.hero}><div><div className="eyebrow">ADMINISTRACIÓN · NUEVO TORNEO</div><h1>Crear <em>torneo</em></h1><p>Primero definí qué vas a organizar. Después ARGENPADEL te guía paso a paso.</p></div><div className={styles.step}><span>01</span><b>CONFIGURACIÓN</b><small>{americano||sumaType?"4 pasos":"3 pasos"}</small></div></section>
