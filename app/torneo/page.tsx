@@ -8,7 +8,6 @@ import {
   Camera, ChevronRight, Share2, CalendarDays, MapPin, HelpCircle, Clock3, Swords
 } from "lucide-react";
 import styles from "./torneo.module.css";
-import { buildPadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
 
@@ -135,7 +134,6 @@ export default function TorneoCentral() {
           }
         }
         if (fixturePairs.length) {
-          const iqState = buildPadelIQState(fixturePairs.map((p:any)=>Number(p.id)), results.filter((r:any)=>r.status === "FINALIZADO"));
 
           const ranking = buildTournamentRanking(fixturePairs.map((p:any)=>({id:Number(p.id),name:p.name})), results.filter((r:any)=>r.status === "FINALIZADO").map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
           const stats = ranking.map((r:any) => {
