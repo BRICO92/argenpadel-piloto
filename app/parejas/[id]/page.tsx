@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Trophy, Users, Share2, ChevronRight } from "lucide-react";
+import { ArrowLeft, Trophy, Share2, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
