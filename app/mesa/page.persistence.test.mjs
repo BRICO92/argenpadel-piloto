@@ -14,3 +14,21 @@ test("schedule and canonical tournament state persist in one transaction", async
   assert.match(block, /if\(error\)throw error/);
   assert.doesNotMatch(block, /\.upsert\(/);
 });
+
+
+test("un partido EN_JUEGO no puede modificarse ni volver a iniciarse desde la agenda", async () => {
+  const source = await readFile("app/mesa/page.tsx", "utf8");
+  const editStart = source.indexOf("const editMatch=async");
+  const editEnd = source.indexOf(";\n const notify=", editStart);
+  assert.ok(editStart >= 0 && editEnd > editStart, "editMatch must exist");
+  const editBlock = source.slice(editStart, editEnd);
+  assert.match(editBlock, /scheduledStatus\(target\)==="EN_JUEGO"/);
+  const suggestionStart = source.indexOf("const applySuggestion=");
+  const suggestionEnd = source.indexOf(";\n const generateAutoSchedule", suggestionStart);
+  assert.ok(suggestionStart >= 0 && suggestionEnd > suggestionStart, "applySuggestion must exist");
+  assert.match(source.slice(suggestionStart, suggestionEnd), /scheduledStatus\(target\)==="EN_JUEGO"/);
+  const startStart = source.indexOf("const startMatch=async");
+  const startEnd = source.indexOf(";\n  const applySuggestion", startStart);
+  assert.ok(startStart >= 0 && startEnd > startStart, "startMatch must exist");
+  assert.match(source.slice(startStart, startEnd), /scheduledStatus\(target\)==="EN_JUEGO"/);
+});
