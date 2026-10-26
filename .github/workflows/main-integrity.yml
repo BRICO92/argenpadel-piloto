@@ -38,7 +38,13 @@ jobs:
           node-version: 22
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm ci
+
+      - name: Verificar tipos TypeScript
+        run: npm run typecheck
+
+      - name: Ejecutar lint real
+        run: npm run lint
 
       - name: Ejecutar pruebas unitarias y auditoría
         run: npm test
@@ -92,8 +98,15 @@ jobs:
         with:
           node-version: 22
 
+      - name: Exigir conexión de auditoría configurada
+        shell: bash
+        run: |
+          if [[ -z "$SUPABASE_DB_URL" ]]; then
+            echo "::error::No se puede verificar Main Integrity sin SUPABASE_DB_URL; no se simulará la auditoría de permisos."
+            exit 1
+          fi
+
       - name: Instalar cliente PostgreSQL
-        if: env.SUPABASE_DB_URL != ''
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
@@ -104,12 +117,3 @@ jobs:
       - name: Auditar RLS, grants y políticas de tablas públicas
         run: npm run audit:supabase-rls
 
-      - name: Informar auditoría en vivo no ejecutada
-        if: always() && env.SUPABASE_DB_URL == ''
-        run: |
-          echo "::warning::Supabase live audit NOT RUN: falta el secreto SUPABASE_DB_URL."
-          {
-            echo "## Auditoría de Supabase en vivo"
-            echo "**Estado: NO VERIFICADO.** No se configuró el secreto SUPABASE_DB_URL; Main Integrity no confirma los permisos reales de la base de datos."
-            echo "Configurar el secreto en Settings → Secrets and variables → Actions para habilitar la consulta de solo lectura."
-          } >> "$GITHUB_STEP_SUMMARY"
