@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import {
-  ArrowLeft, Trophy, Radio, Table2, GitBranch, Users,
+  ArrowLeft, Trophy, Radio, Table2, Users,
   Camera, ChevronRight, Share2, CalendarDays, MapPin, HelpCircle, Clock3, Swords
 } from "lucide-react";
 import styles from "./torneo.module.css";
@@ -29,7 +29,7 @@ export default function TorneoCentral() {
   const [liveChampion, setLiveChampion] = useState<any>(null);
   const [livePlayers, setLivePlayers] = useState<Array<{id:string;name:string;pairId:number;pairName:string}>>([]);
   const [liveRivalry, setLiveRivalry] = useState<any>(null);
-  const [liveIQ, setLiveIQ] = useState<Record<string,number>>({});
+
 
   useEffect(() => {
     let cancelled = false;
@@ -136,7 +136,7 @@ export default function TorneoCentral() {
         }
         if (fixturePairs.length) {
           const iqState = buildPadelIQState(fixturePairs.map((p:any)=>Number(p.id)), results.filter((r:any)=>r.status === "FINALIZADO"));
-          setLiveIQ(Object.fromEntries(Object.entries(iqState).map(([id,p]:any)=>[id,Number(p.rating||1500)])));
+
           const ranking = buildTournamentRanking(fixturePairs.map((p:any)=>({id:Number(p.id),name:p.name})), results.filter((r:any)=>r.status === "FINALIZADO").map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
           const stats = ranking.map((r:any) => {
             const p = fixturePairs.find((x:any)=>Number(x.id)===r.id) || {id:r.id,name:r.team};
