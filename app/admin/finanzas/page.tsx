@@ -7,7 +7,7 @@ import styles from "./finanzas.module.css";
 import { supabase } from "../../../lib/supabase";
 import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
-type Tx={id:string;kind:"INGRESO"|"EGRESO";category:string;concept:string;amount:number;date:string;duration?:60|90;paymentMethod?:PaymentMethod;sourceKey?:string};
+type Tx={id:string;kind:"INGRESO"|"EGRESO";category:string;concept:string;amount:number;date:string;duration?:60|90;paymentMethod?:PaymentMethod;sourceKey?:string|null};
 type Visibility={public_show_court_prices:boolean;public_show_tournament_price:boolean;public_show_open_match_price:boolean;public_show_prize:boolean;public_show_registration_price:boolean};
 type CashClose={id?:string;closing_date:string;expected_cash:number;counted_cash:number;difference:number;notes?:string|null};
 type Config={id?:string;club_name:string;court_cost_60:number;court_cost_90:number;court_price_60:number;court_price_90:number;tournament_entry_price:number;open_match_player_price:number;open_match_court_cost_60:number;open_match_court_cost_90:number};
