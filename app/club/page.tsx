@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, ChevronRight, Trophy, Users, CalendarDays, BarChart3, Settings, Share2 } from "lucide-react";
+import { ChevronRight, Trophy, Users, CalendarDays, BarChart3, Share2 } from "lucide-react";
 
 const club = { name: "Club Padel Norte", city: "Buenos Aires", courts: 4, players: 128, activeTournaments: 3 };
 
