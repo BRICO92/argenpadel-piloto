@@ -16,7 +16,7 @@ type PairRow={id:number|string;name:string;a?:number|string;b?:number|string;[ke
 type MatchResult={id?:number|string;pairA?:number|string;pairB?:number|string;scoreA?:number|string;scoreB?:number|string;tbA?:number|string;tbB?:number|string;status?:string;date?:string;[key:string]:unknown};
 type TournamentState={fixture?:{pairs?:PairRow[]};results?:MatchResult[];tournament?:{category?:string};schedule?:Array<{id?:number|string;aId?:number|string;bId?:number|string;date?:string;time?:string;status?:string;[key:string]:unknown}>;[key:string]:unknown};
 type PairProfile={name:string;category:string;members:string[];titles?:string[]};
-type ScheduleMatch={id?:number|string;aId?:number|string;bId?:number|string;date?:string;time?:string;court?:string|number;status?:string;[key:string]:unknown};
+type ScheduleMatch={id?:number|string;aId?:number|string;bId?:number|string;a?:string;b?:string;date?:string;time?:string;court?:string|number;status?:string;[key:string]:unknown};
 type RivalryGroup={key:string;rival:number;matches:MatchResult[];wins:number;name?:string;last?:MatchResult};
 
 export default function ParejaProfile({ params }: { params: { id: string } }) {
@@ -60,7 +60,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
           g.matches.push(r);
           if((Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))) g.wins++;
         });
-        const pairName=(pid:number)=>state.fixture.pairs.find((x)=>Number(x.id)===pid)?.name || `Pareja ${pid}`;
+        const pairName=(pid:number)=>state?.fixture?.pairs?.find((x)=>Number(x.id)===pid)?.name || `Pareja ${pid}`;
         setPair({name:p.name,category:state.tournament?.category ? `${state.tournament.category} · Masculino` : "6ta · Masculino",members:String(p.name).split("/").map((x:string)=>x.trim())});
         const allRows = buildTournamentRanking(pairIds.map((pid:number)=>({id:pid,name:pairName(pid)})),results.map((r)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA===undefined?undefined:Number(r.tbA),tbB:r.tbB===undefined?undefined:Number(r.tbB),status:r.status||"PENDIENTE"}))); setRank((allRows.findIndex((x)=>x.id===id)+1)||1); const schedule = Array.isArray(state?.schedule) ? state.schedule : []; const next = schedule.filter((m)=>m.status!=="FINALIZADO" && (Number(m.aId)===id || Number(m.bId)===id)).sort((a,b)=>(String(a.date||"")+String(a.time||"")).localeCompare(String(b.date||"")+String(b.time||"")))[0]; setNextMatch(next||null); setStats({wins,losses:played.length-wins,meetings:played.length,points,form,padelIQ:iq?.rating ?? 1500,lastChange:iq?.lastChange ?? 0});
         setRivalries(groups.sort((a,b)=>b.matches.length-a.matches.length).map(g=>({...g,name:pairName(g.rival),last:g.matches[g.matches.length-1]})));
