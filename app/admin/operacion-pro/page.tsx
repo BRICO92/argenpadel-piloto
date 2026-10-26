@@ -33,7 +33,7 @@ export default function OperacionPro(){
    if(supabase){
      const start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
      const {data}=await supabase.from("financial_transactions").select("kind,amount").gte("transaction_date",start.toISOString().slice(0,10));
-     if(Array.isArray(data)){setMonthIncome(data.filter((x:any)=>x.kind==="INGRESO").reduce((s:number,x:any)=>s+Number(x.amount||0),0));setMonthExpense(data.filter((x:any)=>x.kind==="EGRESO").reduce((s:number,x:any)=>s+Number(x.amount||0),0))}
+     if(Array.isArray(data)){const transactions=data as Array<{kind:string;amount:number|string|null}>;setMonthIncome(transactions.filter((x)=>x.kind==="INGRESO").reduce((s:number,x)=>s+Number(x.amount||0),0));setMonthExpense(transactions.filter((x)=>x.kind==="EGRESO").reduce((s:number,x)=>s+Number(x.amount||0),0))}
      const {count}=await supabase.from("profiles").select("id",{count:"exact",head:true}); if(typeof count==="number") setActivePlayers(count);
    }
   }catch{}})()},[router]);
