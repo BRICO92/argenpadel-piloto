@@ -25,6 +25,14 @@ jobs:
       - name: Instalar dependencias
         run: npm install
 
+      - name: Publicar lockfile generado para adopción reproducible
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Verificar tipos TypeScript
         run: npm run typecheck
 
