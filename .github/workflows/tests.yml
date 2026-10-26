@@ -10,6 +10,9 @@ on:
       - main
       - fix/aislar-datos-por-torneo
 
+permissions:
+  contents: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -32,6 +35,19 @@ jobs:
           path: package-lock.json
           if-no-files-found: error
           retention-days: 1
+
+      - name: Incorporar lockfile generado a la rama de trabajo
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if ! git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: add generated npm lockfile"
+            git push origin "HEAD:$GITHUB_HEAD_REF"
+          fi
 
       - name: Verificar tipos TypeScript
         run: npm run typecheck
