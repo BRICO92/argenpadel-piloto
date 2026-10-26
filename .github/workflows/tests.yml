@@ -61,6 +61,18 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
+      - name: Exigir conexión de auditoría configurada
+        shell: bash
+        run: |
+          if [[ -z "$SUPABASE_DB_URL" ]]; then
+            echo "::error::No se ejecutará una auditoría en vivo simulada. Configurá el secreto SUPABASE_DB_URL en Settings → Secrets and variables → Actions."
+            {
+              echo "## Auditoría de Supabase en vivo"
+              echo "**Estado: BLOQUEADO.** Falta SUPABASE_DB_URL; la verificación real de permisos no se ejecutó."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: Descargar código
         uses: actions/checkout@v4
 
@@ -70,7 +82,6 @@ jobs:
           node-version: 22
 
       - name: Instalar cliente PostgreSQL
-        if: env.SUPABASE_DB_URL != ''
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
@@ -80,13 +91,3 @@ jobs:
 
       - name: Auditar RLS, grants y políticas de tablas públicas
         run: npm run audit:supabase-rls
-
-      - name: Informar auditoría en vivo no ejecutada
-        if: always() && env.SUPABASE_DB_URL == ''
-        run: |
-          echo "::warning::Supabase live audit NOT RUN: falta el secreto SUPABASE_DB_URL."
-          {
-            echo "## Auditoría de Supabase en vivo"
-            echo "**Estado: NO VERIFICADO.** No se configuró el secreto SUPABASE_DB_URL; este workflow no confirma los permisos reales de la base de datos."
-            echo "Configurar el secreto en Settings → Secrets and variables → Actions para habilitar la consulta de solo lectura."
-          } >> "$GITHUB_STEP_SUMMARY"
