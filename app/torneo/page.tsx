@@ -32,7 +32,7 @@ type RivalryGroup={key:string;a:number;b:number;matches:TournamentResult[]};
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
   const [livePairs, setLivePairs] = useState<LivePair[]>([]);
-  const [liveMatches, setLiveMatches] = useState<Array<{id?: number|string; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: "CLASIFICACION"|"CUADRO"}>>([]);
+  const [liveMatches, setLiveMatches] = useState<Array<{id?: number|string; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: string}>>([]);
   const [liveResults, setLiveResults] = useState<TournamentResult[]>([]);
   const [liveKnockout, setLiveKnockout] = useState<TournamentState["knockout"]|null>(null);
   const [liveTournament, setLiveTournament] = useState<TournamentMeta|null>(null);
@@ -129,7 +129,7 @@ export default function TorneoCentral() {
 
           if (rivalries) {
             const pairName = (id:number) => fixturePairs.find((p) => Number(p.id) === Number(id))?.name || `Pareja ${id}`;
-            const winsA = rivalries.matches.filter((r) => (r.pairA === rivalries.a && r.scoreA > r.scoreB) || (r.pairB === rivalries.a && r.scoreB > r.scoreA)).length;
+            const winsA = rivalries.matches.filter((r) => (Number(r.pairA) === rivalries.a && Number(r.scoreA||0) > Number(r.scoreB||0)) || (Number(r.pairB) === rivalries.a && Number(r.scoreB||0) > Number(r.scoreA||0))).length;
             const winsB = rivalries.matches.length - winsA;
             const last = rivalries.matches[rivalries.matches.length - 1];
             setLiveRivalry({
@@ -145,7 +145,7 @@ export default function TorneoCentral() {
           }
         }
         if (fixturePairs.length) {
-          const iqState = buildPadelIQState(fixturePairs.map((p)=>Number(p.id)), results.filter((r)=>r.status === "FINALIZADO"));
+          const iqState = buildPadelIQState(fixturePairs.map((p)=>Number(p.id)), results.filter((r)=>r.status === "FINALIZADO").map(r=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status||"PENDIENTE",date:r.date})));
           const ranking = buildTournamentRanking(fixturePairs.map((p)=>({id:Number(p.id),name:p.name})), results.filter((r)=>r.status === "FINALIZADO").map((r)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
           const stats = ranking.map((r) => {
             const p = fixturePairs.find((x)=>Number(x.id)===r.id) || {id:r.id,name:r.team};
@@ -153,7 +153,7 @@ export default function TorneoCentral() {
             return {...p, pts:r.pts, wins:r.w, losses:r.l, played, dg:r.dg};
           });
           setLivePairs(stats.map((p,i:number) => {
-            const form = p.played.slice().sort((a,b) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r) => ((r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)) ? "V" : "P");
+            const form = p.played.slice().sort((a,b) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r) => ((Number(r.pairA) === Number(p.id) && Number(r.scoreA||0) > Number(r.scoreB||0)) || (Number(r.pairB) === Number(p.id) && Number(r.scoreB||0) > Number(r.scoreA||0))) ? "V" : "P");
             return {id:p.id,name:p.name,pos:i+1,pts:p.pts,record:`${p.wins} ganados · ${p.losses} perdidos`,form,iq:iqState[String(p.id)]?.rating || 1500};
           }));
         }
@@ -163,8 +163,8 @@ export default function TorneoCentral() {
           const knockoutResults = state.knockout.rounds.flatMap((round, ri:number) =>
             round.filter((m) => m?.winner && m?.a && m?.b).map((m, mi:number) => ({
               id:1000000 + ri * 100 + mi,
-              pairA:Number(m.a.id),
-              pairB:Number(m.b.id),
+              pairA:Number(m.a?.id),
+              pairB:Number(m.b?.id),
               scoreA:Number(m.scoreA || 0),
               scoreB:Number(m.scoreB || 0),
               tbA:m.tbA,
@@ -181,7 +181,7 @@ export default function TorneoCentral() {
           ].slice(0,8));
         }
         const schedule = Array.isArray(state.schedule) ? state.schedule : [];
-        const pairName = (id:number | undefined, fallback:string) => {
+        const pairName = (id:number|string | undefined, fallback:string) => {
           if (id === undefined || id === null) return fallback;
           return fixturePairs.find((p) => Number(p.id) === Number(id))?.name || fallback;
         };
