@@ -19,16 +19,26 @@ const menu = [
   ["personas", "Personas", "Jugadores + parejas"],
 ] as const;
 
+type TournamentPair={id:number|string;name:string;a?:number|string;b?:number|string;rating?:number;[key:string]:unknown};
+type TournamentResult={id?:number|string;pairA?:number|string;pairB?:number|string;scoreA?:number|string;scoreB?:number|string;tbA?:number;tbB?:number;status?:string;stage?:number;knockout?:boolean;date?:string;[key:string]:unknown};
+type TournamentSchedule={id?:number|string;date?:string;time?:string;court?:number|string;a?:string;b?:string;aId?:number|string;bId?:number|string;status?:string;source?:string;[key:string]:unknown};
+type TournamentMeta={id?:string|number;name?:string;tournamentName?:string;clubName?:string;club?:string;type?:string;category?:string;gender?:string;duration?:string;date?:string;city?:string;status?:string;[key:string]:unknown};
+type KnockoutMatch={a?:TournamentPair|null;b?:TournamentPair|null;winner?:number|string|null;scoreA?:number;scoreB?:number;tbA?:number;tbB?:number;[key:string]:unknown};
+type TournamentState={tournament?:TournamentMeta;phase?:string;fixture?:{pairs?:TournamentPair[];rounds?:unknown[]};results?:TournamentResult[];schedule?:TournamentSchedule[];knockout?:{rounds?:KnockoutMatch[][];champion?:TournamentPair|null;closed?:boolean};[key:string]:unknown};
+type LivePair={id:number|string;name:string;pos:number;pts:number;record:string;form:string[];iq:number};
+type LiveRivalry={aName:string;bName:string;matches:number;winsA:number;winsB:number;lastScore:string};
+type RivalryGroup={key:string;a:number;b:number;matches:TournamentResult[]};
+
 export default function TorneoCentral() {
   const [active, setActive] = useState("inicio");
-  const [livePairs, setLivePairs] = useState<Array<any>>([]);
-  const [liveMatches, setLiveMatches] = useState<Array<{id?: number; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: "CLASIFICACION"|"CUADRO"}>>([]);
-  const [liveResults, setLiveResults] = useState<Array<any>>([]);
-  const [liveKnockout, setLiveKnockout] = useState<any>(null);
-  const [liveTournament, setLiveTournament] = useState<any>(null);
-  const [liveChampion, setLiveChampion] = useState<any>(null);
-  const [livePlayers, setLivePlayers] = useState<Array<{id:string;name:string;pairId:number;pairName:string}>>([]);
-  const [liveRivalry, setLiveRivalry] = useState<any>(null);
+  const [livePairs, setLivePairs] = useState<LivePair[]>([]);
+  const [liveMatches, setLiveMatches] = useState<Array<{id?: number|string; date?: string; time: string; court: string; a: string; b: string; live: boolean; status?: string; source?: "CLASIFICACION"|"CUADRO"}>>([]);
+  const [liveResults, setLiveResults] = useState<TournamentResult[]>([]);
+  const [liveKnockout, setLiveKnockout] = useState<TournamentState["knockout"]|null>(null);
+  const [liveTournament, setLiveTournament] = useState<TournamentMeta|null>(null);
+  const [liveChampion, setLiveChampion] = useState<TournamentPair|null>(null);
+  const [livePlayers, setLivePlayers] = useState<Array<{id:string;name:string;pairId:number|string;pairName:string}>>([]);
+  const [liveRivalry, setLiveRivalry] = useState<LiveRivalry|null>(null);
 
 
   useEffect(() => {
@@ -39,7 +49,7 @@ export default function TorneoCentral() {
           ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || ""
           : "";
         const activeTournamentId = requestedTournamentId || await resolveActiveTournamentId();
-        let config:any = null;
+        let config:TournamentMeta|null = null;
         try {
           const rawConfig = localStorage.getItem("argenpadel-pilot-config");
           const localConfig = rawConfig ? JSON.parse(rawConfig) : null;
@@ -49,7 +59,7 @@ export default function TorneoCentral() {
         if (requestedTournamentId && supabase) {
           const { data: registryRow } = await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
           const match = Array.isArray(registryRow?.data?.tournaments)
-            ? registryRow.data.tournaments.find((item:any) => String(item?.id || "") === requestedTournamentId)
+            ? registryRow.data.tournaments.find((item:TournamentMeta & {config?:TournamentMeta}) => String(item?.id || "") === requestedTournamentId)
             : null;
           config = match?.config || match || config;
         }
@@ -58,12 +68,12 @@ export default function TorneoCentral() {
             const rawRegistry = localStorage.getItem("argenpadel-tournament-registry");
             const registry = rawRegistry ? JSON.parse(rawRegistry) : [];
             const match = Array.isArray(registry)
-              ? registry.find((item:any) => String(item?.id || "") === requestedTournamentId)
+              ? registry.find((item) => String(item?.id || "") === requestedTournamentId)
               : null;
             config = match?.config || match || null;
           } catch {}
         }
-        let state:any = null;
+        let state:TournamentState|null = null;
         if (supabase) {
           const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
           state = data?.data || null;
@@ -88,38 +98,38 @@ export default function TorneoCentral() {
         } : null;
         if (tournamentMeta) setLiveTournament(tournamentMeta);
         const fixturePairs = state.fixture?.pairs || [];
-        const results = Array.isArray(state.results) ? state.results : [];
-        setLiveResults(results.filter((r:any) => r.status === "FINALIZADO").slice().sort((a:any,b:any) => Number(b.id||0)-Number(a.id||0)).slice(0,6));
+        const results: TournamentResult[] = Array.isArray(state.results) ? state.results : [];
+        setLiveResults(results.filter((r) => r.status === "FINALIZADO").slice().sort((a,b) => Number(b.id||0)-Number(a.id||0)).slice(0,6));
 
         if (fixturePairs.length) {
-          const players = fixturePairs.flatMap((p:any) =>
+          const players = fixturePairs.flatMap((p) =>
             String(p.name || "").split("/").map((name:string, index:number) => ({
               id:`${p.id}-${index}`,
               name:name.trim(),
               pairId:p.id,
               pairName:p.name
-            })).filter((player:any) => player.name)
+            })).filter((player) => player.name)
           );
           setLivePlayers(players);
 
           const rivalries = results
-            .filter((r:any) => r.status === "FINALIZADO")
-            .map((r:any) => {
+            .filter((r) => r.status === "FINALIZADO")
+            .map((r) => {
               const a = Math.min(Number(r.pairA), Number(r.pairB));
               const b = Math.max(Number(r.pairA), Number(r.pairB));
               return {key:`${a}-${b}`, a, b, result:r};
             })
-            .reduce((acc:any[], item:any) => {
+            .reduce<RivalryGroup[]>((acc, item) => {
               const current = acc.find(x => x.key === item.key);
               if (current) current.matches.push(item.result);
               else acc.push({key:item.key,a:item.a,b:item.b,matches:[item.result]});
               return acc;
             }, [])
-            .sort((a:any,b:any) => b.matches.length - a.matches.length)[0];
+            .sort((a,b) => b.matches.length - a.matches.length)[0];
 
           if (rivalries) {
-            const pairName = (id:number) => fixturePairs.find((p:any) => p.id === id)?.name || `Pareja ${id}`;
-            const winsA = rivalries.matches.filter((r:any) => (r.pairA === rivalries.a && r.scoreA > r.scoreB) || (r.pairB === rivalries.a && r.scoreB > r.scoreA)).length;
+            const pairName = (id:number) => fixturePairs.find((p) => Number(p.id) === Number(id))?.name || `Pareja ${id}`;
+            const winsA = rivalries.matches.filter((r) => (r.pairA === rivalries.a && r.scoreA > r.scoreB) || (r.pairB === rivalries.a && r.scoreB > r.scoreA)).length;
             const winsB = rivalries.matches.length - winsA;
             const last = rivalries.matches[rivalries.matches.length - 1];
             setLiveRivalry({
@@ -135,15 +145,15 @@ export default function TorneoCentral() {
           }
         }
         if (fixturePairs.length) {
-          const iqState = buildPadelIQState(fixturePairs.map((p:any)=>Number(p.id)), results.filter((r:any)=>r.status === "FINALIZADO"));
-          const ranking = buildTournamentRanking(fixturePairs.map((p:any)=>({id:Number(p.id),name:p.name})), results.filter((r:any)=>r.status === "FINALIZADO").map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
-          const stats = ranking.map((r:any) => {
-            const p = fixturePairs.find((x:any)=>Number(x.id)===r.id) || {id:r.id,name:r.team};
-            const played = results.filter((x:any) => x.status === "FINALIZADO" && (Number(x.pairA)===r.id || Number(x.pairB)===r.id));
+          const iqState = buildPadelIQState(fixturePairs.map((p)=>Number(p.id)), results.filter((r)=>r.status === "FINALIZADO"));
+          const ranking = buildTournamentRanking(fixturePairs.map((p)=>({id:Number(p.id),name:p.name})), results.filter((r)=>r.status === "FINALIZADO").map((r)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
+          const stats = ranking.map((r) => {
+            const p = fixturePairs.find((x)=>Number(x.id)===r.id) || {id:r.id,name:r.team};
+            const played = results.filter((x) => x.status === "FINALIZADO" && (Number(x.pairA)===r.id || Number(x.pairB)===r.id));
             return {...p, pts:r.pts, wins:r.w, losses:r.l, played, dg:r.dg};
           });
-          setLivePairs(stats.map((p:any,i:number) => {
-            const form = p.played.slice().sort((a:any,b:any) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r:any) => ((r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)) ? "V" : "P");
+          setLivePairs(stats.map((p,i:number) => {
+            const form = p.played.slice().sort((a,b) => Number(a.id||0)-Number(b.id||0)).slice(-5).map((r) => ((r.pairA === p.id && r.scoreA > r.scoreB) || (r.pairB === p.id && r.scoreB > r.scoreA)) ? "V" : "P");
             return {id:p.id,name:p.name,pos:i+1,pts:p.pts,record:`${p.wins} ganados · ${p.losses} perdidos`,form,iq:iqState[String(p.id)]?.rating || 1500};
           }));
         }
@@ -151,7 +161,7 @@ export default function TorneoCentral() {
           setLiveKnockout(state.knockout);
           setLiveChampion(state.knockout.champion || null);
           const knockoutResults = state.knockout.rounds.flatMap((round:any[], ri:number) =>
-            round.filter((m:any) => m?.winner && m?.a && m?.b).map((m:any, mi:number) => ({
+            round.filter((m) => m?.winner && m?.a && m?.b).map((m:any, mi:number) => ({
               id:1000000 + ri * 100 + mi,
               pairA:Number(m.a.id),
               pairB:Number(m.b.id),
@@ -166,21 +176,21 @@ export default function TorneoCentral() {
           );
           setLiveResults([
             ...knockoutResults,
-            ...results.filter((r:any) => r.status === "FINALIZADO")
-              .slice().sort((a:any,b:any) => Number(b.id||0)-Number(a.id||0))
+            ...results.filter((r) => r.status === "FINALIZADO")
+              .slice().sort((a,b) => Number(b.id||0)-Number(a.id||0))
           ].slice(0,8));
         }
         const schedule = Array.isArray(state.schedule) ? state.schedule : [];
         const pairName = (id:number | undefined, fallback:string) => {
           if (id === undefined || id === null) return fallback;
-          return fixturePairs.find((p:any) => p.id === id)?.name || fallback;
+          return fixturePairs.find((p) => Number(p.id) === Number(id))?.name || fallback;
         };
         const upcoming = schedule
-          .filter((s:any) => s.status !== "FINALIZADO")
-          .sort((a:any,b:any) => `${a.date || ""} ${a.time || ""}`.localeCompare(`${b.date || ""} ${b.time || ""}`))
+          .filter((s) => s.status !== "FINALIZADO")
+          .sort((a,b) => `${a.date || ""} ${a.time || ""}`.localeCompare(`${b.date || ""} ${b.time || ""}`))
           .slice(0,4);
         if (upcoming.length) {
-          setLiveMatches(upcoming.map((m:any) => ({
+          setLiveMatches(upcoming.map((m) => ({
             id:Number(m.id||0),
             time:m.time || "--:--",
             date:m.date || "",
@@ -277,7 +287,7 @@ export default function TorneoCentral() {
         </div>
       </section>}
 
-      {active === "partidos" && <section className={styles.content}><div className={styles.panel}><div className="eyebrow">PARTIDOS</div><h2>Ahora y próximos</h2><p className={styles.lead}>Entrá acá cuando quieras saber qué pareja juega, a qué hora y en qué cancha.</p>{liveMatches.map((m, i) => <div className={styles.fullMatch} key={i}><div><b>{m.time}</b><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><div><strong>{m.a}</strong><small>vs</small><strong>{m.b}</strong></div><span className={m.status === "EN_JUEGO" ? styles.liveTag : styles.scheduled}>{m.status === "EN_JUEGO" ? "EN VIVO" : m.status === "PROGRAMADO" ? "PROGRAMADO" : "PENDIENTE"}</span>{m.live ? <Link href={m.source === "CUADRO" ? `/cuadro?match=${m.id || ""}` : `/etapa-clasificacion?match=${m.id || ""}`} className={styles.primary}>Ver en vivo</Link> : <Link href="/mesa" className={styles.secondary}>Ver agenda</Link>}</div>)}</div><div className={styles.panel}><div className="eyebrow">HISTORIAL</div><h2>Últimos resultados</h2>{liveResults.length ? liveResults.map((r:any,i:number) => <div className={styles.fullMatch} key={i}><div><b>Finalizado</b><span>{r.tbA !== undefined && r.tbB !== undefined ? `Super tie-break ${r.tbA}-${r.tbB}` : "Resultado oficial"}</span></div><div><strong>{livePairs.find((p:any) => Number(p.id) === Number(r.pairA))?.name || `Pareja ${r.pairA}`}</strong><span>{r.scoreA} — {r.scoreB}</span><strong>{livePairs.find((p:any) => Number(p.id) === Number(r.pairB))?.name || `Pareja ${r.pairB}`}</strong></div><span className={styles.scheduled}>FINALIZADO</span></div>) : <p className={styles.lead}>Todavía no hay resultados finalizados para mostrar.</p>}</div></section>}
+      {active === "partidos" && <section className={styles.content}><div className={styles.panel}><div className="eyebrow">PARTIDOS</div><h2>Ahora y próximos</h2><p className={styles.lead}>Entrá acá cuando quieras saber qué pareja juega, a qué hora y en qué cancha.</p>{liveMatches.map((m, i) => <div className={styles.fullMatch} key={i}><div><b>{m.time}</b><span>{m.court} · {liveTournament?.duration || "20 min"}</span></div><div><strong>{m.a}</strong><small>vs</small><strong>{m.b}</strong></div><span className={m.status === "EN_JUEGO" ? styles.liveTag : styles.scheduled}>{m.status === "EN_JUEGO" ? "EN VIVO" : m.status === "PROGRAMADO" ? "PROGRAMADO" : "PENDIENTE"}</span>{m.live ? <Link href={m.source === "CUADRO" ? `/cuadro?match=${m.id || ""}` : `/etapa-clasificacion?match=${m.id || ""}`} className={styles.primary}>Ver en vivo</Link> : <Link href="/mesa" className={styles.secondary}>Ver agenda</Link>}</div>)}</div><div className={styles.panel}><div className="eyebrow">HISTORIAL</div><h2>Últimos resultados</h2>{liveResults.length ? liveResults.map((r,i:number) => <div className={styles.fullMatch} key={i}><div><b>Finalizado</b><span>{r.tbA !== undefined && r.tbB !== undefined ? `Super tie-break ${r.tbA}-${r.tbB}` : "Resultado oficial"}</span></div><div><strong>{livePairs.find((p) => Number(p.id) === Number(r.pairA))?.name || `Pareja ${r.pairA}`}</strong><span>{r.scoreA} — {r.scoreB}</span><strong>{livePairs.find((p) => Number(p.id) === Number(r.pairB))?.name || `Pareja ${r.pairB}`}</strong></div><span className={styles.scheduled}>FINALIZADO</span></div>) : <p className={styles.lead}>Todavía no hay resultados finalizados para mostrar.</p>}</div></section>}
 
       {active === "clasificacion" && <section className={styles.content}>
         <div className={styles.columns}>
