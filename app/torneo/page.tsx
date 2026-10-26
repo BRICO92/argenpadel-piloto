@@ -299,9 +299,9 @@ export default function TorneoCentral() {
                 <strong>{(liveKnockout?.rounds?.length === 4 ? ["OCTAVOS","CUARTOS","SEMIS","FINAL"] : liveKnockout?.rounds?.length === 3 ? ["CUARTOS","SEMIS","FINAL"] : ["SEMIS","FINAL"])[ri] || `RONDA ${ri + 1}`}</strong>
                 {round.map((m, mi:number) => (
                   <div className={styles.publicMatch} key={mi}>
-                    <span>{m.a?.name || "Esperando rival"} <b>{m.scoreA > 0 || m.scoreB > 0 ? m.scoreA : ""}</b></span>
+                    <span>{m.a?.name || "Esperando rival"} <b>{Number(m.scoreA||0) > 0 || Number(m.scoreB||0) > 0 ? m.scoreA : ""}</b></span>
                     <i>vs</i>
-                    <span>{m.b?.name || "Esperando rival"} <b>{m.scoreB > 0 || m.scoreA > 0 ? m.scoreB : ""}</b></span>
+                    <span>{m.b?.name || "Esperando rival"} <b>{Number(m.scoreB||0) > 0 || Number(m.scoreA||0) > 0 ? m.scoreB : ""}</b></span>
                     {m.winner ? <small>GANADOR: {m.winner === m.a?.id ? m.a?.name : m.b?.name}</small> : null}
                   </div>
                 ))}
