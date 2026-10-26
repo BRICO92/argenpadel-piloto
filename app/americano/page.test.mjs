@@ -10,7 +10,7 @@ test("Americano writes the complete tournament bootstrap in one authorized trans
   assert.ok(cloudWrite >= 0, "the atomic shared-state RPC must be used");
   assert.ok(failureGuard > cloudWrite, "RPC failure must be checked");
   assert.ok(persistCall > failureGuard, "local state must persist only after the transaction succeeds");
-  assert.ok(source.includes("}}}else{persistLocal();}window.location.href"), "local-only pilot mode must keep its fallback outside the cloud branch");
+  assert.ok(source.includes('}}}else{persistLocal();}router.push("/etapa-clasificacion")'), "local-only pilot mode must keep its fallback outside the cloud branch and navigate after persistence");
   assert.match(source, /state_key:tournamentSharedKey\("pilot_fixture",tournamentKey\)/);
   assert.match(source, /state_key:tournamentSharedKey\("pilot_results",tournamentKey\)/);
   assert.match(source, /state_key:tournamentSharedKey\("pilot_schedule",tournamentKey\)/);

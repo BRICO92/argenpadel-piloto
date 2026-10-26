@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Trophy, Users, Share2, ChevronRight } from "lucide-react";
+import { ArrowLeft, Trophy, Share2, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
@@ -12,18 +12,25 @@ const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
   "2": { name: "Pareja 2", category: "6ta · Masculino", members: ["Jugador 3", "Jugador 4"] }
 };
+type PairRow={id:number|string;name:string;a?:number|string;b?:number|string;[key:string]:unknown};
+type MatchResult={id?:number|string;pairA?:number|string;pairB?:number|string;scoreA?:number|string;scoreB?:number|string;tbA?:number|string;tbB?:number|string;status?:string;date?:string;[key:string]:unknown};
+type TournamentState={fixture?:{pairs?:PairRow[]};results?:MatchResult[];tournament?:{category?:string};schedule?:Array<{id?:number|string;aId?:number|string;bId?:number|string;date?:string;time?:string;status?:string;[key:string]:unknown}>;[key:string]:unknown};
+type PairProfile={name:string;category:string;members:string[];titles?:string[]};
+type ScheduleMatch={id?:number|string;aId?:number|string;bId?:number|string;a?:string;b?:string;date?:string;time?:string;court?:string|number;status?:string;[key:string]:unknown};
+type RivalryGroup={key:string;rival:number;matches:MatchResult[];wins:number;name?:string;last?:MatchResult};
+
 export default function ParejaProfile({ params }: { params: { id: string } }) {
-  const [pair, setPair] = useState<any>(fallback[params.id as keyof typeof fallback] ?? fallback["1"]);
+  const [pair, setPair] = useState<PairProfile>(fallback[params.id as keyof typeof fallback] ?? fallback["1"]);
   const [stats, setStats] = useState({wins:0,losses:0,meetings:0,points:0,form:[] as string[],padelIQ:1500,lastChange:0});
-  const [rivalries, setRivalries] = useState<any[]>([]);
+  const [rivalries, setRivalries] = useState<RivalryGroup[]>([]);
   const [rank, setRank] = useState(0);
-  const [nextMatch, setNextMatch] = useState<any>(null);
+  const [nextMatch, setNextMatch] = useState<ScheduleMatch|null>(null);
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const activeTournamentId = await resolveActiveTournamentId();
-        let state:any = null;
+        let state:TournamentState|null = null;
         if (supabase) {
           const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
           state = data?.data || null;
@@ -33,18 +40,19 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
           state = raw ? JSON.parse(raw) : null;
         }
         const id = Number(params.id);
-        const p = state?.fixture?.pairs?.find((x:any) => Number(x.id) === id);
-        const results = Array.isArray(state?.results) ? state.results.filter((r:any)=>r.status === "FINALIZADO") : [];
-        if (!p || cancelled) return;
-        const pairIds = (state?.fixture?.pairs ?? []).map((x:any)=>Number(x.id)).filter((x:number)=>Number.isFinite(x));
-        const iqState = buildPadelIQState(pairIds, results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
+        const p = state?.fixture?.pairs?.find((x) => Number(x.id) === id);
+        const results:MatchResult[] = Array.isArray(state?.results) ? state.results.filter(r=>r.status === "FINALIZADO") : [];
+        if (!state?.fixture?.pairs || !p || cancelled) return;
+        const pairIds = (state?.fixture?.pairs ?? []).map((x)=>Number(x.id)).filter((x:number)=>Number.isFinite(x));
+        const iqResults=results.map(r=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA===undefined?undefined:Number(r.tbA),tbB:r.tbB===undefined?undefined:Number(r.tbB),status:r.status||"PENDIENTE",date:r.date}));
+        const iqState = buildPadelIQState(pairIds, iqResults);
         const iq = iqState[String(id)];
-        const played = results.filter((r:any)=>Number(r.pairA)===id || Number(r.pairB)===id);
-        const wins = played.filter((r:any)=>(Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))).length;
-        const points = played.reduce((n:number,r:any)=>n + (Number(r.pairA)===id ? Number(r.scoreA||0) : Number(r.scoreB||0)),0);
-        const form = played.slice(-5).map((r:any)=>((Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))) ? "V":"P");
-        const groups:any[] = [];
-        played.forEach((r:any)=>{
+        const played = results.filter((r)=>Number(r.pairA)===id || Number(r.pairB)===id);
+        const wins = played.filter((r)=>(Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))).length;
+        const points = played.reduce((n:number,r)=>n + (Number(r.pairA)===id ? Number(r.scoreA||0) : Number(r.scoreB||0)),0);
+        const form = played.slice(-5).map((r)=>((Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))) ? "V":"P");
+        const groups:RivalryGroup[] = [];
+        played.forEach((r)=>{
           const rival=Number(r.pairA)===id?Number(r.pairB):Number(r.pairA);
           const key=[id,rival].sort((a,b)=>a-b).join("-");
           let g=groups.find(x=>x.key===key);
@@ -52,9 +60,9 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
           g.matches.push(r);
           if((Number(r.pairA)===id && Number(r.scoreA)>Number(r.scoreB)) || (Number(r.pairB)===id && Number(r.scoreB)>Number(r.scoreA))) g.wins++;
         });
-        const pairName=(pid:number)=>state.fixture.pairs.find((x:any)=>Number(x.id)===pid)?.name || `Pareja ${pid}`;
+        const pairName=(pid:number)=>state?.fixture?.pairs?.find((x)=>Number(x.id)===pid)?.name || `Pareja ${pid}`;
         setPair({name:p.name,category:state.tournament?.category ? `${state.tournament.category} · Masculino` : "6ta · Masculino",members:String(p.name).split("/").map((x:string)=>x.trim())});
-        const allRows = buildTournamentRanking(pairIds.map((pid:number)=>({id:pid,name:pairName(pid)})),results.map((r:any)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status}))); setRank((allRows.findIndex((x:any)=>x.id===id)+1)||1); const schedule = Array.isArray(state?.schedule) ? state.schedule : []; const next = schedule.filter((m:any)=>m.status!=="FINALIZADO" && (Number(m.aId)===id || Number(m.bId)===id)).sort((a:any,b:any)=>(String(a.date||"")+String(a.time||"")).localeCompare(String(b.date||"")+String(b.time||"")))[0]; setNextMatch(next||null); setStats({wins,losses:played.length-wins,meetings:played.length,points,form,padelIQ:iq?.rating ?? 1500,lastChange:iq?.lastChange ?? 0});
+        const allRows = buildTournamentRanking(pairIds.map((pid:number)=>({id:pid,name:pairName(pid)})),results.map((r)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA===undefined?undefined:Number(r.tbA),tbB:r.tbB===undefined?undefined:Number(r.tbB),status:r.status||"PENDIENTE"}))); setRank((allRows.findIndex((x)=>x.id===id)+1)||1); const schedule = Array.isArray(state?.schedule) ? state.schedule : []; const next = schedule.filter((m)=>m.status!=="FINALIZADO" && (Number(m.aId)===id || Number(m.bId)===id)).sort((a,b)=>(String(a.date||"")+String(a.time||"")).localeCompare(String(b.date||"")+String(b.time||"")))[0]; setNextMatch(next||null); setStats({wins,losses:played.length-wins,meetings:played.length,points,form,padelIQ:iq?.rating ?? 1500,lastChange:iq?.lastChange ?? 0});
         setRivalries(groups.sort((a,b)=>b.matches.length-a.matches.length).map(g=>({...g,name:pairName(g.rival),last:g.matches[g.matches.length-1]})));
       } catch {}
     })();
@@ -96,7 +104,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     </section>
 
     <section style={{maxWidth:1120,margin:"18px auto",display:"grid",gridTemplateColumns:"1.2fr .8fr",gap:18}}>
-      <div className="panel" style={{margin:0}}><div className="eyebrow">RIVALIDADES</div><h2>Historial contra otras parejas</h2><div style={{display:"grid",gap:10}}>{rivalries.map((r:any)=><div className="historyRow" key={r.key}><div className="grow"><strong>{pair.name} vs {r.name}</strong><small>{r.matches.length} enfrentamiento{r.matches.length===1?"":"s"} · {r.wins}–{r.matches.length-r.wins}</small></div><b>{r.wins}–{r.matches.length-r.wins}</b></div>)}{!rivalries.length && <p className="muted">Las rivalidades aparecerán cuando se jueguen partidos.</p>}</div><Link href="/historial-parejas" className="secondary" style={{marginTop:14,width:"max-content"}}>Ver todas las rivalidades <ChevronRight size={15}/></Link></div>
+      <div className="panel" style={{margin:0}}><div className="eyebrow">RIVALIDADES</div><h2>Historial contra otras parejas</h2><div style={{display:"grid",gap:10}}>{rivalries.map((r)=><div className="historyRow" key={r.key}><div className="grow"><strong>{pair.name} vs {r.name}</strong><small>{r.matches.length} enfrentamiento{r.matches.length===1?"":"s"} · {r.wins}–{r.matches.length-r.wins}</small></div><b>{r.wins}–{r.matches.length-r.wins}</b></div>)}{!rivalries.length && <p className="muted">Las rivalidades aparecerán cuando se jueguen partidos.</p>}</div><Link href="/historial-parejas" className="secondary" style={{marginTop:14,width:"max-content"}}>Ver todas las rivalidades <ChevronRight size={15}/></Link></div>
       <div className="panel" style={{margin:0}}><div className="eyebrow">PRÓXIMO</div><h2>Partido</h2>{nextMatch ? <><strong style={{display:"block",fontSize:19}}>{nextMatch.a} vs {nextMatch.b}</strong><p className="muted">{nextMatch.date || "Fecha pendiente"} · {nextMatch.time || "Hora pendiente"} · Cancha {nextMatch.court || "—"}</p></> : <p className="muted">Todavía no hay un cruce programado para esta pareja.</p>}<Link href="/mesa" className="primary" style={{marginTop:8}}>Abrir agenda <ChevronRight size={16}/></Link></div>
     </section>
 
