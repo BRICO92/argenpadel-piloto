@@ -44,7 +44,6 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const played=results.filter((r:any)=>Number(r.pairA)===pairId||Number(r.pairB)===pairId);
    const won=(r:any)=>{if(Number(r.scoreA)!==Number(r.scoreB))return Number(r.pairA)===pairId?Number(r.scoreA)>Number(r.scoreB):Number(r.scoreB)>Number(r.scoreA);if(Number(r.scoreA)===6&&Number(r.scoreB)===6&&r.tbA!==undefined&&r.tbB!==undefined)return Number(r.pairA)===pairId?Number(r.tbA)>Number(r.tbB):Number(r.tbB)>Number(r.tbA);return false;};
    const wins=played.filter(won).length;
-   const dg=played.reduce((n:number,r:any)=>n+(Number(r.pairA)===pairId?Number(r.scoreA||0)-Number(r.scoreB||0):Number(r.scoreB||0)-Number(r.scoreA||0)),0);
    const ids=(state.fixture.pairs||[]).map((x:any)=>Number(x.id));
    const iqState=buildPadelIQState(ids,results);
    const individualPairs=(state.fixture.pairs||[]).map((x:any)=>({id:Number(x.id),playerIds:[Number(x.a),Number(x.b)].filter((id:number)=>Number.isFinite(id))}));
@@ -99,7 +98,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
   }catch{}
  })();return()=>{active=false}},[params]);
 
- const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const rank=live?.rank??0; const individualRank=live?.individualRank??0; const iqChange=live?.iqChange??0;
+ const name=live?.name??"Jugador"; const category=live?.category??"Sin categoría"; const iq=live?.iq??1500; const individualRank=live?.individualRank??0; const iqChange=live?.iqChange??0;
  const pj=live?.pj??0,pg=live?.pg??0,pp=live?.pp??Math.max(0,pj-pg),win=pj?Math.round(pg/pj*1000)/10:0,dg=live?.dg??0;
  const tournaments:any[]=live?.historical?.tournaments?.length?live.historical.tournaments.map((t:any)=>[t.name,t.finalizedAt?new Date(t.finalizedAt).toLocaleDateString("es-AR"):"Torneo finalizado",`${t.wins} victorias · ${t.losses} derrotas`,`${t.change>0?"+":""}${t.change} IQ`,String(t.matches)]):live?.pairName?[[live.pairName,"Torneo actual","Participando","",String(pj)]]:[]; const matches:any[]=live?.matches??[]; const partner=live?.members?.[live?.memberIndex===0?1:0]??"—";
  const activeEvolution:any[]=live?.evolution??[];
