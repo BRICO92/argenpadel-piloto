@@ -60,10 +60,7 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const targetSha =
-              context.eventName === "pull_request"
-                ? context.payload.pull_request.merge_commit_sha
-                : context.sha;
+            const targetSha = context.sha;
 
             await github.rest.repos.createCommitStatus({
               owner: context.repo.owner,
@@ -77,7 +74,6 @@ jobs:
   live-supabase-audit:
     name: Verificar permisos reales de Supabase
     needs: validate-main
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -85,7 +81,7 @@ jobs:
       - name: Descargar código integrado
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.sha }}
+          ref: ${{ github.sha }}
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
