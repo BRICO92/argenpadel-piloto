@@ -160,8 +160,8 @@ export default function TorneoCentral() {
         if (state.knockout?.rounds) {
           setLiveKnockout(state.knockout);
           setLiveChampion(state.knockout.champion || null);
-          const knockoutResults = state.knockout.rounds.flatMap((round:any[], ri:number) =>
-            round.filter((m) => m?.winner && m?.a && m?.b).map((m:any, mi:number) => ({
+          const knockoutResults = state.knockout.rounds.flatMap((round, ri:number) =>
+            round.filter((m) => m?.winner && m?.a && m?.b).map((m, mi:number) => ({
               id:1000000 + ri * 100 + mi,
               pairA:Number(m.a.id),
               pairB:Number(m.b.id),
@@ -278,7 +278,7 @@ export default function TorneoCentral() {
         <div className={styles.columns}>
           <section className={styles.panel}>
             <div className={styles.panelHead}><div><div className="eyebrow">CLASIFICACIÓN</div><h2>Quién va ganando</h2></div><button type="button" onClick={() => setActive("clasificacion")}>Ver →</button></div>
-            {livePairs.map(pair => <div className={styles.row} key={pair.id}><span className={styles.position}>{pair.pos}</span><div className={styles.pairName}><strong>{pair.name}</strong><small>{pair.record}</small></div><div className={styles.form}>{pair.form.map((v:any, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss} title={v === "V" ? "Ganado" : "Perdido"}>{v === "V" ? "✓" : "–"}</i>)}</div><b>{pair.pts} pts · IQ {pair.iq}</b></div>)}
+            {livePairs.map(pair => <div className={styles.row} key={pair.id}><span className={styles.position}>{pair.pos}</span><div className={styles.pairName}><strong>{pair.name}</strong><small>{pair.record}</small></div><div className={styles.form}>{pair.form.map((v, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss} title={v === "V" ? "Ganado" : "Perdido"}>{v === "V" ? "✓" : "–"}</i>)}</div><b>{pair.pts} pts · IQ {pair.iq}</b></div>)}
           </section>
           <section className={styles.panel}>
             <div className={styles.panelHead}><div><div className="eyebrow">AHORA</div><h2>Qué se juega</h2></div><button type="button" onClick={() => setActive("partidos")}>Ver →</button></div>
