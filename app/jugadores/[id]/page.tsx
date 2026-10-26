@@ -34,15 +34,15 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
      const legacyPairId=Number(legacyParts[0]);
      const legacyMemberIndex=Number(legacyParts[1]);
      if(Number.isFinite(legacyPairId)&&Number.isFinite(legacyMemberIndex)){
-       pair=state?.fixture?.pairs?.find((x)=>Number(x.id)===legacyPairId);
+       pair=state?.fixture?.pairs?.find((x)=>Number(x.id)===legacyPairId)||null;
        memberIndex=legacyMemberIndex===1?1:0;
        memberPlayerId=Number(pair?.[memberIndex===0?"a":"b"]);
      }
    }else if(Number.isFinite(memberPlayerId)){
-     pair=state?.fixture?.pairs?.find((x)=>Number(x.a)===memberPlayerId||Number(x.b)===memberPlayerId);
+     pair=state?.fixture?.pairs?.find((x)=>Number(x.a)===memberPlayerId||Number(x.b)===memberPlayerId)||null;
      memberIndex=Number(pair?.a)===memberPlayerId?0:1;
    }
-   if(!pair||!Number.isFinite(memberPlayerId))return;
+   if(!state?.fixture?.pairs||!pair||!Number.isFinite(memberPlayerId))return;
    const pairId=Number(pair.id);
    const members=String(pair.name||"").split("/").map((x:string)=>x.trim()).filter(Boolean);
    const name=members[memberIndex]||"Jugador";
@@ -51,10 +51,11 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const won=(r:ProfileResult)=>{if(Number(r.scoreA)!==Number(r.scoreB))return Number(r.pairA)===pairId?Number(r.scoreA)>Number(r.scoreB):Number(r.scoreB)>Number(r.scoreA);if(Number(r.scoreA)===6&&Number(r.scoreB)===6&&r.tbA!==undefined&&r.tbB!==undefined)return Number(r.pairA)===pairId?Number(r.tbA)>Number(r.tbB):Number(r.tbB)>Number(r.tbA);return false;};
    const wins=played.filter(won).length;
    const ids=(state.fixture.pairs||[]).map((x)=>Number(x.id));
-   const iqState=buildPadelIQState(ids,results);
+   const iqResults=results.map(r=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA===undefined?undefined:Number(r.tbA),tbB:r.tbB===undefined?undefined:Number(r.tbB),status:r.status||"PENDIENTE",date:r.date}));
+   const iqState=buildPadelIQState(ids,iqResults);
    const individualPairs=(state.fixture.pairs||[]).map((x)=>({id:Number(x.id),playerIds:[Number(x.a),Number(x.b)].filter((id:number)=>Number.isFinite(id))}));
    const individualIds:number[]=[]; individualPairs.forEach((p)=>p.playerIds.forEach((id:number)=>{if(!individualIds.includes(id))individualIds.push(id)}));
-   const calculatedIndividualIQ=buildIndividualPadelIQState(individualIds,individualPairs,results);
+   const calculatedIndividualIQ=buildIndividualPadelIQState(individualIds,individualPairs,iqResults);
    const persistedIndividualIQ=state?.padelIQIndividual&&typeof state.padelIQIndividual==="object"?state.padelIQIndividual:null;
    const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
 
@@ -70,7 +71,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
         if(parsed.length)return parsed[0];
       }
       return null;
-    }).filter(Boolean);
+    }).filter((archive):archive is PlayerHistoryArchive=>archive!==null&&archive!==undefined);
     localArchives=[...localArchives,...localById];
    }catch{}
    const supabaseRows:SupabaseArchiveRow[]=[];
@@ -97,7 +98,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const individualGf=Number(individual?.gf??0);
    const individualGc=Number(individual?.gc??0);
    const individualDg=individualGf-individualGc;
-   const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status})));
+   const ranking=buildTournamentRanking((state.fixture.pairs||[]).map((x)=>({id:Number(x.id),name:String(x.name||"Pareja")})),results.map((r)=>({pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA===undefined?undefined:Number(r.tbA),tbB:r.tbB===undefined?undefined:Number(r.tbB),status:r.status||"PENDIENTE"})));
    const rank=ranking.findIndex((x)=>x.id===pairId)+1;
    const pairNames=new Map((state.fixture.pairs||[]).map((x)=>[Number(x.id),String(x.name||"Pareja")]));
    if(active)setLive({name,category:state.tournament?.category||"Sin categoría",iq,pj:individualMatches,pg:individualWins,pp:individualLosses,gf:individualGf,gc:individualGc,dg:individualDg,pairName:pair.name,pairId,rank:rank>0?rank:1,individualRank,iqChange:individual?.lastChange??iqState[String(pairId)]?.lastChange??0,matches:played.slice().reverse(),members,memberIndex,evolution,pairNames,historical});
