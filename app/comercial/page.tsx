@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, Check, Megaphone, Pause, Play, Plus, ShieldCheck, Target, Trophy, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, Check, Megaphone, Pause, Play, ShieldCheck, Target, Trophy, Users } from "lucide-react";
 
 const plans=[
  {name:"BRONCE",torneos:"1 torneo / mes",price:"Plan inicial",features:["Gestión de torneo","Fixture + Live Score","Ranking y PadelIQ","Soporte básico"]},
