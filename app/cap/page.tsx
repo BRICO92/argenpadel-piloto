@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Flag, Trophy, Users, CalendarDays, GitBranch, Share2, ChevronRight } from "lucide-react";
+import { Trophy, GitBranch, Share2, ChevronRight } from "lucide-react";
 
 const dates=[
  {name:"CAP · Fecha 1",date:"15 MAR",venue:"Club Padel Norte",cat:"6ta Masculino",status:"FINALIZADO"},
