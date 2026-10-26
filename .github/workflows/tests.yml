@@ -11,7 +11,7 @@ on:
       - fix/aislar-datos-por-torneo
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test:
@@ -26,30 +26,7 @@ jobs:
           node-version: 22
 
       - name: Instalar dependencias
-        run: npm install
-
-      - name: Publicar lockfile generado para adopción reproducible
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-package-lock
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Incorporar lockfile generado a la rama de trabajo
-        if: github.event_name == 'pull_request'
-        env:
-          GITHUB_HEAD_REF: ${{ github.head_ref }}
-        run: |
-          git fetch origin "$GITHUB_HEAD_REF"
-          git checkout -B "$GITHUB_HEAD_REF" "FETCH_HEAD"
-          if ! git ls-files --error-unmatch package-lock.json >/dev/null 2>&1; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: add generated npm lockfile"
-            git push origin "HEAD:$GITHUB_HEAD_REF"
-          fi
+        run: npm ci
 
       - name: Verificar tipos TypeScript
         run: npm run typecheck
