@@ -291,13 +291,13 @@ export default function TorneoCentral() {
 
       {active === "clasificacion" && <section className={styles.content}>
         <div className={styles.columns}>
-          <div className={styles.panel}><div className="eyebrow">TABLA</div><h2>Quién va ganando</h2><p className={styles.lead}>Las parejas se ordenan por sus resultados.</p>{livePairs.map(pair => <div className={styles.bigRow} key={pair.id}><strong>#{pair.pos}</strong><div><b>{pair.name}</b><span>{pair.record}</span></div><div className={styles.bigForm}>{pair.form.map((v:any, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss}>{v === "V" ? "✓" : "–"}</i>)}</div><em>{pair.pts} puntos · PadelIQ {pair.iq}</em></div>)}
+          <div className={styles.panel}><div className="eyebrow">TABLA</div><h2>Quién va ganando</h2><p className={styles.lead}>Las parejas se ordenan por sus resultados.</p>{livePairs.map(pair => <div className={styles.bigRow} key={pair.id}><strong>#{pair.pos}</strong><div><b>{pair.name}</b><span>{pair.record}</span></div><div className={styles.bigForm}>{pair.form.map((v, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss}>{v === "V" ? "✓" : "–"}</i>)}</div><em>{pair.pts} puntos · PadelIQ {pair.iq}</em></div>)}
           </div>
           <div className={styles.panel}><div className="eyebrow">CUADRO ATP</div><h2>Quién sigue</h2><p className={styles.lead}>El cuadro se actualiza con los ganadores de cada cruce.</p><div className={styles.publicBracket}>
-            {(liveKnockout?.rounds || []).map((round:any[], ri:number) => (
+            {(liveKnockout?.rounds || []).map((round, ri:number) => (
               <div className={styles.publicRoundColumn} key={ri}>
                 <strong>{(liveKnockout?.rounds?.length === 4 ? ["OCTAVOS","CUARTOS","SEMIS","FINAL"] : liveKnockout?.rounds?.length === 3 ? ["CUARTOS","SEMIS","FINAL"] : ["SEMIS","FINAL"])[ri] || `RONDA ${ri + 1}`}</strong>
-                {round.map((m:any, mi:number) => (
+                {round.map((m, mi:number) => (
                   <div className={styles.publicMatch} key={mi}>
                     <span>{m.a?.name || "Esperando rival"} <b>{m.scoreA > 0 || m.scoreB > 0 ? m.scoreA : ""}</b></span>
                     <i>vs</i>
@@ -314,7 +314,7 @@ export default function TorneoCentral() {
 
       {active === "personas" && <section className={styles.content}>
         <div className={styles.sectionTitle}><div><div className="eyebrow">PERSONAS</div><h2>Jugadores y parejas</h2></div><span>Todo lo que identifica a las personas del torneo.</span></div>
-        <div className={styles.panel}><h3>Parejas</h3><p className={styles.lead}>Una pareja son dos jugadores que compiten juntos en este torneo.</p>{livePairs.map(pair => <Link href={`/parejas/${pair.id}`} className={styles.bigRow} key={pair.id}><strong>#{pair.pos}</strong><div><b>{pair.name}</b><span>PadelIQ {pair.iq} · rendimiento · historial</span></div><div className={styles.form}>{pair.form.map((v:any, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss}>{v === "V" ? "✓" : "–"}</i>)}</div><ChevronRight /></Link>)}</div>
+        <div className={styles.panel}><h3>Parejas</h3><p className={styles.lead}>Una pareja son dos jugadores que compiten juntos en este torneo.</p>{livePairs.map(pair => <Link href={`/parejas/${pair.id}`} className={styles.bigRow} key={pair.id}><strong>#{pair.pos}</strong><div><b>{pair.name}</b><span>PadelIQ {pair.iq} · rendimiento · historial</span></div><div className={styles.form}>{pair.form.map((v, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss}>{v === "V" ? "✓" : "–"}</i>)}</div><ChevronRight /></Link>)}</div>
         <div className={styles.panel}><div className="eyebrow">JUGADORES</div><h3>Las personas que participan</h3><div className={styles.playerGrid}>{livePlayers.map(player => <Link href={`/jugadores/${player.id}`} className={styles.player} key={player.id}><span>{player.name.split(" ").map(x => x[0]).join("").slice(0,3)}</span><div><strong>{player.name}</strong><small>Pareja · {player.pairName}</small></div><ChevronRight /></Link>)}</div>{!livePlayers.length && <p className={styles.lead}>Los jugadores aparecerán cuando el torneo tenga parejas cargadas.</p>}</div>
         <div className={styles.panel}><div className="eyebrow">HISTORIAL</div><h3>Rivalidades</h3>{liveRivalry ? <div className={styles.challenge}><Swords /><div><strong>{liveRivalry.aName} vs {liveRivalry.bName}</strong><span>{liveRivalry.matches} enfrentamiento{liveRivalry.matches === 1 ? "" : "s"} · último resultado: {liveRivalry.lastScore}</span></div><b>{liveRivalry.winsA}–{liveRivalry.winsB}</b></div> : <p className={styles.lead}>Las rivalidades aparecerán a medida que se jueguen partidos.</p>}</div>
       </section>}
