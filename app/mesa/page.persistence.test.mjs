@@ -28,7 +28,7 @@ test("un partido EN_JUEGO no puede modificarse ni volver a iniciarse desde la ag
   assert.ok(suggestionStart >= 0 && suggestionEnd > suggestionStart, "applySuggestion must exist");
   assert.match(source.slice(suggestionStart, suggestionEnd), /scheduledStatus\(target\)==="EN_JUEGO"/);
   const startStart = source.indexOf("const startMatch=async");
-  const startEnd = source.indexOf(";\n  const applySuggestion", startStart);
+  const startEnd = source.indexOf(";\n const applySuggestion", startStart);
   assert.ok(startStart >= 0 && startEnd > startStart, "startMatch must exist");
   assert.match(source.slice(startStart, startEnd), /scheduledStatus\(target\)==="EN_JUEGO"/);
 });
