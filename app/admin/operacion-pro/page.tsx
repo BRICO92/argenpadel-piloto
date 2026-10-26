@@ -36,7 +36,7 @@ export default function OperacionPro(){
      if(Array.isArray(data)){setMonthIncome(data.filter((x:any)=>x.kind==="INGRESO").reduce((s:number,x:any)=>s+Number(x.amount||0),0));setMonthExpense(data.filter((x:any)=>x.kind==="EGRESO").reduce((s:number,x:any)=>s+Number(x.amount||0),0))}
      const {count}=await supabase.from("profiles").select("id",{count:"exact",head:true}); if(typeof count==="number") setActivePlayers(count);
    }
-  }catch{}})()},[]);
+  }catch{}})()},[router]);
  const [recurringState,setRecurringState]=useState<Recurring[]>(recurring);
  const reserved=useMemo(()=>slots.filter(s=>s.status==="RESERVADA").length,[slots]);
  const free=slots.length-reserved;
