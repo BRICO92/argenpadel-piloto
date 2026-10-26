@@ -35,7 +35,7 @@ export default function AdminCanchas(){
    if(!sharedSlots){const raw=localStorage.getItem("argenpadel-court-slots");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setSlots(p)}}
    const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
    if(!sharedRecurring){const rr=localStorage.getItem("argenpadel-recurring-bookings");if(rr){const p=JSON.parse(rr);if(Array.isArray(p))setRecurring(p)}}
- }catch{}})()},[]);
+ }catch{}})()},[router]);
 
  const save=async(next:Slot[])=>{
    setSlots(next);
