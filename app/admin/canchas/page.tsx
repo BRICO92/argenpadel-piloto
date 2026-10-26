@@ -70,7 +70,7 @@ export default function AdminCanchas(){
          .eq("source_type","COURT_RESERVATION")
          .eq("source_id",reserved.id);
        for(const row of rows){
-         const existing=existingRows?.find((item:any)=>item.kind===row.kind);
+         const existing=existingRows?.find((item:{kind:string})=>item.kind===row.kind);
          if(existing){
            await supabase.from("financial_transactions").update(row).eq("id",existing.id);
          }else{
