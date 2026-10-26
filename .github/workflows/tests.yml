@@ -31,6 +31,9 @@ jobs:
       - name: Verificar tipos TypeScript
         run: npm run typecheck
 
+      - name: Ejecutar lint real
+        run: npm run lint
+
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
 
