@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Activity, BarChart3, CalendarDays, CircleDot, Clock3, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
+import { BarChart3, CalendarDays, CircleDot, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { hasAdminRole } from "../../../lib/admin-auth.mjs";
