@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { assertSafeSharedStateKey } from "../../../lib/tournament-state-guards";
 import {useCallback,useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Plus,PlayCircle,RefreshCw,CheckCircle2} from "lucide-react";
 import {supabase} from "../../../lib/supabase";
@@ -19,7 +18,6 @@ const stateKeys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournam
 const localKeys:Record<string,string>={pilot_fixture:"argenpadel-piloto-fixture",pilot_results:"argenpadel-piloto-results",pilot_schedule:"argenpadel-piloto-schedule",pilot_tournament_state:"argenpadel-piloto-tournament-state",pilot_knockout:"argenpadel-piloto-knockout",pilot_padeliq:"argenpadel-piloto-padeliq"};
 const local=(k:string):JsonValue|null=>{try{const s=localStorage.getItem(k);return s?JSON.parse(s) as JsonValue:null}catch{return null}};
  const isFinalized=(t:T)=>[t.phase,t.snapshot?.pilot_tournament_state?.phase,t.snapshot?.pilot_tournament_state?.status,t.config?.status,typeof t.snapshot?.pilot_tournament_status==="string"?t.snapshot.pilot_tournament_status:t.snapshot?.pilot_tournament_status?.status].some(value=>String(value||"").trim().toUpperCase()==="FINALIZADO");
-const upsertShared=async(state_key:string,data:JsonValue)=>{assertSafeSharedStateKey(state_key);if(!supabase)return;const {error}=await supabase.from("app_shared_state").upsert({state_key,data,updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error)throw error;};
 const tournamentIdOf=(value:unknown)=>{const c=configFrom(value);return String(c.id||c.createdAt||"")};
 const nameOf=(value:unknown)=>{const c=configFrom(value);return c.tournamentName||c.name||[c.clubName||"Torneo",c.type,c.category||(c.suma?"SUMA "+c.suma:"")].filter(Boolean).join(" · ")};
 export default function TorneosAdmin(){
