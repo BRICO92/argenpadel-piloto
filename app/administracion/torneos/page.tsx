@@ -68,8 +68,9 @@ export default function TorneosAdmin(){
     activeId=tournamentIdOf(cfg);
     if(activeId){
      const snapshot:TournamentSnapshot={};
-     Object.keys(localKeys).forEach(k=>{snapshot[k]=local(tournamentLocalKey(localKeys[k],activeId));});
-     snapshot["pilot_pairs_"+activeId]=local(tournamentLocalKey("argenpadel-piloto-pairs",activeId));
+     Object.keys(localKeys).forEach(k=>{const value=local(tournamentLocalKey(localKeys[k],activeId));if(value!==null&&value!==undefined)snapshot[k]=value;});
+     const pairValue=local(tournamentLocalKey("argenpadel-piloto-pairs",activeId));
+     if(pairValue!==null&&pairValue!==undefined)snapshot["pilot_pairs_"+activeId]=pairValue;
      const prior=list.find(item=>item.id===activeId);
      list=list.filter(item=>item.id!==activeId).concat({
       ...(prior||{}),id:activeId,name:nameOf(cfg),type:cfg.type||prior?.type||"TORNEO",
