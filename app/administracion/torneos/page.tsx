@@ -41,7 +41,7 @@ export default function TorneosAdmin(){
     activeConfig=activeResult.data?.data?configFrom(activeResult.data.data):null;
     if(activeConfig)localStorage.setItem("argenpadel-pilot-config",JSON.stringify(activeConfig));else localStorage.removeItem("argenpadel-pilot-config");
     activeId=String(activeConfig?.id||activeConfig?.createdAt||"");
-    if(activeId){
+    if(activeId&&activeConfig){
      const keys=stateKeys.concat(["pilot_pairs"]).map(k=>tournamentSharedKey(k,activeId));
      const {data,error}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",keys);
      if(error)throw error;
