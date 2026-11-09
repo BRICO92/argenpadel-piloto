@@ -6,7 +6,7 @@ test("cloud tournament registry fails closed instead of mixing local data", asyn
   const source = await readFile("app/administracion/torneos/page.tsx", "utf8");
   assert.match(source, /if\(registryResult\.error\)throw registryResult\.error/);
   assert.match(source, /if\(activeResult\.error\)throw activeResult\.error/);
-  assert.match(source, /setItems\(\[\]\);setActive\(""\)/);
+  assert.match(source, /setItems\(\[\]\);setRegistry\(\[\]\);setActive\(""\)/);
   assert.match(source, /No mostraremos datos locales/);
   assert.doesNotMatch(source, /mergeTournamentRegistry/);
   assert.doesNotMatch(source, /from\("app_shared_state"\)\.upsert/);
