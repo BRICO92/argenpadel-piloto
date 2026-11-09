@@ -1,4 +1,14 @@
--- ARGENPADEL: estado compartido del piloto entre celular, PC y otros dispositivos
+-- HISTORICAL ARCHIVE ONLY — DO NOT EXECUTE.
+-- This file was present in supabase/migrations but is absent from the live
+-- Supabase migration history. It grants broad app_shared_state access and is
+-- superseded by:
+--   supabase/migrations/20261008050000_repair_shared_state.sql
+--   supabase/migrations/20261025010000_lock_down_app_shared_state_anonymous_writes.sql
+--   supabase/migrations/20261025020000_merge_app_shared_state_read_policy.sql
+-- Kept outside supabase/migrations to preserve the historical source without
+-- allowing a future migration push to replay these permissive policies.
+
+-- Original migration body, preserved for forensic/history purposes:
 create table if not exists public.app_shared_state (
   state_key text primary key,
   data jsonb not null default '{}'::jsonb,
