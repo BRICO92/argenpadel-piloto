@@ -78,7 +78,7 @@ export default function TorneoCentral() {
           const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
           state = data?.data || null;
         }
-        if (!state) {
+        if (!state && !supabase) {
           const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
           state = raw ? JSON.parse(raw) : null;
         }
