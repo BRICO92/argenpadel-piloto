@@ -122,7 +122,7 @@ export default function TorneosAdmin(){
   if(t.id===active){window.location.href=destination;return;}
   setBusy(t.id);
   try{
-   let list=await saveCurrent(registry);
+   const list=await saveCurrent(registry);
    const rawSnapshot=t.snapshot||{};const snapshot:TournamentSnapshot={...rawSnapshot};
    for(const k of stateKeys){
     const value=snapshot[k];
