@@ -21,8 +21,8 @@ const local=(k:string):JsonValue|null=>{try{const s=localStorage.getItem(k);retu
 const tournamentIdOf=(value:unknown)=>{const c=configFrom(value);return String(c.id||c.createdAt||"")};
 const nameOf=(value:unknown)=>{const c=configFrom(value);return c.tournamentName||c.name||[c.clubName||"Torneo",c.type,c.category||(c.suma?"SUMA "+c.suma:"")].filter(Boolean).join(" · ")};
 export default function TorneosAdmin(){
- const [items,setItems]=useState<T[]>([]);const [active,setActive]=useState("");const [loading,setLoading]=useState(true);const [busy,setBusy]=useState("");const [loadError,setLoadError]=useState("");
- const persist=(list:T[])=>{setItems(list);localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(list));};
+ const [items,setItems]=useState<T[]>([]);const [registry,setRegistry]=useState<T[]>([]);const [active,setActive]=useState("");const [loading,setLoading]=useState(true);const [busy,setBusy]=useState("");const [loadError,setLoadError]=useState("");
+ const persist=(list:T[])=>{setRegistry(list);setItems(list.filter(t=>!isFinalized(t)));localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(list));};
  const load=useCallback(async()=>{
   setLoading(true);setLoadError("");
   try{
@@ -80,12 +80,12 @@ export default function TorneosAdmin(){
      } as T);
     }
    }
-   list=list.filter(t=>!isFinalized(t)).sort((a,b)=>String(b.createdAt||b.id).localeCompare(String(a.createdAt||a.id)));
-   setItems(list);setActive(activeId);
+   list=list.sort((a,b)=>String(b.createdAt||b.id).localeCompare(String(a.createdAt||a.id)));
+   setRegistry(list);setItems(list.filter(t=>!isFinalized(t)));setActive(activeId);
    localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(list));
   }catch(error){
    console.error("No se pudo cargar el registro de torneos",error);
-   setItems([]);setActive("");
+   setItems([]);setRegistry([]);setActive("");
    setLoadError(supabase
     ?"No pudimos leer el registro compartido de torneos. No mostraremos datos locales para evitar una lista desactualizada o mezclar competencias. Verificá el acceso y volvé a intentar."
     :"No se pudo leer el registro local de torneos. Volvé a intentar.");
@@ -122,7 +122,7 @@ export default function TorneosAdmin(){
   if(t.id===active){window.location.href=destination;return;}
   setBusy(t.id);
   try{
-   let list=await saveCurrent(items);
+   let list=await saveCurrent(registry);
    const rawSnapshot=t.snapshot||{};const snapshot:TournamentSnapshot={...rawSnapshot};
    for(const k of stateKeys){
     const value=snapshot[k];
