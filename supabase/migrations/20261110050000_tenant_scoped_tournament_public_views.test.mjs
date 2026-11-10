@@ -55,3 +55,11 @@ test("public tournament route requires explicit tenant-bound links", () => {
   assert.match(publicRoute, /stateQuery = stateQuery\.eq\("organization_id", selectedOrganizationId\)/);
   assert.match(publicRoute, /searchParams\.set\("organizationId", liveTournament\.organizationId\)/);
 });
+
+test("legacy tournament view retirement tolerates clean schemas", () => {
+  for (const name of ["public_tournament_registry", "public_tournament_state"]) {
+    assert.match(sql, new RegExp("c\\.relname = '" + name + "'[\\s\\S]*?EXECUTE 'ALTER VIEW public\\." + name + " RENAME TO " + name + "_legacy_unscoped'", "i"));
+  }
+  assert.match(sql, /to_regclass\('public\.public_active_tournament'\) IS NOT NULL/i);
+  assert.match(sql, /to_regclass\('public\.public_club_info'\) IS NOT NULL/i);
+});
