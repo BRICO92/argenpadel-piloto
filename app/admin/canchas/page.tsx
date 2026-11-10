@@ -49,9 +49,10 @@ export default function AdminCanchas(){
  const save=async(next:Slot[]):Promise<boolean>=>{
    const client=supabase;
    if(!client)return false;
+   const {organizationId}=await resolveManagedOrganizationContext();
    const {error}=await client.from("app_shared_state").upsert(
-     {state_key:"court_slots",data:{slots:next},updated_at:new Date().toISOString()},
-     {onConflict:"state_key"}
+     {organization_id:organizationId,state_key:"court_slots",data:{slots:next},updated_at:new Date().toISOString()},
+     {onConflict:"organization_id,state_key"}
    );
    if(error){
      setLoadError("No se pudo guardar la agenda en el servidor. No se aplicó el cambio.");
