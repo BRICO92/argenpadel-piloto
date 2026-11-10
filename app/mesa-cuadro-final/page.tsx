@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import {supabase} from "../../lib/supabase";
 import TournamentFlow from "../components/TournamentFlow";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../lib/tournament-state";
 
 type Match={id:number|string;a?:string;b?:string;date?:string;time?:string;court?:number;source?:string;status?:string};
 export default function MesaCuadroFinal(){
