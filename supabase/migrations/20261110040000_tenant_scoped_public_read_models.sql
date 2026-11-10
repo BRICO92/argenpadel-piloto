@@ -2,13 +2,25 @@
 -- The views remain inaccessible to anon/authenticated until the public API contract
 -- and lifecycle are verified in a later block. Never grant direct access to shared state.
 
-ALTER VIEW public.public_court_availability RENAME TO public_court_availability_legacy_unscoped;
-ALTER VIEW public.public_open_matches RENAME TO public_open_matches_legacy_unscoped;
-ALTER VIEW public.public_tournament_archives RENAME TO public_tournament_archives_legacy_unscoped;
-
-REVOKE ALL ON public.public_court_availability_legacy_unscoped FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON public.public_open_matches_legacy_unscoped FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON public.public_tournament_archives_legacy_unscoped FROM PUBLIC, anon, authenticated;
+DO $legacy_public_views$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relname = 'public_court_availability' AND c.relkind = 'v') THEN
+    EXECUTE 'ALTER VIEW public.public_court_availability RENAME TO public_court_availability_legacy_unscoped';
+    EXECUTE 'REVOKE ALL ON public.public_court_availability_legacy_unscoped FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relname = 'public_open_matches' AND c.relkind = 'v') THEN
+    EXECUTE 'ALTER VIEW public.public_open_matches RENAME TO public_open_matches_legacy_unscoped';
+    EXECUTE 'REVOKE ALL ON public.public_open_matches_legacy_unscoped FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relname = 'public_tournament_archives' AND c.relkind = 'v') THEN
+    EXECUTE 'ALTER VIEW public.public_tournament_archives RENAME TO public_tournament_archives_legacy_unscoped';
+    EXECUTE 'REVOKE ALL ON public.public_tournament_archives_legacy_unscoped FROM PUBLIC, anon, authenticated';
+  END IF;
+END;
+$legacy_public_views$;
 
 -- Read each tenant's JSON row directly. Wrapping a global legacy view and joining
 -- on state_key would cross-join tenants because state_key is shared across orgs.
