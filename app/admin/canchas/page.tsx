@@ -6,7 +6,6 @@ import { CalendarPlus, Save, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "./canchas-admin.module.css";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { buildCourtReservationTransactions } from "../../../lib/court-financial-sync.mjs";
 import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 
@@ -28,10 +27,13 @@ export default function AdminCanchas(){
 
  useEffect(()=>{(async()=>{
    if(!supabase){router.replace("/admin/login");return;}
-   const {data:{user}}=await supabase.auth.getUser();
-   if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
+   let organizationId: string;
+   try {
+     ({organizationId}=await resolveManagedOrganizationContext());
+   } catch {
+     router.replace("/admin/login?error=forbidden"); return;
+   }
    try{
-     const {organizationId}=await resolveManagedOrganizationContext();
      setLoadError("");
      const {data,error}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","court_slots").maybeSingle();
      if(error)throw error;

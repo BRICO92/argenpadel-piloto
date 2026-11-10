@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { BarChart3, CalendarDays, CircleDot, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 import { readSharedState } from "../../../lib/shared-state";
 import styles from "./operacion.module.css";
@@ -26,11 +25,14 @@ export default function OperacionPro(){
  const [loadError,setLoadError]=useState("");
  useEffect(()=>{(async()=>{
    if(!supabase){router.replace("/admin/login");return;}
-   const {data:{user}}=await supabase.auth.getUser();
-   if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
+   let organizationId: string;
+   try {
+     ({organizationId}=await resolveManagedOrganizationContext());
+   } catch {
+     router.replace("/admin/login?error=forbidden"); return;
+   }
    try{
      setLoadError("");
-     const {organizationId}=await resolveManagedOrganizationContext();
      const sharedSlots=await readSharedState<{slots?:Slot[]}>("court_slots");
      setSlots(Array.isArray(sharedSlots?.slots)?sharedSlots.slots:[]);
      const sharedRecurring=await readSharedState<{items?:Recurring[]}>("recurring_bookings");

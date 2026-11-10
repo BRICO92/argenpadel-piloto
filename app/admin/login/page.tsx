@@ -2,7 +2,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth.mjs";
+import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 
 export default function AdminLogin() {
   const router = useRouter();
@@ -17,11 +17,17 @@ export default function AdminLogin() {
   useEffect(() => {
     let mounted = true;
     if (!supabase) { setChecking(false); return; }
-    supabase.auth.getUser().then(({ data, error: userError }) => {
+    supabase.auth.getUser().then(async ({ data, error: userError }) => {
       if (!mounted) return;
-      if (!userError && data.user && hasAdminRole(data.user)) { router.replace("/admin/operacion-pro"); return; }
-      if (data.user) setError("Tu usuario está autenticado, pero no tiene permisos de administración.");
-      setChecking(false);
+      if (!userError && data.user) {
+        try {
+          await resolveManagedOrganizationContext();
+          if (mounted) { router.replace("/admin/operacion-pro"); return; }
+        } catch {
+          if (mounted) setError("Tu usuario está autenticado, pero no tiene una membresía administrativa activa.");
+        }
+      }
+      if (mounted) setChecking(false);
     }).catch(() => {
       if (mounted) { setError("No pudimos verificar la sesión. Volvé a intentarlo."); setChecking(false); }
     });
@@ -35,9 +41,11 @@ export default function AdminLogin() {
     try {
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (authError || !data.user) { setError("No pudimos iniciar sesión. Verificá tus credenciales."); return; }
-      if (!hasAdminRole(data.user)) {
+      try {
+        await resolveManagedOrganizationContext();
+      } catch {
         await supabase.auth.signOut({ scope: "local" });
-        setError("Tu usuario no tiene permisos de administración."); return;
+        setError("Tu usuario no tiene una membresía administrativa activa."); return;
       }
       router.replace("/admin/operacion-pro"); router.refresh();
     } catch { setError("No pudimos iniciar sesión. Volvé a intentarlo."); }
