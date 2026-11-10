@@ -76,8 +76,8 @@ export default function TorneoCentral() {
           if (selectedOrganizationId) registryQuery = registryQuery.eq("organization_id", selectedOrganizationId);
           const { data: registryRow, error: registryError } = await registryQuery.maybeSingle();
           if (registryError) throw registryError;
-          if (registryRow) {
-            selectedOrganizationId = String(registryRow.organization_id || "");
+          if (!registryRow) return;
+          selectedOrganizationId = String(registryRow.organization_id || "");
             const safeConfig = registryRow.config && typeof registryRow.config === "object" ? registryRow.config : {};
             config = {
               ...safeConfig,
@@ -129,6 +129,7 @@ export default function TorneoCentral() {
         if (!state || cancelled) return;
         const tournamentMeta = config || state.tournament ? {
           ...(config ? {
+            organizationId: config.organizationId,
             id: activeTournamentId,
             name: config.tournamentName || config.name || "Torneo ARGENPADEL",
             club: config.clubName,
