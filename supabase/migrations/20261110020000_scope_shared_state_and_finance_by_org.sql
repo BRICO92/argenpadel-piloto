@@ -62,9 +62,17 @@ CREATE INDEX cash_closings_organization_date_idx
 
 -- Remove global/admin-claim policies. Organization membership is the sole
 -- tenant authorization boundary; user-editable metadata is never consulted.
+-- Remove every historical permissive policy name, including policies that
+-- may survive from older deployments. RLS policies are OR-combined, so leaving
+-- even one legacy SELECT policy would defeat organization isolation.
 DROP POLICY IF EXISTS app_shared_state_read ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_read_recurring_admin ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_insert ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_update ON public.app_shared_state;
 DROP POLICY IF EXISTS app_shared_state_insert_admin ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_admin_insert ON public.app_shared_state;
 DROP POLICY IF EXISTS app_shared_state_update_admin ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_admin_update ON public.app_shared_state;
 CREATE POLICY app_shared_state_org_admin_read
   ON public.app_shared_state FOR SELECT TO authenticated
   USING ((SELECT private.can_manage_org(organization_id)));
@@ -79,18 +87,21 @@ CREATE POLICY app_shared_state_org_admin_delete
   ON public.app_shared_state FOR DELETE TO authenticated
   USING ((SELECT private.can_manage_org(organization_id)));
 
+DROP POLICY IF EXISTS financial_transactions_read ON public.financial_transactions;
 DROP POLICY IF EXISTS financial_transactions_write ON public.financial_transactions;
 CREATE POLICY financial_transactions_org_manage
   ON public.financial_transactions FOR ALL TO authenticated
   USING ((SELECT private.can_manage_org(organization_id)))
   WITH CHECK ((SELECT private.can_manage_org(organization_id)));
 
+DROP POLICY IF EXISTS club_financial_config_read ON public.club_financial_config;
 DROP POLICY IF EXISTS club_financial_config_write ON public.club_financial_config;
 CREATE POLICY club_financial_config_org_manage
   ON public.club_financial_config FOR ALL TO authenticated
   USING ((SELECT private.can_manage_org(organization_id)))
   WITH CHECK ((SELECT private.can_manage_org(organization_id)));
 
+DROP POLICY IF EXISTS cash_closings_read ON public.cash_closings;
 DROP POLICY IF EXISTS cash_closings_write ON public.cash_closings;
 CREATE POLICY cash_closings_org_manage
   ON public.cash_closings FOR ALL TO authenticated
