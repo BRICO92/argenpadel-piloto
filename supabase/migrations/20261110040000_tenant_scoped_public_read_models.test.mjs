@@ -56,3 +56,9 @@ test("replacement public views remain closed and never grant shared-state access
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.app_shared_state/i);
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_/i);
 });
+
+test("legacy view retirement is conditional so clean schemas can migrate", () => {
+  for (const name of ["public_court_availability", "public_open_matches", "public_tournament_archives"]) {
+    assert.match(sql, new RegExp("c\\.relname = '" + name + "'[\\s\\S]*?EXECUTE 'ALTER VIEW public\\." + name + " RENAME TO " + name + "_legacy_unscoped'", "i"));
+  }
+});
