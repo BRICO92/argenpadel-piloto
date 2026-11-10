@@ -70,19 +70,12 @@ export default function Americano(){
    if(config.americanoDuration==="20"||config.americanoDuration==="30")setDuration(config.americanoDuration);
  }catch(error){console.error("No se pudo cargar el fixture local",error);}})()},[]);
  const estimatedMinutes=useMemo(()=>((pairCount*(pairCount-1))/2)*Number(duration),[pairCount,duration]);
- const saveDuration=async(value:string)=>{
-   if(supabase){
-     const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","active_tournament").maybeSingle();
-     if(error||!data?.data){setLoadError("No se pudo leer la configuración cloud del torneo.");return;}
-     const next={...data.data,americanoDuration:value};
-     const {error:saveError}=await supabase.from("app_shared_state").upsert({state_key:"active_tournament",data:next,updated_at:new Date().toISOString()},{onConflict:"state_key"});
-     if(saveError){setLoadError("No se pudo guardar la duración en el servidor.");return;}
-     setTournamentConfig(next);setDuration(value);setLoadError("");
-     try{localStorage.setItem("argenpadel-pilot-config",JSON.stringify(next))}catch{/* La caché local es opcional. */}
-     return;
+ const saveDuration=(value:string)=>{
+   setDuration(value);
+   setTournamentConfig(current=>({...current,americanoDuration:value}));
+   if(!supabase){
+     try{const c=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");localStorage.setItem("argenpadel-pilot-config",JSON.stringify({...c,americanoDuration:value}))}catch{}
    }
-   setDuration(value);setTournamentConfig(current=>({...current,americanoDuration:value}));
-   try{const c=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");localStorage.setItem("argenpadel-pilot-config",JSON.stringify({...c,americanoDuration:value}))}catch{}
  };
  const start=async()=>{if(pairs.length!==pairCount){window.alert("Primero completá las inscripciones y formá todas las parejas en el paso anterior.");return;}const fixture=makeFixture(pairCount);const now=new Date().toISOString();const cfg=supabase?tournamentConfig:JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");
  const tournamentKey=await resolveActiveTournamentId();if(!tournamentKey){window.alert("No hay un torneo activo válido para iniciar.");return;}const tournamentState={tournamentId:tournamentKey,version:1,tournament:cfg,phase:"CLASIFICACION",fixture:{tournamentId:tournamentKey,duration,pairs,rounds:fixture,createdAt:now},results:[],schedule:[],knockout:null,updatedAt:now};
