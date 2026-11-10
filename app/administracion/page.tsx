@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Trophy, Wallet, TrendingUp, TrendingDown, Plus, RefreshCw, CalendarDays, Users, ChevronRight } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveManagedOrganizationContext } from "../../lib/organization-context";
 
 type Tx={id?:number;kind:"INGRESO"|"EGRESO";category:string;concept:string;amount:number;payment_method?:string;transaction_date:string;source_key?:string;source_id?:string;source_type?:string};
 type TournamentMeta={id?:string|number;name?:string;tournamentName?:string;clubName?:string;type?:string;category?:string;suma?:number|string;status?:string;courts?:number;prize?:{description?:string;sponsor?:string;cost?:number|string;image?:string;sponsorLogo?:string};[key:string]:unknown};
