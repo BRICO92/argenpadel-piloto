@@ -6,6 +6,10 @@ const sql = await readFile(
   new URL("./20261110050000_tenant_scoped_tournament_public_views.sql", import.meta.url),
   "utf8",
 );
+const publicRoute = await readFile(
+  new URL("../../app/torneo/page.tsx", import.meta.url),
+  "utf8",
+);
 
 test("legacy registry and state views are renamed and inaccessible", () => {
   for (const name of ["public_tournament_registry", "public_tournament_state"]) {
@@ -42,4 +46,12 @@ test("legacy active-tournament and club-info views remain closed", () => {
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_state FROM PUBLIC, anon, authenticated/i);
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.app_shared_state/i);
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_/i);
+});
+test("public tournament route requires explicit tenant-bound links", () => {
+  assert.match(publicRoute, /get\("tournamentId"\)/);
+  assert.match(publicRoute, /setSelectionRequired\(true\)/);
+  assert.doesNotMatch(publicRoute, /from\("public_active_tournament"\)/);
+  assert.match(publicRoute, /select\("organization_id,organization_name,id,name/);
+  assert.match(publicRoute, /stateQuery = stateQuery\.eq\("organization_id", selectedOrganizationId\)/);
+  assert.match(publicRoute, /searchParams\.set\("organizationId", liveTournament\.organizationId\)/);
 });
