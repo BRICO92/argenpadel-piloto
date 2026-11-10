@@ -84,3 +84,97 @@ test("no considera suficiente una lista de políticas que no puede inspeccionar"
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "RLS_POLICY_DETAILS_MISSING"));
 });
+
+test("falla si anon puede leer directamente el estado compartido", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: true, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: false },
+      },
+      policies: [{
+        name: "app_shared_state_read",
+        command: "SELECT",
+        roles: "{anon,authenticated}",
+        using: "state_key <> 'recurring_bookings'",
+      }],
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "SHARED_STATE_ANON_READ_ALLOWED"));
+  assert.ok(report.findings.some((item) => item.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED"));
+});
+
+test("acepta app_shared_state sin lectura anon y con lectura autenticada solo admin", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: false },
+      },
+      policies: [{
+        name: "app_shared_state_read_admin",
+        command: "SELECT",
+        roles: "{authenticated}",
+        using: "(auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'",
+      }],
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "passed");
+});
+
+
+test("rechaza una policy que menciona admin pero niega el rol", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      policies: [{
+        name: "app_shared_state_read_not_admin",
+        command: "SELECT",
+        roles: "{authenticated}",
+        using: "((SELECT auth.jwt()) -> 'app_metadata' ->> 'role') <> 'admin'",
+      }],
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED"));
+});
+
+test("rechaza una policy ALL amplia porque también habilita SELECT", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      policies: [{
+        name: "app_shared_state_manage_all",
+        command: "ALL",
+        roles: "{authenticated}",
+        using: "true",
+      }],
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED"));
+});
+
+test("acepta la expresión PostgreSQL real con casts de texto y claim admin positivo", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: false },
+      },
+      policies: [{
+        name: "app_shared_state_read_admin",
+        command: "SELECT",
+        roles: "{authenticated}",
+        using: "(((( SELECT auth.jwt() AS jwt) -> 'app_metadata'::text) ->> 'role'::text) = 'admin'::text)",
+      }],
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "passed");
+});
