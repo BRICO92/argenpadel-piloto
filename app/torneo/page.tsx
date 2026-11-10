@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import styles from "./torneo.module.css";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../lib/tournament-state";
 
 const menu = [
   ["inicio", "Inicio", "Todo lo importante"],
