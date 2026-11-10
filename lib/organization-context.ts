@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { resolveUniqueManagedOrganization } from "./organization-context-guards.mjs";
+import { resolveUniqueManagedOrganization } from "./organization-context-guards";
 
 export type ManagedOrganizationContext = {
   userId: string;

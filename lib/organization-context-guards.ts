@@ -6,16 +6,18 @@ const MANAGER_ROLES = new Set(["club_admin", "superadmin"]);
  * user-editable JWT claim. Multiple organizations require an explicit
  * organization selector before this helper can be used.
  */
-export function resolveUniqueManagedOrganization(memberships) {
+export function resolveUniqueManagedOrganization(memberships: unknown) {
   if (!Array.isArray(memberships)) {
     throw new Error("No se pudo verificar la membresía de la organización.");
   }
 
-  const managed = new Map();
+  const managed = new Map<string, "club_admin" | "superadmin">();
   for (const membership of memberships) {
-    const organizationId = String(membership?.organization_id ?? "").trim();
-    const role = String(membership?.role ?? "");
-    if (!organizationId || !MANAGER_ROLES.has(role)) continue;
+    if (!membership || typeof membership !== "object") continue;
+    const row = membership as { organization_id?: unknown; role?: unknown };
+    const organizationId = String(row.organization_id ?? "").trim();
+    const role = String(row.role ?? "");
+    if (!organizationId || (role !== "club_admin" && role !== "superadmin")) continue;
     managed.set(organizationId, role);
   }
 
@@ -26,6 +28,8 @@ export function resolveUniqueManagedOrganization(memberships) {
     throw new Error("El usuario administra más de una organización. Debe seleccionar una organización explícitamente.");
   }
 
-  const [organizationId, role] = managed.entries().next().value;
+  const entry = managed.entries().next().value as [string, "club_admin" | "superadmin"] | undefined;
+  if (!entry) throw new Error("No se pudo resolver la organización administrada.");
+  const [organizationId, role] = entry;
   return { organizationId, role };
 }
