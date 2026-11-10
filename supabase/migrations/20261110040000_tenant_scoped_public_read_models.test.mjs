@@ -14,33 +14,38 @@ test("legacy global public views are renamed and closed", () => {
   }
 });
 
-test("public court availability is tenant-aware and only publishes free slots", () => {
+test("public court availability reads tenant rows directly and only publishes free slots", () => {
   const view = sql.split("CREATE VIEW public.public_court_availability")[1]?.split("CREATE VIEW public.public_open_matches")[0] || "";
+  assert.match(view, /FROM public\.app_shared_state AS shared/i);
   assert.match(view, /shared\.organization_id/i);
   assert.match(view, /JOIN public\.organizations/i);
   assert.match(view, /organization\.is_active IS TRUE/i);
-  assert.match(view, /slot\.status = 'LIBRE'/i);
-  assert.doesNotMatch(view, /RESERVADA/i);
+  assert.match(view, /slot\.value ->> 'status' = 'LIBRE'/i);
+  assert.doesNotMatch(view, /RESERVADA|_legacy_unscoped/i);
 });
 
-test("public open matches are tenant-aware and only expose open matches", () => {
+test("public open matches read tenant rows directly and expose only open matches", () => {
   const view = sql.split("CREATE VIEW public.public_open_matches")[1]?.split("CREATE VIEW public.public_tournament_archives")[0] || "";
+  assert.match(view, /FROM public\.app_shared_state AS shared/i);
   assert.match(view, /shared\.organization_id/i);
   assert.match(view, /JOIN public\.organizations/i);
   assert.match(view, /organization\.is_active IS TRUE/i);
-  assert.match(view, /match\.status = 'ABIERTO'/i);
-  assert.doesNotMatch(view, /players|phone|email|whatsapp|responsible|payment/i);
+  assert.match(view, /open_match\.value ->> 'status' = 'ABIERTO'/i);
+  assert.doesNotMatch(view, /players|phone|email|whatsapp|responsible|payment|_legacy_unscoped/i);
 });
 
-test("public archives are tenant-aware and remove internal identifiers and private fields", () => {
+test("public archives read tenant rows directly and remove internal IDs and private fields", () => {
   const view = sql.split("CREATE VIEW public.public_tournament_archives")[1] || "";
-  assert.match(view, /shared\.organization_id/i);
+  assert.match(view, /FROM public\.app_shared_state AS archive/i);
+  assert.match(view, /archive\.organization_id/i);
   assert.match(view, /JOIN public\.organizations/i);
   assert.match(view, /organization\.is_active IS TRUE/i);
   assert.match(view, /'name', pair\.value ->> 'name'/i);
   assert.match(view, /'scoreA'[\s\S]*?'scoreB'[\s\S]*?'status'/i);
   assert.doesNotMatch(view, /playerIds|phone|email|whatsapp|paymentMethod|responsible|pair\.value -> 'id'/i);
   assert.doesNotMatch(view, /result\.value -> 'pairA'|result\.value -> 'pairB'/i);
+  assert.match(view, /archive\.organization_id/i);
+  assert.match(view, /substring\(archive\.state_key[\s\S]*?archive\.data ->> 'id'/i);
 });
 
 test("replacement public views remain closed and never grant shared-state access", () => {
