@@ -22,17 +22,21 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
   try{
    let activeTournamentId="";
    let state:ProfileState|null=null;
+   const requestedTournamentId=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("tournamentId")?.trim()||"": "";
    if(supabase){
-    const {data:activeRow,error:activeError}=await supabase.from("public_active_tournament").select("tournament_id").maybeSingle();
-    if(activeError)throw activeError;
-    activeTournamentId=String(activeRow?.tournament_id||"");
+    activeTournamentId=requestedTournamentId;
+    if(!activeTournamentId){
+     const {data:activeRow,error:activeError}=await supabase.from("public_active_tournament").select("tournament_id").maybeSingle();
+     if(activeError)throw activeError;
+     activeTournamentId=String(activeRow?.tournament_id||"");
+    }
     if(activeTournamentId){
      const {data,error}=await supabase.from("public_tournament_state").select("tournament_id,phase,tournament,fixture,results,schedule,knockout").eq("tournament_id",activeTournamentId).maybeSingle();
      if(error)throw error;
      if(data)state={tournamentId:data.tournament_id,phase:data.phase,tournament:data.tournament,fixture:data.fixture,results:data.results,schedule:data.schedule,knockout:data.knockout} as ProfileState;
     }
    }else{
-    activeTournamentId=await resolveActiveTournamentId();
+    activeTournamentId=requestedTournamentId||await resolveActiveTournamentId();
     const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
     state=raw?JSON.parse(raw):null;
    }
@@ -72,20 +76,22 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
 
    let localArchives:PlayerHistoryArchive[]=[];
-   localArchives.push(...parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history")));
-   try{
-    const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-    const ids=[...new Set(registry.map((item)=>String(item.id)).filter(Boolean))];
-    const localById=ids.map((id:string)=>{
-      const keys=["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id];
-      for(const key of keys){
-        const parsed=parseArchiveList(localStorage.getItem(key));
-        if(parsed.length)return parsed[0];
-      }
-      return null;
-    }).filter((archive):archive is PlayerHistoryArchive=>archive!==null&&archive!==undefined);
-    localArchives=[...localArchives,...localById];
-   }catch{}
+   if(!supabase){
+    localArchives.push(...parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history")));
+    try{
+     const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
+     const ids=[...new Set(registry.map((item)=>String(item.id)).filter(Boolean))];
+     const localById=ids.map((id:string)=>{
+       const keys=["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id];
+       for(const key of keys){
+         const parsed=parseArchiveList(localStorage.getItem(key));
+         if(parsed.length)return parsed[0];
+       }
+       return null;
+     }).filter((archive):archive is PlayerHistoryArchive=>archive!==null&&archive!==undefined);
+     localArchives=[...localArchives,...localById];
+    }catch{}
+   }
    const supabaseRows:SupabaseArchiveRow[]=[];
    if(supabase){try{
     const {data:archiveRows,error:archiveError}=await supabase.from("public_tournament_archives").select("id,name,finalized_at,config,champion,fixture,results").order("finalized_at",{ascending:true});
