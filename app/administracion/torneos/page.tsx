@@ -28,11 +28,12 @@ export default function TorneosAdmin(){
   setLoading(true);setLoadError("");
   try{
    await resolveActiveTournamentId();
+   const organizationId=supabase?(await resolveManagedOrganizationContext()).organizationId:"";
    let list:T[]=[];let activeConfig:TournamentConfig|null=null;let activeId="";
    if(supabase){
     const [registryResult,activeResult]=await Promise.all([
-     supabase.from("app_shared_state").select("data").eq("state_key",registryKey).maybeSingle(),
-     supabase.from("app_shared_state").select("data").eq("state_key","active_tournament").maybeSingle()
+     supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key",registryKey).maybeSingle(),
+     supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","active_tournament").maybeSingle()
     ]);
     if(registryResult.error)throw registryResult.error;
     if(activeResult.error)throw activeResult.error;
@@ -44,7 +45,7 @@ export default function TorneosAdmin(){
     activeId=String(activeConfig?.id||activeConfig?.createdAt||"");
     if(activeId&&activeConfig){
      const keys=stateKeys.concat(["pilot_pairs"]).map(k=>tournamentSharedKey(k,activeId));
-     const {data,error}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",keys);
+     const {organizationId}=await resolveManagedOrganizationContext();const {data,error}=await supabase.from("app_shared_state").select("state_key,data").eq("organization_id",organizationId).in("state_key",keys);
      if(error)throw error;
      const snapshot:TournamentSnapshot={};
      (data||[]).forEach((row:SharedStateRow)=>{
@@ -97,11 +98,12 @@ export default function TorneosAdmin(){
  const scoped=(key:string,id:string)=>tournamentSharedKey(key,id);
  const localScoped=(key:string,id:string)=>tournamentLocalKey(localKeys[key],id);
  const saveCurrent=async(list:T[])=>{
+  const organizationId=supabase?(await resolveManagedOrganizationContext()).organizationId:"";
   const cfg=configFrom(local("argenpadel-pilot-config"));const id=tournamentIdOf(cfg);if(!id)return list;
   const snap:TournamentSnapshot={};
   if(supabase){
    const keys=stateKeys.concat(["pilot_pairs"]).map(k=>scoped(k,id));
-   const {data,error}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",keys);
+   const {data,error}=await supabase.from("app_shared_state").select("state_key,data").eq("organization_id",organizationId).in("state_key",keys);
    if(error)throw error;
    (data||[]).forEach((row:SharedStateRow)=>{
     const base=stateKeys.find(k=>row.state_key===scoped(k,id));
@@ -124,6 +126,7 @@ export default function TorneosAdmin(){
   if(t.id===active){window.location.href=destination;return;}
   setBusy(t.id);
   try{
+   if(supabase&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t.id))throw new Error("Este torneo usa un identificador legado. Antes de activarlo en la nube debemos migrar su identidad y sus datos sin perder el historial.");
    const list=await saveCurrent(registry);
    const rawSnapshot=t.snapshot||{};const snapshot:TournamentSnapshot={...rawSnapshot};
    for(const k of stateKeys){

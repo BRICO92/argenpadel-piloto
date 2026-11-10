@@ -1,10 +1,7 @@
--- Tenant-aware replacements for the shared-state transaction RPCs.
--- These functions never trust a browser-supplied role; organization membership
--- is checked against the database through private.can_manage_org().
-DROP FUNCTION IF EXISTS public.persist_app_shared_state_batch(jsonb);
-DROP FUNCTION IF EXISTS public.create_tournament_transaction(text, jsonb);
-
-CREATE FUNCTION public.persist_app_shared_state_batch(
+-- Replace global tournament RPCs with organization-scoped, membership-checked
+-- implementations. Existing signatures are removed so clients cannot keep
+-- calling the legacy global write path.
+CREATE OR REPLACE FUNCTION public.persist_app_shared_state_batch(
   p_organization_id uuid,
   p_entries jsonb
 )
@@ -17,9 +14,9 @@ AS $function$
 DECLARE
   v_tournament_id text;
 BEGIN
-  IF p_organization_id IS NULL
-     OR NOT (SELECT private.can_manage_org(p_organization_id)) THEN
-    RAISE EXCEPTION 'Organization access denied' USING ERRCODE = '42501';
+  IF p_organization_id IS NULL OR NOT private.can_manage_org(p_organization_id) THEN
+    RAISE EXCEPTION 'Organization management permission is required'
+      USING ERRCODE = '42501';
   END IF;
 
   IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
@@ -39,7 +36,7 @@ BEGIN
        OR jsonb_typeof(entry.value -> 'data') IS DISTINCT FROM 'object'
        OR NOT (
          entry.value ->> 'state_key' = 'active_tournament'
-         OR (entry.value ->> 'state_key') ~ '^pilot_(fixture|results|schedule|tournament_state|tournament_archive)_.+$'
+         OR (entry.value ->> 'state_key') ~ '^pilot_(fixture|results|schedule|tournament_state|tournament_archive|knockout|padeliq|pairs)_[0-9a-fA-F-]{36}$'
        )
   ) THEN
     RAISE EXCEPTION 'Shared-state batch contains an invalid key or payload'
@@ -48,38 +45,51 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_entries) AS entry(value)
-    GROUP BY entry.value ->> 'state_key'
-    HAVING count(*) > 1
+    GROUP BY entry.value ->> 'state_key' HAVING count(*) > 1
   ) THEN
     RAISE EXCEPTION 'Shared-state batch contains duplicate keys'
       USING ERRCODE = '22023';
   END IF;
 
   SELECT min(regexp_replace(entry.value ->> 'state_key',
-    '^pilot_(fixture|results|schedule|tournament_state|tournament_archive)_', ''))
-  INTO v_tournament_id
+                            '^pilot_(fixture|results|schedule|tournament_state|tournament_archive|knockout|padeliq|pairs)_',
+                            ''))
+    INTO v_tournament_id
   FROM jsonb_array_elements(p_entries) AS entry(value)
   WHERE entry.value ->> 'state_key' <> 'active_tournament';
 
-  IF v_tournament_id IS NULL OR v_tournament_id = '' OR EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_entries) AS entry(value)
-    WHERE entry.value ->> 'state_key' <> 'active_tournament'
-      AND regexp_replace(entry.value ->> 'state_key',
-        '^pilot_(fixture|results|schedule|tournament_state|tournament_archive)_', '')
-        IS DISTINCT FROM v_tournament_id
-  ) THEN
-    RAISE EXCEPTION 'Shared-state batch must belong to exactly one tournament'
+  IF v_tournament_id IS NULL OR v_tournament_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+     OR EXISTS (
+       SELECT 1
+       FROM jsonb_array_elements(p_entries) AS entry(value)
+       WHERE entry.value ->> 'state_key' <> 'active_tournament'
+         AND regexp_replace(entry.value ->> 'state_key',
+                            '^pilot_(fixture|results|schedule|tournament_state|tournament_archive|knockout|padeliq|pairs)_',
+                            '') IS DISTINCT FROM v_tournament_id
+     ) THEN
+    RAISE EXCEPTION 'Shared-state batch must belong to exactly one valid tournament'
       USING ERRCODE = '22023';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.tournaments t
+    WHERE t.id = v_tournament_id::uuid
+      AND t.organization_id = p_organization_id
+  ) THEN
+    RAISE EXCEPTION 'Tournament does not belong to the selected organization'
+      USING ERRCODE = '42501';
+  END IF;
+
   IF EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_entries) AS entry(value)
+    SELECT 1
+    FROM jsonb_array_elements(p_entries) AS entry(value)
     WHERE CASE
-      WHEN (entry.value ->> 'state_key') LIKE 'pilot_tournament_archive_%'
-        THEN entry.value -> 'data' ->> 'id' IS DISTINCT FROM v_tournament_id
       WHEN entry.value ->> 'state_key' = 'active_tournament'
         THEN COALESCE(entry.value -> 'data' ->> 'id',
                       entry.value -> 'data' ->> 'createdAt') IS DISTINCT FROM v_tournament_id
+      WHEN entry.value ->> 'state_key' LIKE 'pilot_tournament_archive_%'
+        THEN COALESCE(entry.value -> 'data' ->> 'id',
+                      entry.value -> 'data' ->> 'tournamentId') IS DISTINCT FROM v_tournament_id
       ELSE entry.value -> 'data' ->> 'tournamentId' IS DISTINCT FROM v_tournament_id
     END
   ) THEN
@@ -88,16 +98,19 @@ BEGIN
   END IF;
 
   INSERT INTO public.app_shared_state (organization_id, state_key, data, updated_at)
-  SELECT p_organization_id, entry.value ->> 'state_key', entry.value -> 'data',
-    COALESCE(NULLIF(entry.value ->> 'updated_at', '')::timestamptz, now())
+  SELECT p_organization_id,
+         entry.value ->> 'state_key',
+         entry.value -> 'data',
+         COALESCE(NULLIF(entry.value ->> 'updated_at', '')::timestamptz, now())
   FROM jsonb_array_elements(p_entries) AS entry(value)
   ORDER BY entry.value ->> 'state_key'
   ON CONFLICT (organization_id, state_key) DO UPDATE
-    SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at;
+    SET data = EXCLUDED.data,
+        updated_at = EXCLUDED.updated_at;
 END;
 $function$;
 
-CREATE FUNCTION public.create_tournament_transaction(
+CREATE OR REPLACE FUNCTION public.create_tournament_transaction(
   p_organization_id uuid,
   p_tournament_id text,
   p_entries jsonb
@@ -109,7 +122,25 @@ SET search_path = public, pg_temp
 SET row_security = on
 AS $function$
 DECLARE
-  v_expected_keys text[] := ARRAY[
+  v_tournament_uuid uuid;
+  v_expected_keys text[];
+  v_config jsonb;
+  v_name text;
+  v_slug text;
+  v_format public.tournament_format;
+BEGIN
+  IF p_organization_id IS NULL OR NOT private.can_manage_org(p_organization_id) THEN
+    RAISE EXCEPTION 'Organization management permission is required'
+      USING ERRCODE = '42501';
+  END IF;
+  IF p_tournament_id IS NULL
+     OR p_tournament_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+    RAISE EXCEPTION 'A valid UUID tournament ID is required'
+      USING ERRCODE = '22023';
+  END IF;
+  v_tournament_uuid := p_tournament_id::uuid;
+
+  v_expected_keys := ARRAY[
     'pilot_fixture_' || p_tournament_id,
     'pilot_results_' || p_tournament_id,
     'pilot_schedule_' || p_tournament_id,
@@ -117,16 +148,11 @@ DECLARE
     'pilot_padeliq_' || p_tournament_id,
     'pilot_pairs_' || p_tournament_id,
     'pilot_tournament_state_' || p_tournament_id,
-    'club_info', 'active_tournament', 'pilot_tournament_list'
+    'club_info',
+    'active_tournament',
+    'pilot_tournament_list'
   ];
-BEGIN
-  IF p_organization_id IS NULL
-     OR NOT (SELECT private.can_manage_org(p_organization_id)) THEN
-    RAISE EXCEPTION 'Organization access denied' USING ERRCODE = '42501';
-  END IF;
-  IF p_tournament_id IS NULL OR btrim(p_tournament_id) = '' THEN
-    RAISE EXCEPTION 'A tournament ID is required' USING ERRCODE = '22023';
-  END IF;
+
   IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'Tournament creation payload must be a JSON array'
       USING ERRCODE = '22023';
@@ -141,26 +167,40 @@ BEGIN
        OR COALESCE(entry.value ->> 'state_key', '') = ''
        OR jsonb_typeof(entry.value -> 'data') IS DISTINCT FROM 'object'
        OR NOT ((entry.value ->> 'state_key') = ANY(v_expected_keys))
-  ) OR (SELECT count(DISTINCT entry.value ->> 'state_key')
-        FROM jsonb_array_elements(p_entries) AS entry(value)) <> 10 THEN
-    RAISE EXCEPTION 'Tournament creation contains an unexpected, missing, or duplicate entry'
+  ) THEN
+    RAISE EXCEPTION 'Tournament creation contains an unexpected key or payload'
+      USING ERRCODE = '22023';
+  END IF;
+  IF (SELECT count(DISTINCT entry.value ->> 'state_key')
+      FROM jsonb_array_elements(p_entries) AS entry(value)) <> 10 THEN
+    RAISE EXCEPTION 'Tournament creation has missing or duplicate state entries'
+      USING ERRCODE = '22023';
+  END IF;
+
+  SELECT entry.value -> 'data' INTO v_config
+  FROM jsonb_array_elements(p_entries) AS entry(value)
+  WHERE entry.value ->> 'state_key' = 'active_tournament';
+  IF COALESCE(v_config ->> 'id', v_config ->> 'createdAt') IS DISTINCT FROM p_tournament_id THEN
+    RAISE EXCEPTION 'Active tournament does not match the requested tournament ID'
       USING ERRCODE = '22023';
   END IF;
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_entries) AS entry(value)
-    WHERE entry.value ->> 'state_key' LIKE 'pilot_%'
-      AND entry.value -> 'data' ->> 'tournamentId' IS DISTINCT FROM p_tournament_id
-      AND entry.value ->> 'state_key' NOT IN ('pilot_tournament_list')
+    WHERE entry.value ->> 'state_key' = ANY(ARRAY[
+      'pilot_fixture_' || p_tournament_id,
+      'pilot_results_' || p_tournament_id,
+      'pilot_schedule_' || p_tournament_id,
+      'pilot_knockout_' || p_tournament_id,
+      'pilot_padeliq_' || p_tournament_id,
+      'pilot_pairs_' || p_tournament_id,
+      'pilot_tournament_state_' || p_tournament_id
+    ])
+    AND entry.value -> 'data' ->> 'tournamentId' IS DISTINCT FROM p_tournament_id
   ) THEN
     RAISE EXCEPTION 'Scoped tournament state does not match the requested tournament ID'
       USING ERRCODE = '22023';
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM jsonb_array_elements(p_entries) AS entry(value)
-    WHERE entry.value ->> 'state_key' = 'active_tournament'
-      AND COALESCE(entry.value -> 'data' ->> 'id',
-                   entry.value -> 'data' ->> 'createdAt') = p_tournament_id
-  ) OR NOT EXISTS (
     SELECT 1 FROM jsonb_array_elements(p_entries) AS entry(value)
     WHERE entry.value ->> 'state_key' = 'pilot_tournament_list'
       AND jsonb_typeof(entry.value -> 'data' -> 'tournaments') = 'array'
@@ -169,21 +209,65 @@ BEGIN
         WHERE item.value ->> 'id' = p_tournament_id
       )
   ) THEN
-    RAISE EXCEPTION 'Active tournament and registry must include the new tournament'
+    RAISE EXCEPTION 'Tournament registry must include the new tournament'
       USING ERRCODE = '22023';
   END IF;
 
+  v_name := COALESCE(
+    NULLIF(btrim(v_config ->> 'tournamentName'), ''),
+    NULLIF(btrim(v_config ->> 'name'), ''),
+    NULLIF(concat_ws(' · ',
+      NULLIF(btrim(v_config ->> 'clubName'), ''),
+      NULLIF(btrim(v_config ->> 'type'), ''),
+      NULLIF(btrim(v_config ->> 'category'), ''),
+      CASE WHEN v_config ->> 'suma' IS NOT NULL THEN 'SUMA ' || (v_config ->> 'suma') END
+    ), ''),
+    'Torneo ' || left(p_tournament_id, 8)
+  );
+  v_slug := trim(both '-' from regexp_replace(lower(v_name), '[^a-z0-9]+', '-', 'g'))
+            || '-' || left(replace(p_tournament_id, '-', ''), 8);
+  v_format := CASE upper(COALESCE(v_config ->> 'type', 'AMERICANO'))
+    WHEN 'CAP' THEN 'TRADITIONAL_DRAW'::public.tournament_format
+    ELSE 'AMERICANO'::public.tournament_format
+  END;
+
+  INSERT INTO public.tournaments (
+    id, organization_id, name, slug, format, status, settings, created_by
+  ) VALUES (
+    v_tournament_uuid, p_organization_id, v_name, v_slug, v_format, 'DRAFT',
+    jsonb_build_object(
+      'legacyConfig', v_config,
+      'legacyType', v_config ->> 'type',
+      'category', v_config ->> 'category',
+      'gender', v_config ->> 'gender',
+      'suma', v_config ->> 'suma',
+      'courts', v_config ->> 'courts'
+    ),
+    auth.uid()
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET name = EXCLUDED.name,
+        settings = EXCLUDED.settings,
+        updated_at = now()
+    WHERE public.tournaments.organization_id = p_organization_id;
+
   INSERT INTO public.app_shared_state (organization_id, state_key, data, updated_at)
-  SELECT p_organization_id, entry.value ->> 'state_key', entry.value -> 'data',
-    COALESCE(NULLIF(entry.value ->> 'updated_at', '')::timestamptz, now())
+  SELECT p_organization_id,
+         entry.value ->> 'state_key',
+         entry.value -> 'data',
+         COALESCE(NULLIF(entry.value ->> 'updated_at', '')::timestamptz, now())
   FROM jsonb_array_elements(p_entries) AS entry(value)
   ORDER BY entry.value ->> 'state_key'
   ON CONFLICT (organization_id, state_key) DO UPDATE
-    SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at;
+    SET data = EXCLUDED.data,
+        updated_at = EXCLUDED.updated_at;
 END;
 $function$;
 
+DROP FUNCTION IF EXISTS public.persist_app_shared_state_batch(jsonb);
+DROP FUNCTION IF EXISTS public.create_tournament_transaction(text, jsonb);
+
 REVOKE ALL ON FUNCTION public.persist_app_shared_state_batch(uuid, jsonb) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.create_tournament_transaction(uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.persist_app_shared_state_batch(uuid, jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.create_tournament_transaction(uuid, text, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.create_tournament_transaction(uuid, text, jsonb) TO authenticated;

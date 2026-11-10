@@ -22,15 +22,16 @@ export default function Administracion(){
    try{
      if(supabase){
        const activeId=await resolveActiveTournamentId();
+       const {organizationId}=await resolveManagedOrganizationContext();
        if(activeId){
-         const {data:activeRow,error:activeError}=await supabase.from("app_shared_state").select("data").eq("state_key","active_tournament").maybeSingle();
+         const {data:activeRow,error:activeError}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","active_tournament").maybeSingle();
          if(activeError)throw activeError;
          const activeConfig=activeRow?.data as PilotConfig|null;
          if(!activeConfig)throw new Error("No hay configuración cloud para el torneo activo.");
          const configId=String(activeConfig.id||activeConfig.createdAt||"");
          if(configId!==activeId)throw new Error("El torneo activo no coincide con su configuración compartida.");
          setCfg(activeConfig);
-         const {data:stateRow,error:stateError}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeId)).maybeSingle();
+         const {data:stateRow,error:stateError}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key",tournamentSharedKey("pilot_tournament_state",activeId)).maybeSingle();
          if(stateError)throw stateError;
          const shared=stateRow?.data as PilotState|null;
          if(shared?.tournamentId&&String(shared.tournamentId)!==activeId)throw new Error("El estado compartido pertenece a otro torneo.");
@@ -39,7 +40,7 @@ export default function Administracion(){
        }else{
          setCfg(null);setState(null);
        }
-       const {data:rows,error:transactionsError}=await supabase.from("financial_transactions").select("*").order("transaction_date",{ascending:false});
+       const {data:rows,error:transactionsError}=await supabase.from("financial_transactions").select("*").eq("organization_id",organizationId).order("transaction_date",{ascending:false});
        if(transactionsError)throw transactionsError;
        setTx((rows||[]) as Tx[]);
      }else{

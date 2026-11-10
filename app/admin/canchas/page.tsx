@@ -31,11 +31,12 @@ export default function AdminCanchas(){
    const {data:{user}}=await supabase.auth.getUser();
    if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
    try{
+     const {organizationId}=await resolveManagedOrganizationContext();
      setLoadError("");
-     const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","court_slots").maybeSingle();
+     const {data,error}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","court_slots").maybeSingle();
      if(error)throw error;
      setSlots(Array.isArray(data?.data?.slots)?data.data.slots:[]);
-     const {data:rec,error:recError}=await supabase.from("app_shared_state").select("data").eq("state_key","recurring_bookings").maybeSingle();
+     const {data:rec,error:recError}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","recurring_bookings").maybeSingle();
      if(recError)throw recError;
      setRecurring(Array.isArray(rec?.data?.items)?rec.data.items:[]);
      try{const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{/* El contacto local no bloquea la carga cloud. */}
@@ -74,7 +75,7 @@ export default function AdminCanchas(){
 
    if(supabase){
      const {organizationId}=await resolveManagedOrganizationContext();
-     const {data:cfg,error:configError}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").limit(1).maybeSingle();
+     const {data:cfg,error:configError}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").eq("organization_id",organizationId).limit(1).maybeSingle();
      if(configError){setLoadError("La reserva se guardó, pero no se pudo leer la configuración financiera. Revisá el panel antes de cerrar caja.");return;}
      if(cfg){
        const price=reserved.duration===60?Number(cfg.court_price_60):Number(cfg.court_price_90);

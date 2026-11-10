@@ -5,6 +5,7 @@ import { BarChart3, CalendarDays, CircleDot, MessageCircle, Repeat2, Trophy, Use
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { hasAdminRole } from "../../../lib/admin-auth.mjs";
+import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 import { readSharedState } from "../../../lib/shared-state";
 import styles from "./operacion.module.css";
 
@@ -29,6 +30,7 @@ export default function OperacionPro(){
    if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
    try{
      setLoadError("");
+     const {organizationId}=await resolveManagedOrganizationContext();
      const sharedSlots=await readSharedState<{slots?:Slot[]}>("court_slots");
      setSlots(Array.isArray(sharedSlots?.slots)?sharedSlots.slots:[]);
      const sharedRecurring=await readSharedState<{items?:Recurring[]}>("recurring_bookings");
@@ -37,7 +39,7 @@ export default function OperacionPro(){
      setOpenMatches(Array.isArray(sharedOpen?.matches)?sharedOpen.matches:[]);
      try{const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{/* El contacto local no bloquea la carga cloud. */}
      const start=new Date();start.setDate(1);start.setHours(0,0,0,0);
-     const {data:transactions,error:transactionsError}=await supabase.from("financial_transactions").select("kind,amount").gte("transaction_date",start.toISOString().slice(0,10));
+     const {data:transactions,error:transactionsError}=await supabase.from("financial_transactions").select("kind,amount").eq("organization_id",organizationId).gte("transaction_date",start.toISOString().slice(0,10));
      if(transactionsError)throw transactionsError;
      if(Array.isArray(transactions)){
        setMonthIncome(transactions.filter(x=>x.kind==="INGRESO").reduce((sum:number,x:{amount:number|string|null})=>sum+Number(x.amount||0),0));
