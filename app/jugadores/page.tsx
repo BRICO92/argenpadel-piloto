@@ -59,6 +59,7 @@ export default function Jugadores(){
       const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
       if(error)throw error;
       state=data?.data||null;
+      if(state?.tournamentId&&String(state.tournamentId)!==activeTournamentId)throw new Error("El estado de jugadores pertenece a otro torneo.");
     }else{
       const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
       state=raw?JSON.parse(raw):null;
