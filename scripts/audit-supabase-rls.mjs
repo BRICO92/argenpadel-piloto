@@ -130,10 +130,13 @@ export function evaluateSupabaseRlsAudit(snapshot) {
         });
         const unsafeAuthenticatedRead = authenticatedReadPolicies.some((policy) => {
           const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
-          return !(
-            (predicate.includes("app_metadata") && predicate.includes("admin")) ||
-            predicate.includes("is_admin")
-          );
+          const adminRolePredicate =
+            predicate.includes("app_metadata") &&
+            predicate.includes("admin") &&
+            !/\\bor\\b/i.test(predicate) &&
+            !predicate.includes("state_key");
+          const verifiedAdminHelper = /\\bis_admin\\s*\\(/i.test(predicate);
+          return !(adminRolePredicate || verifiedAdminHelper);
         });
         if (table?.privileges?.authenticated?.select === true && unsafeAuthenticatedRead) {
           add(
