@@ -91,7 +91,6 @@ export default function TorneoCentral() {
               gender: registryRow.gender,
               courts: registryRow.courts,
             };
-          }
         }
         if (!supabase && requestedTournamentId && !config) {
           try {
