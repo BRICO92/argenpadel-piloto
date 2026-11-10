@@ -56,7 +56,10 @@ test("public tournament registry and active pointer expose only allowlisted meta
 
 test("public tournament state projects sports fields and strips private participant data", () => {
   const state = sql.split("CREATE OR REPLACE VIEW public.public_tournament_state")[1] || "";
-  assert.match(state, /'pairs'[\\s\\S]*?'results'[\\s\\S]*?'schedule'[\\s\\S]*?'rounds'/i);
+  assert.match(state, /jsonb_build_object\\(\\s*'pairs'/i);
+  assert.match(state, /AS\\s+results\\b/i);
+  assert.match(state, /AS\\s+schedule\\b/i);
+  assert.match(state, /'rounds'/i);
   assert.match(state, /'pairA'[\\s\\S]*?'scoreA'[\\s\\S]*?'status'/i);
   assert.match(state, /'aId'[\\s\\S]*?'bId'[\\s\\S]*?'court'/i);
   assert.doesNotMatch(state, /->>\\s*'(?:phone|email|whatsapp|surname|paymentMethod|responsible|contact)'/i);
