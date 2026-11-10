@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import { buildTournamentLocalKey, buildTournamentSharedKey, chooseActiveTournamentId, shouldMigrateLegacySharedState } from "./tournament-state-guards";
+import { buildTournamentLocalKey, buildTournamentSharedKey, chooseActiveTournamentId, resolveCloudActiveTournamentId, shouldMigrateLegacySharedState } from "./tournament-state-guards";
 
 let resolvedActiveTournamentId = "";
 let migratedSharedTournamentId = "";
@@ -93,10 +93,8 @@ export function getActiveTournamentId(): string {
   } catch {
     // Si la configuración local está dañada, se usa el ID compartido resuelto.
   }
-  if (localId && (!resolvedActiveTournamentId || resolvedActiveTournamentId === localId)) {
-    migrateLegacyLocalState(localId);
-  }
-  return chooseActiveTournamentId(resolvedActiveTournamentId, localId);
+  if (!supabase && localId) migrateLegacyLocalState(localId);
+  return chooseActiveTournamentId(resolvedActiveTournamentId, localId, Boolean(supabase));
 }
 
 export function tournamentSharedKey(base: string, tournamentId = getActiveTournamentId()): string {
@@ -108,33 +106,36 @@ export function tournamentLocalKey(base: string, tournamentId = getActiveTournam
 }
 
 export async function resolveActiveTournamentId(): Promise<string> {
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.from("app_shared_state").select("data").eq("state_key", "active_tournament").maybeSingle();
-      const config = data?.data;
-      const id = String(config?.id || config?.createdAt || "");
-      if (!error && id) {
-        resolvedActiveTournamentId = id;
-        let localId = "";
-        if (typeof window !== "undefined") {
-          try {
-            const localConfig = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
-            localId = String(localConfig.id || localConfig.createdAt || "");
-            if (!localId || localId === id) migrateLegacyLocalState(id);
-            if (localId !== id && config && typeof config === "object") {
-              localStorage.setItem("argenpadel-pilot-config", JSON.stringify(config));
-            }
-          } catch {
-            // La configuración compartida sigue siendo la referencia activa.
-          }
-        }
-        await migrateLegacySharedState(id);
-        return id;
-      }
-    } catch {
-      // Si no hay conexión, se usa la configuración local disponible.
+  const client = supabase;
+  if (client) {
+    const { data, error } = await client
+      .from("app_shared_state")
+      .select("data")
+      .eq("state_key", "active_tournament")
+      .maybeSingle();
+    const id = resolveCloudActiveTournamentId(data?.data, error);
+    if (!id) {
+      resolvedActiveTournamentId = "";
+      return "";
     }
+
+    resolvedActiveTournamentId = id;
+    if (typeof window !== "undefined") {
+      try {
+        const localConfig = JSON.parse(localStorage.getItem("argenpadel-pilot-config") || "{}");
+        const localId = String(localConfig.id || localConfig.createdAt || "");
+        if (localId === id) migrateLegacyLocalState(id);
+        if (localId !== id && data?.data && typeof data.data === "object") {
+          localStorage.setItem("argenpadel-pilot-config", JSON.stringify(data.data));
+        }
+      } catch {
+        // La configuración compartida sigue siendo la única referencia activa.
+      }
+    }
+    await migrateLegacySharedState(id);
+    return id;
   }
+
   resolvedActiveTournamentId = getActiveTournamentId();
   return resolvedActiveTournamentId;
 }
