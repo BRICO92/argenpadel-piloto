@@ -39,6 +39,10 @@ export default function PartidosAbiertos(){
  const open=useMemo(()=>matches.filter(m=>m.status==="ABIERTO"),[matches]);
 
  const join=async(id:string)=>{
+   if(supabase){
+     setLoadError("La inscripción online está temporalmente deshabilitada. Se habilitará cuando exista un flujo autenticado y una operación atómica de cupos y caja.");
+     return;
+   }
    const current=matches.find(m=>m.id===id);
    if(!current||current.status!=="ABIERTO")return;
    const next=matches.map(m=>{
@@ -47,36 +51,14 @@ export default function PartidosAbiertos(){
      const spots=Math.max(0,m.spots-1);
      return {...m,players,spots,status:spots===0?"COMPLETO":"ABIERTO"} as OpenMatch;
    });
-
-   if(supabase){
-     const {error}=await supabase.from("app_shared_state").upsert(
-       {state_key:"open_matches",data:{matches:next},updated_at:new Date().toISOString()},
-       {onConflict:"state_key"}
-     );
-     if(error){setLoadError("No se pudo confirmar el lugar en el servidor. El partido no fue modificado.");return;}
-   }else{
-     try{localStorage.setItem("argenpadel-open-matches",JSON.stringify(next))}catch{
-       setLoadError("No se pudo guardar el cambio en este dispositivo.");return;
-     }
+   try{
+     localStorage.setItem("argenpadel-open-matches",JSON.stringify(next));
+   }catch{
+     setLoadError("No se pudo guardar el cambio en este dispositivo.");
+     return;
    }
-   setMatches(next);setLoadError("");
-   if(!supabase)return;
-
-   const {data:cfg,error:configError}=await supabase.from("club_financial_config").select("open_match_player_price,open_match_court_cost_60,open_match_court_cost_90").limit(1).maybeSingle();
-   if(configError){setLoadError("El lugar se confirmó, pero no se pudo leer la configuración financiera. Revisá la caja.");return;}
-   if(!cfg)return;
-   const income=Number(cfg.open_match_player_price||0);
-   const duration=current.duration||60;
-   const courtCost=duration===60?Number(cfg.open_match_court_cost_60||0):Number(cfg.open_match_court_cost_90||0);
-   const sourceKey="OPEN_MATCH-"+current.id+"-"+current.players.length+"-"+new Date().toISOString().slice(0,10);
-   const {data:existing,error:existingError}=await supabase.from("financial_transactions").select("id").eq("source_key",sourceKey+"-IN").limit(1).maybeSingle();
-   if(existingError){setLoadError("El lugar se confirmó, pero no se pudo verificar el movimiento financiero.");return;}
-   if(existing)return;
-   const {error:transactionError}=await supabase.from("financial_transactions").insert([
-     {kind:"INGRESO",category:"PARTIDO_ABIERTO",concept:"Partido abierto · "+current.club+" · "+current.court,amount:income,duration_minutes:duration,payment_method:paymentMethod,transaction_date:new Date().toISOString().slice(0,10),source_type:"OPEN_MATCH_JOIN",source_id:current.id,source_key:sourceKey+"-IN"},
-     {kind:"EGRESO",category:"CANCHA",concept:"Costo cancha partido abierto · "+current.court,amount:courtCost,duration_minutes:duration,payment_method:"TRANSFERENCIA_BANCARIA",transaction_date:new Date().toISOString().slice(0,10),source_type:"OPEN_MATCH_JOIN",source_id:current.id,source_key:sourceKey+"-OUT"}
-   ]);
-   if(transactionError)setLoadError("El lugar se confirmó, pero quedó pendiente la sincronización financiera. Revisá la caja.");
+   setMatches(next);
+   setLoadError("");
  };
 
  return <main className={styles.page}>
@@ -86,7 +68,7 @@ export default function PartidosAbiertos(){
   <section className={styles.info}><div><Users size={20}/><b>Jugadores reales</b><span>Se muestran los lugares ocupados y los que faltan.</span></div><div><Trophy size={20}/><b>Nivel parejo</b><span>El partido indica la categoría prevista.</span></div><div><MessageCircle size={20}/><b>WhatsApp</b><span>El club puede confirmar detalles por WhatsApp.</span></div></section>
   <section className={styles.list}><div className={styles.sectionHead}><div><div className={styles.eyebrow}>ABIERTOS AHORA</div><h2>Partidos para sumarte</h2></div><span>{open.length} disponibles</span></div>
   <div className={styles.paymentChoice}><span>Medio de pago</span><select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as PaymentMethod)}><option value="EFECTIVO">Efectivo</option><option value="TRANSFERENCIA_BANCARIA">Transferencia bancaria</option></select></div>
-  {matches.map(m=><article key={m.id} className={styles.card}><div className={styles.cardTop}><span className={styles.tag}>{m.level}</span><span className={m.status==="ABIERTO"?styles.open:styles.full}>{m.status}</span></div><h3>{m.club}</h3><div className={styles.meta}><span><CalendarDays size={15}/>{m.date} · {m.time} · {m.duration||60} min</span><span><MapPin size={15}/>{m.court}</span></div><div className={styles.players}>{m.players.map((p,i)=><span key={i}>{p}</span>)}{Array.from({length:m.spots}).map((_,i)=><span className={styles.empty} key={"e"+i}>Lugar libre</span>)}</div><div className={styles.cardBottom}><span>{m.players.length}/4 jugadores</span>{m.status==="ABIERTO"?<button onClick={()=>void join(m.id)}>Quiero jugar <ChevronRight size={16}/></button>:<b>Partido completo</b>}</div></article>)}</section>
+  {matches.map(m=><article key={m.id} className={styles.card}><div className={styles.cardTop}><span className={styles.tag}>{m.level}</span><span className={m.status==="ABIERTO"?styles.open:styles.full}>{m.status}</span></div><h3>{m.club}</h3><div className={styles.meta}><span><CalendarDays size={15}/>{m.date} · {m.time} · {m.duration||60} min</span><span><MapPin size={15}/>{m.court}</span></div><div className={styles.players}>{m.players.map((p,i)=><span key={i}>{p}</span>)}{Array.from({length:m.spots}).map((_,i)=><span className={styles.empty} key={"e"+i}>Lugar libre</span>)}</div><div className={styles.cardBottom}><span>{m.players.length}/4 jugadores</span>{m.status==="ABIERTO"?<button disabled={Boolean(supabase)} onClick={()=>void join(m.id)}>{supabase?"Inscripción online no disponible":"Quiero jugar"} <ChevronRight size={16}/></button>:<b>Partido completo</b>}</div></article>)}</section>
   <footer>ARGENPADEL · PARTIDOS ABIERTOS · Jugar más, sin complicarse.</footer>
  </main>;
 }
