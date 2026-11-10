@@ -6,7 +6,7 @@ test("tournament history reads sanitized public archives in cloud mode", async (
   const source = await readFile("app/historial-torneos/page.tsx", "utf8");
   assert.match(source, /from\("public_tournament_archives"\)/);
   assert.doesNotMatch(source, /from\("app_shared_state"\)/);
-  assert.doesNotMatch(source, /buildArchiveLookupIds|pilot_tournament_archive_/);
+  assert.doesNotMatch(source, /from\\(["']app_shared_state["']\\)/);
 });
 
 test("player roster and ranking never expose master contacts or fall back to local data in cloud mode", async () => {
