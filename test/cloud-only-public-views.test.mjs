@@ -9,11 +9,13 @@ test("tournament history reads sanitized public archives in cloud mode", async (
   assert.doesNotMatch(source, /buildArchiveLookupIds|pilot_tournament_archive_/);
 });
 
-test("player roster and ranking never fall back to local data when Supabase is enabled", async () => {
+test("player roster and ranking never expose master contacts or fall back to local data in cloud mode", async () => {
   const source = await readFile("app/jugadores/page.tsx", "utf8");
-  assert.match(source, /if\(supabase\)\{[\s\S]*?pilot_players[\s\S]*?\}else\{/);
-  assert.match(source, /if\(supabase\)\{[\s\S]*?pilot_tournament_state[\s\S]*?\}else\{/);
-  assert.match(source, /El estado de jugadores pertenece a otro torneo/);
+  assert.match(source, /El plantel maestro puede contener teléfono y correo/);
+  assert.match(source, /roster=\[\]/);
+  assert.match(source, /public_active_tournament/);
+  assert.match(source, /public_tournament_state/);
+  assert.doesNotMatch(source, /from\(["']app_shared_state["']\)/);
 });
 
 test("court reservations use the sanitized public availability view in Supabase mode", async () => {
@@ -48,4 +50,25 @@ test("Americano never loads local pairs over cloud pairs and saves duration to t
   assert.match(source, /\.update\(\{data:next,updated_at:new Date\(\)\.toISOString\(\)\}\)/);
   assert.match(source, /String\(config\.id\|\|config\.createdAt\|\|""\)!==tournamentKey/);
   assert.match(source, /const cfg=supabase\?tournamentConfig/);
+});
+
+
+test("public tournament pages use sanitized views and never query shared JSON directly", async () => {
+  for (const path of ["app/torneo/page.tsx","app/mesa-cuadro-final/page.tsx","app/parejas/[id]/page.tsx","app/jugadores/[id]/page.tsx"]) {
+    const source = await readFile(path, "utf8");
+    assert.match(source, /public_active_tournament|public_tournament_state/);
+    assert.doesNotMatch(source, /from\(["']app_shared_state["']\)/, path);
+  }
+});
+
+test("player history uses sanitized finalized archives in cloud mode", async () => {
+  const source = await readFile("app/jugadores/[id]/page.tsx", "utf8");
+  assert.match(source, /public_tournament_archives/);
+  assert.doesNotMatch(source, /pilot_tournament_archive_|from\(["']app_shared_state["']\)/);
+});
+
+test("gallery uses a public club display projection", async () => {
+  const source = await readFile("app/galeria/page.tsx", "utf8");
+  assert.match(source, /public_club_info/);
+  assert.doesNotMatch(source, /readSharedState|from\(["']app_shared_state["']\)/);
 });
