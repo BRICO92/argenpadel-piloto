@@ -31,7 +31,8 @@ test("public open matches read tenant rows directly and expose only open matches
   assert.match(view, /JOIN public\.organizations/i);
   assert.match(view, /organization\.is_active IS TRUE/i);
   assert.match(view, /open_match\.value ->> 'status' = 'ABIERTO'/i);
-  assert.match(view, /jsonb_array_length\(open_match\.value -> 'players'\)/i);\n  assert.doesNotMatch(view, /AS players|player_names|phone|email|whatsapp|responsible|payment|_legacy_unscoped/i);
+  assert.match(view, /jsonb_array_length\(open_match\.value -> 'players'\)/i);
+  assert.doesNotMatch(view, /AS players|player_names|phone|email|whatsapp|responsible|payment|_legacy_unscoped/i);
 });
 
 test("public archives read tenant rows directly and remove internal IDs and private fields", () => {
