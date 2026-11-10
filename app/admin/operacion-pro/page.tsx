@@ -22,21 +22,36 @@ export default function OperacionPro(){
  const [monthIncome,setMonthIncome]=useState(0);
  const [monthExpense,setMonthExpense]=useState(0);
  const [activePlayers,setActivePlayers]=useState(0);
- useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}try{
-   const sharedSlots=await readSharedState<Slot[]>("court_slots");
-   if(Array.isArray(sharedSlots)) setSlots(sharedSlots); else {const raw=localStorage.getItem("argenpadel-court-slots");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setSlots(p)}}
-   const sharedRecurring=await readSharedState<Recurring[]>("recurring_bookings");
-   if(Array.isArray(sharedRecurring)) setRecurringState(sharedRecurring);
-   const sharedOpen=await readSharedState<OpenMatch[]>("open_matches");
-   if(Array.isArray(sharedOpen)) setOpenMatches(sharedOpen);
-   const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
-   if(supabase){
-     const start=new Date(); start.setDate(1); start.setHours(0,0,0,0);
-     const {data}=await supabase.from("financial_transactions").select("kind,amount").gte("transaction_date",start.toISOString().slice(0,10));
-     if(Array.isArray(data)){const transactions=data as Array<{kind:string;amount:number|string|null}>;setMonthIncome(transactions.filter((x)=>x.kind==="INGRESO").reduce((s:number,x)=>s+Number(x.amount||0),0));setMonthExpense(transactions.filter((x)=>x.kind==="EGRESO").reduce((s:number,x)=>s+Number(x.amount||0),0))}
-     const {count}=await supabase.from("profiles").select("id",{count:"exact",head:true}); if(typeof count==="number") setActivePlayers(count);
+ const [loadError,setLoadError]=useState("");
+ useEffect(()=>{(async()=>{
+   if(!supabase){router.replace("/admin/login");return;}
+   const {data:{user}}=await supabase.auth.getUser();
+   if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
+   try{
+     setLoadError("");
+     const sharedSlots=await readSharedState<{slots?:Slot[]}>("court_slots");
+     setSlots(Array.isArray(sharedSlots?.slots)?sharedSlots.slots:[]);
+     const sharedRecurring=await readSharedState<{items?:Recurring[]}>("recurring_bookings");
+     setRecurringState(Array.isArray(sharedRecurring?.items)?sharedRecurring.items:[]);
+     const sharedOpen=await readSharedState<{matches?:OpenMatch[]}>("open_matches");
+     setOpenMatches(Array.isArray(sharedOpen?.matches)?sharedOpen.matches:[]);
+     const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
+     const start=new Date();start.setDate(1);start.setHours(0,0,0,0);
+     const {data:transactions,error:transactionsError}=await supabase.from("financial_transactions").select("kind,amount").gte("transaction_date",start.toISOString().slice(0,10));
+     if(transactionsError)throw transactionsError;
+     if(Array.isArray(transactions)){
+       setMonthIncome(transactions.filter(x=>x.kind==="INGRESO").reduce((sum:number,x:{amount:number|string|null})=>sum+Number(x.amount||0),0));
+       setMonthExpense(transactions.filter(x=>x.kind==="EGRESO").reduce((sum:number,x:{amount:number|string|null})=>sum+Number(x.amount||0),0));
+     }
+     const {count,error:profilesError}=await supabase.from("profiles").select("id",{count:"exact",head:true});
+     if(profilesError)throw profilesError;
+     if(typeof count==="number")setActivePlayers(count);
+   }catch(error){
+     console.error("No se pudo cargar la operación compartida",error);
+     setLoadError("No se pudieron cargar los datos del servidor. No mostraremos información local desactualizada. Volvé a intentar.");
+     setSlots([]);setRecurringState([]);setOpenMatches([]);
    }
-  }catch{}})()},[router]);
+ })()},[router]);
  const [recurringState,setRecurringState]=useState<Recurring[]>(recurring);
  const reserved=useMemo(()=>slots.filter(s=>s.status==="RESERVADA").length,[slots]);
  const free=slots.length-reserved;
@@ -44,6 +59,7 @@ export default function OperacionPro(){
  return <main className={styles.page}>
   <header><Link href="/nuevo-torneo">← Administración</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/admin/canchas">Agenda de canchas →</Link></header>
   <section className={styles.hero}><div className={styles.eyebrow}>PLAN PRO · OPERACIÓN</div><h1>El club, <em>de un vistazo.</em></h1><p>Una mesa central para ver reservas, actividades, partidos abiertos, torneos y los números que importan.</p></section>
+  {loadError&&<p role="alert" className={styles.panel}>{loadError}</p>}
   <section className={styles.kpis}><div><CircleDot/><span>OCUPACIÓN</span><strong>{occupancy}%</strong><small>agenda cargada</small></div><div><CalendarDays/><span>RESERVAS HOY</span><strong>{reserved}</strong><small>{free} turnos libres</small></div><div><Users/><span>JUGADORES ACTIVOS</span><strong>{activePlayers}</strong><small>perfiles registrados</small></div><div><BarChart3/><span>INGRESOS</span><strong>{monthIncome?"$"+Math.round(monthIncome).toLocaleString("es-AR"):"$0"}</strong><small>mes actual · ver balance →</small></div></section>
   <section className={styles.grid}>
    <article className={styles.panel}><div className={styles.panelHead}><div><div className={styles.eyebrow}>AGENDA</div><h2>Estado de canchas</h2></div><Link href="/admin/canchas">Abrir agenda <ChevronRight size={15}/></Link></div>{slots.map(s=><div className={styles.row} key={s.id}><div><b>{s.court}</b><span>{s.date} · {s.time}</span></div><strong className={s.status==="RESERVADA"?styles.busy:styles.available}>{s.status==="RESERVADA"?(s.name+" "+s.surname):"LIBRE"}</strong></div>)}</article>
