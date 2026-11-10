@@ -112,7 +112,7 @@ REVOKE ALL ON public.app_shared_state,
   public.cash_closings
 FROM PUBLIC, anon;
 
-GRANT SELECT, INSERT, UPDATE ON public.app_shared_state;
+GRANT SELECT, INSERT, UPDATE ON public.app_shared_state TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.financial_transactions,
   public.club_financial_config,
   public.cash_closings
