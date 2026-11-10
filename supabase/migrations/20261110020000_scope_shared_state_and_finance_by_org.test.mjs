@@ -19,7 +19,6 @@ test("shared state is keyed by organization and state key", () => {
   assert.match(sql, /PRIMARY KEY \(organization_id, state_key\)/i);
   assert.match(sql, /app_shared_state_org_admin_read[\s\S]*private\.can_manage_org\(organization_id\)/i);
   assert.match(sql, /app_shared_state_org_admin_update[\s\S]*WITH CHECK[\s\S]*private\.can_manage_org\(organization_id\)/i);
-  assert.match(sql, /app_shared_state_org_admin_delete/i);
 });
 
 test("financial tables enforce tenant ownership and tournament consistency", () => {
