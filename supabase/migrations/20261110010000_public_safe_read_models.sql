@@ -162,3 +162,200 @@ WHERE left(archive.state_key, length('pilot_tournament_archive_')) = 'pilot_tour
 GRANT SELECT ON public.public_court_availability TO anon, authenticated;
 GRANT SELECT ON public.public_open_matches TO anon, authenticated;
 GRANT SELECT ON public.public_tournament_archives TO anon, authenticated;
+
+
+-- Public tournament read models. The source rows contain operational configuration,
+-- snapshots and potentially personal data; only allowlisted sports fields are exposed.
+CREATE OR REPLACE VIEW public.public_tournament_registry
+WITH (security_invoker = false) AS
+SELECT
+  tournament.value ->> 'id' AS id,
+  COALESCE(NULLIF(tournament.value ->> 'name', ''), 'Torneo') AS name,
+  tournament.value ->> 'type' AS type,
+  tournament.value ->> 'category' AS category,
+  tournament.value ->> 'gender' AS gender,
+  tournament.value ->> 'phase' AS phase,
+  tournament.value ->> 'createdAt' AS created_at,
+  CASE
+    WHEN COALESCE(tournament.value ->> 'courts', '') ~ '^[0-9]+$'
+      THEN LEAST((tournament.value ->> 'courts')::integer, 32)
+    ELSE NULL
+  END AS courts,
+  jsonb_build_object(
+    'id', tournament.value -> 'config' -> 'id',
+    'tournamentName', tournament.value -> 'config' -> 'tournamentName',
+    'clubName', tournament.value -> 'config' -> 'clubName',
+    'type', tournament.value -> 'config' -> 'type',
+    'category', tournament.value -> 'config' -> 'category',
+    'gender', tournament.value -> 'config' -> 'gender',
+    'date', tournament.value -> 'config' -> 'date',
+    'city', tournament.value -> 'config' -> 'city',
+    'americanoDuration', tournament.value -> 'config' -> 'americanoDuration',
+    'courts', tournament.value -> 'config' -> 'courts'
+  ) AS config
+FROM public.app_shared_state AS registry
+CROSS JOIN LATERAL jsonb_array_elements(
+  CASE
+    WHEN jsonb_typeof(registry.data -> 'tournaments') = 'array'
+      THEN registry.data -> 'tournaments'
+    ELSE '[]'::jsonb
+  END
+) AS tournament(value)
+WHERE registry.state_key = 'pilot_tournament_list'
+  AND NULLIF(tournament.value ->> 'id', '') IS NOT NULL;
+
+CREATE OR REPLACE VIEW public.public_active_tournament
+WITH (security_invoker = false) AS
+SELECT
+  COALESCE(NULLIF(data ->> 'id', ''), NULLIF(data ->> 'createdAt', '')) AS tournament_id
+FROM public.app_shared_state
+WHERE state_key = 'active_tournament'
+  AND COALESCE(NULLIF(data ->> 'id', ''), NULLIF(data ->> 'createdAt', '')) IS NOT NULL;
+
+CREATE OR REPLACE VIEW public.public_club_info
+WITH (security_invoker = false) AS
+SELECT COALESCE(NULLIF(data ->> 'name', ''), 'Club') AS name
+FROM public.app_shared_state
+WHERE state_key = 'club_info';
+
+CREATE OR REPLACE VIEW public.public_tournament_state
+WITH (security_invoker = false) AS
+SELECT
+  substring(shared.state_key FROM length('pilot_tournament_state_') + 1) AS tournament_id,
+  COALESCE(shared.data ->> 'phase', '') AS phase,
+  jsonb_build_object(
+    'id', shared.data -> 'tournament' -> 'id',
+    'name', shared.data -> 'tournament' -> 'name',
+    'tournamentName', shared.data -> 'tournament' -> 'tournamentName',
+    'club', shared.data -> 'tournament' -> 'club',
+    'clubName', shared.data -> 'tournament' -> 'clubName',
+    'type', shared.data -> 'tournament' -> 'type',
+    'category', shared.data -> 'tournament' -> 'category',
+    'gender', shared.data -> 'tournament' -> 'gender',
+    'date', shared.data -> 'tournament' -> 'date',
+    'city', shared.data -> 'tournament' -> 'city',
+    'status', shared.data -> 'tournament' -> 'status',
+    'duration', shared.data -> 'tournament' -> 'duration'
+  ) AS tournament,
+  jsonb_build_object('pairs', COALESCE(pair_projection.pairs, '[]'::jsonb)) AS fixture,
+  COALESCE(result_projection.results, '[]'::jsonb) AS results,
+  COALESCE(schedule_projection.schedule, '[]'::jsonb) AS schedule,
+  jsonb_build_object(
+    'rounds', COALESCE(knockout_projection.rounds, '[]'::jsonb),
+    'champion', CASE
+      WHEN jsonb_typeof(shared.data -> 'knockout' -> 'champion') = 'object'
+        THEN jsonb_build_object(
+          'id', shared.data -> 'knockout' -> 'champion' -> 'id',
+          'name', shared.data -> 'knockout' -> 'champion' ->> 'name'
+        )
+      ELSE NULL
+    END,
+    'closed', COALESCE((shared.data -> 'knockout' ->> 'closed')::boolean, false)
+  ) AS knockout
+FROM public.app_shared_state AS shared
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'id', pair.value -> 'id',
+      'name', pair.value ->> 'name',
+      'a', pair.value -> 'a',
+      'b', pair.value -> 'b',
+      'playerIds', pair.value -> 'playerIds'
+    ) ORDER BY pair.ordinality
+  ) AS pairs
+  FROM jsonb_array_elements(
+    CASE
+      WHEN jsonb_typeof(shared.data -> 'fixture' -> 'pairs') = 'array'
+        THEN shared.data -> 'fixture' -> 'pairs'
+      ELSE '[]'::jsonb
+    END
+  ) WITH ORDINALITY AS pair(value, ordinality)
+) AS pair_projection ON true
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'id', result.value -> 'id',
+      'pairA', result.value -> 'pairA',
+      'pairB', result.value -> 'pairB',
+      'scoreA', result.value -> 'scoreA',
+      'scoreB', result.value -> 'scoreB',
+      'tbA', result.value -> 'tbA',
+      'tbB', result.value -> 'tbB',
+      'status', result.value ->> 'status',
+      'stage', result.value -> 'stage',
+      'knockout', result.value -> 'knockout',
+      'date', result.value ->> 'date'
+    ) ORDER BY result.ordinality
+  ) AS results
+  FROM jsonb_array_elements(
+    CASE
+      WHEN jsonb_typeof(shared.data -> 'results') = 'array'
+        THEN shared.data -> 'results'
+      ELSE '[]'::jsonb
+    END
+  ) WITH ORDINALITY AS result(value, ordinality)
+) AS result_projection ON true
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'id', match.value -> 'id',
+      'date', match.value ->> 'date',
+      'time', match.value ->> 'time',
+      'court', match.value -> 'court',
+      'a', match.value ->> 'a',
+      'b', match.value ->> 'b',
+      'aId', match.value -> 'aId',
+      'bId', match.value -> 'bId',
+      'status', match.value ->> 'status',
+      'source', match.value ->> 'source',
+      'duration', match.value ->> 'duration'
+    ) ORDER BY match.ordinality
+  ) AS schedule
+  FROM jsonb_array_elements(
+    CASE
+      WHEN jsonb_typeof(shared.data -> 'schedule') = 'array'
+        THEN shared.data -> 'schedule'
+      ELSE '[]'::jsonb
+    END
+  ) WITH ORDINALITY AS match(value, ordinality)
+) AS schedule_projection ON true
+LEFT JOIN LATERAL (
+  SELECT jsonb_agg(round_projection.matches ORDER BY round_row.ordinality) AS rounds
+  FROM jsonb_array_elements(
+    CASE
+      WHEN jsonb_typeof(shared.data -> 'knockout' -> 'rounds') = 'array'
+        THEN shared.data -> 'knockout' -> 'rounds'
+      ELSE '[]'::jsonb
+    END
+  ) WITH ORDINALITY AS round_row(value, ordinality)
+  CROSS JOIN LATERAL (
+    SELECT COALESCE(jsonb_agg(
+      jsonb_build_object(
+        'a', CASE WHEN jsonb_typeof(match.value -> 'a') = 'object'
+          THEN jsonb_build_object('id', match.value -> 'a' -> 'id', 'name', match.value -> 'a' ->> 'name')
+          ELSE NULL END,
+        'b', CASE WHEN jsonb_typeof(match.value -> 'b') = 'object'
+          THEN jsonb_build_object('id', match.value -> 'b' -> 'id', 'name', match.value -> 'b' ->> 'name')
+          ELSE NULL END,
+        'winner', match.value -> 'winner',
+        'scoreA', match.value -> 'scoreA',
+        'scoreB', match.value -> 'scoreB',
+        'tbA', match.value -> 'tbA',
+        'tbB', match.value -> 'tbB'
+      ) ORDER BY match.ordinality
+    ), '[]'::jsonb) AS matches
+    FROM jsonb_array_elements(
+      CASE WHEN jsonb_typeof(round_row.value) = 'array'
+        THEN round_row.value ELSE '[]'::jsonb END
+    ) WITH ORDINALITY AS match(value, ordinality)
+  ) AS round_projection
+) AS knockout_projection ON true
+WHERE left(shared.state_key, length('pilot_tournament_state_')) = 'pilot_tournament_state_'
+  AND length(shared.state_key) > length('pilot_tournament_state_')
+  AND COALESCE(shared.data ->> 'tournamentId', substring(shared.state_key FROM length('pilot_tournament_state_') + 1))
+      = substring(shared.state_key FROM length('pilot_tournament_state_') + 1);
+
+GRANT SELECT ON public.public_tournament_registry TO anon, authenticated;
+GRANT SELECT ON public.public_active_tournament TO anon, authenticated;
+GRANT SELECT ON public.public_club_info TO anon, authenticated;
+GRANT SELECT ON public.public_tournament_state TO anon, authenticated;
