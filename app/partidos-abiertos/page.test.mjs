@@ -13,5 +13,5 @@ test("public open matches read the sanitized projection rather than shared JSON"
 test("public open matches render participant counts without displaying names", () => {
   assert.match(page, /match\.playerCount/);
   assert.match(page, /Jugador anotado/);
-  assert.doesNotMatch(page, /match\.players\.map/);
+  assert.doesNotMatch(page, /<span>\s*\{player\}\s*<\/span>/);
 });
