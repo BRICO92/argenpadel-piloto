@@ -128,6 +128,7 @@ DECLARE
   v_name text;
   v_slug text;
   v_format public.tournament_format;
+  v_persisted_tournament_id uuid;
 BEGIN
   IF p_organization_id IS NULL OR NOT private.can_manage_org(p_organization_id) THEN
     RAISE EXCEPTION 'Organization management permission is required'
@@ -236,7 +237,6 @@ BEGIN
   ) VALUES (
     v_tournament_uuid, p_organization_id, v_name, v_slug, v_format, 'DRAFT',
     jsonb_build_object(
-      'legacyConfig', v_config,
       'legacyType', v_config ->> 'type',
       'category', v_config ->> 'category',
       'gender', v_config ->> 'gender',
@@ -249,7 +249,13 @@ BEGIN
     SET name = EXCLUDED.name,
         settings = EXCLUDED.settings,
         updated_at = now()
-    WHERE public.tournaments.organization_id = p_organization_id;
+    WHERE public.tournaments.organization_id = p_organization_id
+  RETURNING id INTO v_persisted_tournament_id;
+
+  IF v_persisted_tournament_id IS DISTINCT FROM v_tournament_uuid THEN
+    RAISE EXCEPTION 'Tournament ID is already owned by another organization'
+      USING ERRCODE = '42501';
+  END IF;
 
   INSERT INTO public.app_shared_state (organization_id, state_key, data, updated_at)
   SELECT p_organization_id,

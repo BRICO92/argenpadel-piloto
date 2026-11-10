@@ -30,3 +30,8 @@ test("financial idempotency keys are unique within, not across, organizations", 
   assert.match(tenantMigration, /DROP INDEX IF EXISTS public\.financial_transactions_source_key_uidx/i);
   assert.match(tenantMigration, /CREATE UNIQUE INDEX financial_transactions_org_source_key_uidx\s+ON public\.financial_transactions\s*\(organization_id, source_key\);/i);
 });
+
+
+test("organization managers can read their own draft tournaments", () => {
+  assert.match(sql, /CREATE POLICY tournaments_org_manage_read[\s\S]*FOR SELECT TO authenticated[\s\S]*private\.can_manage_org\(organization_id\)/i);
+});

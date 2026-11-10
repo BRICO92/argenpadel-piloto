@@ -123,3 +123,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.financial_transactions,
   public.club_financial_config,
   public.cash_closings
 TO authenticated;
+
+
+-- Administrators must be able to read DRAFT tournaments in their own tenant.
+-- The existing public policy intentionally exposes only non-DRAFT tournaments.
+DROP POLICY IF EXISTS tournaments_org_manage_read ON public.tournaments;
+CREATE POLICY tournaments_org_manage_read
+  ON public.tournaments FOR SELECT TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)));
