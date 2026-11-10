@@ -96,4 +96,5 @@ jobs:
         run: npm run audit:supabase-rpc
 
       - name: Auditar RLS, grants y políticas de tablas públicas
+        if: ${{ always() && env.SUPABASE_DB_URL != '' }}
         run: npm run audit:supabase-rls
