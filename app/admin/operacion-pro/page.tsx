@@ -35,7 +35,7 @@ export default function OperacionPro(){
      setRecurringState(Array.isArray(sharedRecurring?.items)?sharedRecurring.items:[]);
      const sharedOpen=await readSharedState<{matches?:OpenMatch[]}>("open_matches");
      setOpenMatches(Array.isArray(sharedOpen?.matches)?sharedOpen.matches:[]);
-     const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
+     try{const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{/* El contacto local no bloquea la carga cloud. */}
      const start=new Date();start.setDate(1);start.setHours(0,0,0,0);
      const {data:transactions,error:transactionsError}=await supabase.from("financial_transactions").select("kind,amount").gte("transaction_date",start.toISOString().slice(0,10));
      if(transactionsError)throw transactionsError;
