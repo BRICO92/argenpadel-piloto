@@ -15,15 +15,16 @@ export default function AdminUpdatePassword() {
 
   useEffect(() => {
     let mounted = true;
-    if (!supabase) { setError("La autenticación todavía no está configurada."); setChecking(false); return; }
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+    const client = supabase;
+    if (!client) { setError("La autenticación todavía no está configurada."); setChecking(false); return; }
+    client.auth.getSession().then(({ data, error: sessionError }) => {
       if (!mounted) return;
       const user = data.session?.user;
       if (sessionError || !user) {
         setError("El enlace de recuperación venció o no es válido. Solicitá uno nuevo desde el acceso de administración.");
       } else if (!hasAdminRole(user)) {
         setError("Este usuario no tiene permisos para cambiar la contraseña de administración.");
-        void supabase.auth.signOut({ scope: "local" });
+        void client.auth.signOut({ scope: "local" });
       } else setAuthorized(true);
       setChecking(false);
     }).catch(() => {
