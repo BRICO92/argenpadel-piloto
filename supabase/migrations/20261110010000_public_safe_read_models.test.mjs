@@ -64,7 +64,8 @@ test("public tournament state projects sports fields and strips private particip
   assert.match(state, /AS\s+schedule\b/i);
   assert.match(state, /'rounds'/i);
   assert.match(state, /'pairA'[\s\S]*?'scoreA'[\s\S]*?'status'/i);
-  assert.match(state, /'aId'[\s\S]*?'bId'[\s\S]*?'court'/i);
+  assert.match(state, /'court', schedule_item\.value/i);
+  assert.match(state, /'aId'[\s\S]*?'bId'/i);
   assert.doesNotMatch(state, /->>\s*'(?:phone|email|whatsapp|surname|paymentMethod|responsible|contact)'/i);
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_state FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_registry FROM PUBLIC, anon, authenticated/i);
