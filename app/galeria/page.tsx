@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Camera, Download, Share2, Trophy, Filter, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
-import { readSharedState } from "../../lib/shared-state";
 import styles from "./galeria.module.css";
 
 type GalleryCategory="TORNEO"|"JUGADORES"|"PREDIO"|"PUBLICO"|"PATROCINADORES";
@@ -45,7 +44,8 @@ export default function Galeria(){
   try{
    setLoadError("");
    if(supabase){
-     const club=await readSharedState<{name?:string}>("club_info");
+     const {data:club,error:clubError}=await supabase.from("public_club_info").select("name").maybeSingle();
+     if(clubError)throw clubError;
      if(club?.name&&active)setClubName(String(club.name));
      const {data,error}=await supabase.from("gallery_photos").select("id,category,title,public_url").eq("active",true).order("created_at",{ascending:false});
      if(error)throw error;

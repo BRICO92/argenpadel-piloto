@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import styles from "./torneo.module.css";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../lib/tournament-state";
 
 const menu = [
   ["inicio", "Inicio", "Todo lo importante"],
@@ -48,22 +48,50 @@ export default function TorneoCentral() {
         const requestedTournamentId = typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || ""
           : "";
-        const activeTournamentId = requestedTournamentId || await resolveActiveTournamentId();
-        let config:TournamentMeta|null = null;
-        try {
-          const rawConfig = localStorage.getItem("argenpadel-pilot-config");
-          const localConfig = rawConfig ? JSON.parse(rawConfig) : null;
-          const localConfigId = String(localConfig?.id || localConfig?.createdAt || "");
-          if (!requestedTournamentId || requestedTournamentId === localConfigId) config = localConfig;
-        } catch {}
-        if (requestedTournamentId && supabase) {
-          const { data: registryRow } = await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
-          const match = Array.isArray(registryRow?.data?.tournaments)
-            ? registryRow.data.tournaments.find((item:TournamentMeta & {config?:TournamentMeta}) => String(item?.id || "") === requestedTournamentId)
-            : null;
-          config = match?.config || match || config;
+        let activeTournamentId = requestedTournamentId;
+        if (!activeTournamentId && supabase) {
+          const { data: activeRow, error: activeError } = await supabase
+            .from("public_active_tournament")
+            .select("tournament_id")
+            .maybeSingle();
+          if (activeError) throw activeError;
+          activeTournamentId = String(activeRow?.tournament_id || "");
+        } else if (!activeTournamentId) {
+          activeTournamentId = await resolveActiveTournamentId();
         }
-        if (requestedTournamentId && !config) {
+        if (!activeTournamentId) return;
+        let config:TournamentMeta|null = null;
+        if (!supabase) {
+          try {
+            const rawConfig = localStorage.getItem("argenpadel-pilot-config");
+            const localConfig = rawConfig ? JSON.parse(rawConfig) : null;
+            const localConfigId = String(localConfig?.id || localConfig?.createdAt || "");
+            if (!requestedTournamentId || requestedTournamentId === localConfigId) config = localConfig;
+          } catch {}
+        }
+        if (supabase) {
+          const { data: registryRow, error: registryError } = await supabase
+            .from("public_tournament_registry")
+            .select("id,name,type,category,gender,phase,created_at,courts,config")
+            .eq("id", activeTournamentId)
+            .maybeSingle();
+          if (registryError) throw registryError;
+          if (registryRow) {
+            const safeConfig = registryRow.config && typeof registryRow.config === "object" ? registryRow.config : {};
+            config = {
+              ...safeConfig,
+              id: registryRow.id,
+              name: registryRow.name,
+              tournamentName: safeConfig.tournamentName || registryRow.name,
+              clubName: safeConfig.clubName,
+              type: registryRow.type,
+              category: registryRow.category,
+              gender: registryRow.gender,
+              courts: registryRow.courts,
+            };
+          }
+        }
+        if (!supabase && requestedTournamentId && !config) {
           try {
             const rawRegistry = localStorage.getItem("argenpadel-tournament-registry");
             const registry = rawRegistry ? JSON.parse(rawRegistry) : [];
@@ -75,8 +103,21 @@ export default function TorneoCentral() {
         }
         let state:TournamentState|null = null;
         if (supabase) {
-          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
-          state = data?.data || null;
+          const { data, error } = await supabase
+            .from("public_tournament_state")
+            .select("tournament_id,phase,tournament,fixture,results,schedule,knockout")
+            .eq("tournament_id", activeTournamentId)
+            .maybeSingle();
+          if (error) throw error;
+          if (data) state = {
+            tournamentId: data.tournament_id,
+            phase: data.phase,
+            tournament: data.tournament,
+            fixture: data.fixture,
+            results: data.results,
+            schedule: data.schedule,
+            knockout: data.knockout,
+          };
         }
         if (!state && !supabase) {
           const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
@@ -314,8 +355,8 @@ export default function TorneoCentral() {
 
       {active === "personas" && <section className={styles.content}>
         <div className={styles.sectionTitle}><div><div className="eyebrow">PERSONAS</div><h2>Jugadores y parejas</h2></div><span>Todo lo que identifica a las personas del torneo.</span></div>
-        <div className={styles.panel}><h3>Parejas</h3><p className={styles.lead}>Una pareja son dos jugadores que compiten juntos en este torneo.</p>{livePairs.map(pair => <Link href={`/parejas/${pair.id}`} className={styles.bigRow} key={pair.id}><strong>#{pair.pos}</strong><div><b>{pair.name}</b><span>PadelIQ {pair.iq} · rendimiento · historial</span></div><div className={styles.form}>{pair.form.map((v, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss}>{v === "V" ? "✓" : "–"}</i>)}</div><ChevronRight /></Link>)}</div>
-        <div className={styles.panel}><div className="eyebrow">JUGADORES</div><h3>Las personas que participan</h3><div className={styles.playerGrid}>{livePlayers.map(player => <Link href={`/jugadores/${player.id}`} className={styles.player} key={player.id}><span>{player.name.split(" ").map(x => x[0]).join("").slice(0,3)}</span><div><strong>{player.name}</strong><small>Pareja · {player.pairName}</small></div><ChevronRight /></Link>)}</div>{!livePlayers.length && <p className={styles.lead}>Los jugadores aparecerán cuando el torneo tenga parejas cargadas.</p>}</div>
+        <div className={styles.panel}><h3>Parejas</h3><p className={styles.lead}>Una pareja son dos jugadores que compiten juntos en este torneo.</p>{livePairs.map(pair => <Link href={liveTournament?.id ? `/parejas/${pair.id}?tournamentId=${encodeURIComponent(String(liveTournament.id))}` : `/parejas/${pair.id}`} className={styles.bigRow} key={pair.id}><strong>#{pair.pos}</strong><div><b>{pair.name}</b><span>PadelIQ {pair.iq} · rendimiento · historial</span></div><div className={styles.form}>{pair.form.map((v, i:number) => <i key={i} className={v === "V" ? styles.win : styles.loss}>{v === "V" ? "✓" : "–"}</i>)}</div><ChevronRight /></Link>)}</div>
+        <div className={styles.panel}><div className="eyebrow">JUGADORES</div><h3>Las personas que participan</h3><div className={styles.playerGrid}>{livePlayers.map(player => <Link href={liveTournament?.id ? `/jugadores/${player.id}?tournamentId=${encodeURIComponent(String(liveTournament.id))}` : `/jugadores/${player.id}`} className={styles.player} key={player.id}><span>{player.name.split(" ").map(x => x[0]).join("").slice(0,3)}</span><div><strong>{player.name}</strong><small>Pareja · {player.pairName}</small></div><ChevronRight /></Link>)}</div>{!livePlayers.length && <p className={styles.lead}>Los jugadores aparecerán cuando el torneo tenga parejas cargadas.</p>}</div>
         <div className={styles.panel}><div className="eyebrow">HISTORIAL</div><h3>Rivalidades</h3>{liveRivalry ? <div className={styles.challenge}><Swords /><div><strong>{liveRivalry.aName} vs {liveRivalry.bName}</strong><span>{liveRivalry.matches} enfrentamiento{liveRivalry.matches === 1 ? "" : "s"} · último resultado: {liveRivalry.lastScore}</span></div><b>{liveRivalry.winsA}–{liveRivalry.winsB}</b></div> : <p className={styles.lead}>Las rivalidades aparecerán a medida que se jueguen partidos.</p>}</div>
       </section>}
 

@@ -6,7 +6,7 @@ import styles from "./jugadores.module.css";
 import { supabase } from "../../lib/supabase";
 import { buildPadelIQState, buildIndividualPadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../lib/tournament-state";
 
 type Player={id:string;name:string;category:string;elo:number;pj:number;pg:number;dg:number;winRate:number;strength:string[];pairId:number;memberIndex:number};
 type Pair={id:number;a:Player;b:Player;elo:number;pj:number;pg:number;dg:number};
@@ -29,9 +29,8 @@ export default function Jugadores(){
    try{
     let roster:RegisteredPlayer[]=[];
     if(supabase){
-      const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_players").maybeSingle();
-      if(error)throw error;
-      roster=Array.isArray(data?.data?.players)?data.data.players:[];
+      // El plantel maestro puede contener teléfono y correo: nunca se publica en modo cloud.
+      roster=[];
     }else{
       const raw=localStorage.getItem("argenpadel-piloto-players");
       roster=raw?JSON.parse(raw):[];
@@ -49,22 +48,23 @@ export default function Jugadores(){
   let active=true;
   (async()=>{
    try{
-    const activeTournamentId=await resolveActiveTournamentId();
-    if(!activeTournamentId){
-      if(active){setPairs([]);setPlayers([]);setLoading(false);}
-      return;
-    }
+    let activeTournamentId="";
     let state:any=null;
     if(supabase){
-      const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
-      if(error)throw error;
-      state=data?.data||null;
-      if(state?.tournamentId&&String(state.tournamentId)!==activeTournamentId)throw new Error("El estado de jugadores pertenece a otro torneo.");
+      const {data:activeRow,error:activeError}=await supabase.from("public_active_tournament").select("tournament_id").maybeSingle();
+      if(activeError)throw activeError;
+      activeTournamentId=String(activeRow?.tournament_id||"");
+      if(activeTournamentId){
+        const {data,error}=await supabase.from("public_tournament_state").select("tournament_id,phase,tournament,fixture,results,schedule,knockout").eq("tournament_id",activeTournamentId).maybeSingle();
+        if(error)throw error;
+        if(data)state={tournamentId:data.tournament_id,phase:data.phase,tournament:data.tournament,fixture:data.fixture,results:data.results,schedule:data.schedule,knockout:data.knockout};
+      }
     }else{
+      activeTournamentId=await resolveActiveTournamentId();
       const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
       state=raw?JSON.parse(raw):null;
     }
-    if(!state){
+    if(!activeTournamentId||!state){
       if(active){setPairs([]);setPlayers([]);setLoading(false);}
       return;
     }

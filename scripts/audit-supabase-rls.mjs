@@ -105,6 +105,54 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     if (table?.rlsEnabled === true && Number(table.policyCount) > 0 && !Array.isArray(table.policies)) {
       add("error", "RLS_POLICY_DETAILS_MISSING", `No se pudieron verificar los detalles de las políticas de public.${name}.`, name);
     }
+
+    if (name === "app_shared_state" && table?.rlsEnabled === true) {
+      const anonCanRead = table?.privileges?.anon?.select === true;
+      if (anonCanRead) {
+        add(
+          "error",
+          "SHARED_STATE_ANON_READ_ALLOWED",
+          "public.app_shared_state concede SELECT directo a anon; el estado operativo debe consultarse mediante un modelo público sanitizado.",
+          name,
+        );
+      }
+
+      if (Array.isArray(table.policies)) {
+        const authenticatedReadPolicies = table.policies.filter((policy) => {
+          const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+          const rawRoles = policy?.roles;
+          const roles = Array.isArray(rawRoles)
+            ? rawRoles.map((role) => String(role).toLowerCase())
+            : typeof rawRoles === "string"
+              ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+              : ["public"];
+          // PostgreSQL ALL policies also apply to SELECT. A missing roles field
+          // is treated as PUBLIC, matching PostgreSQL's default policy target.
+          return (command === "SELECT" || command === "ALL") &&
+            (roles.includes("authenticated") || roles.includes("public"));
+        });
+        const unsafeAuthenticatedRead = authenticatedReadPolicies.some((policy) => {
+          const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+          // Accept only a positive equality against the server-managed app_metadata
+          // role claim. Reject negation/OR and broad key-based exceptions.
+          const adminRolePredicate =
+            predicate.includes("auth.jwt()") &&
+            predicate.includes("app_metadata") &&
+            /->>\s*'role'(?:::\w+)?\s*\)*\s*=\s*'admin'(?:::\w+)?/i.test(predicate) &&
+            !/\bor\b|\bnot\b|<>|!=/i.test(predicate) &&
+            !predicate.includes("state_key");
+          return !adminRolePredicate;
+        });
+        if (table?.privileges?.authenticated?.select === true && unsafeAuthenticatedRead) {
+          add(
+            "error",
+            "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED",
+            "public.app_shared_state permite SELECT autenticado sin una condición verificable de rol administrador.",
+            name,
+          );
+        }
+      }
+    }
   }
 
   const errors = findings.filter((item) => item.severity === "error").length;

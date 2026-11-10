@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../../lib/tournament-state";
 
 const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
@@ -29,13 +29,23 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     let cancelled = false;
     (async () => {
       try {
-        const activeTournamentId = await resolveActiveTournamentId();
+        let activeTournamentId = "";
         let state:TournamentState|null = null;
+        const requestedTournamentId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || "" : "";
         if (supabase) {
-          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
-          state = data?.data || null;
-        }
-        if (!state) {
+          activeTournamentId = requestedTournamentId;
+          if (!activeTournamentId) {
+            const { data: activeRow, error: activeError } = await supabase.from("public_active_tournament").select("tournament_id").maybeSingle();
+            if (activeError) throw activeError;
+            activeTournamentId = String(activeRow?.tournament_id || "");
+          }
+          if (activeTournamentId) {
+            const { data, error } = await supabase.from("public_tournament_state").select("tournament_id,phase,tournament,fixture,results,schedule,knockout").eq("tournament_id",activeTournamentId).maybeSingle();
+            if (error) throw error;
+            if (data) state = { tournamentId: data.tournament_id, phase: data.phase, tournament: data.tournament, fixture: data.fixture, results: data.results, schedule: data.schedule, knockout: data.knockout } as TournamentState;
+          }
+        } else {
+          activeTournamentId = requestedTournamentId || await resolveActiveTournamentId();
           const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
           state = raw ? JSON.parse(raw) : null;
         }
