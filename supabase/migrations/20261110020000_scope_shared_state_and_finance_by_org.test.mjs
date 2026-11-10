@@ -8,8 +8,9 @@ const sql = readFileSync(
 );
 
 test("tenant foundation refuses to guess ownership of legacy rows", () => {
-  assert.match(sql, /IF EXISTS \(SELECT 1 FROM public\.app_shared_state\)/i);
-  assert.match(sql, /IF EXISTS \(SELECT 1 FROM public\.financial_transactions\)/i);
+  for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings"]) {
+    assert.match(sql, new RegExp(`EXISTS \\(SELECT 1 FROM public\\.${table}\\)`, "i"));
+  }
   assert.match(sql, /explicit, audited backfill/i);
 });
 
