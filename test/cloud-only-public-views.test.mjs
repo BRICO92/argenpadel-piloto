@@ -33,8 +33,10 @@ test("open matches do not show demo data or update local cache in cloud mode", a
   const source = await readFile("app/partidos-abiertos/page.tsx", "utf8");
   assert.match(source, /useState<OpenMatch\[]>\(supabase\?\[\]:demo\)/);
   assert.match(source, /if\(supabase\)\{[\s\S]*?setMatches\(Array\.isArray\(data\?\.data\?\.matches\)/);
-  assert.match(source, /if\(error\)\{setLoadError\("No se pudo confirmar el lugar/);
-  assert.match(source, /if\(!supabase\)return/);
+  assert.match(source, /disabled=\{Boolean\(supabase\)\}/);
+  assert.match(source, /La inscripción online está temporalmente deshabilitada/);
+  assert.doesNotMatch(source, /from\("app_shared_state"\)\.upsert/);
+  assert.doesNotMatch(source, /from\("financial_transactions"\)/);
 });
 
 test("Americano never loads local pairs over cloud pairs and saves duration to the cloud", async () => {
@@ -42,6 +44,7 @@ test("Americano never loads local pairs over cloud pairs and saves duration to t
   assert.match(source, /useEffect\(\(\)=>\{if\(supabase\)return;/);
   assert.match(source, /pilot_pairs/);
   assert.match(source, /persist_app_shared_state_batch/);
-  assert.doesNotMatch(source, /supabase\\.from\\("app_shared_state"\\)\\.upsert/);
+  assert.match(source, /\.update\(\{data:next,updated_at:new Date\(\)\.toISOString\(\)\}\)/);
+  assert.match(source, /String\(config\.id\|\|config\.createdAt\|\|""\)!==tournamentKey/);
   assert.match(source, /const cfg=supabase\?tournamentConfig/);
 });
