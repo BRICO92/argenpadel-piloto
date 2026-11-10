@@ -41,6 +41,7 @@ test("Americano never loads local pairs over cloud pairs and saves duration to t
   const source = await readFile("app/americano/page.tsx", "utf8");
   assert.match(source, /useEffect\(\(\)=>\{if\(supabase\)return;/);
   assert.match(source, /pilot_pairs/);
-  assert.match(source, /state_key:"active_tournament",data:next/);
+  assert.match(source, /persist_app_shared_state_batch/);
+  assert.doesNotMatch(source, /supabase\\.from\\("app_shared_state"\\)\\.upsert/);
   assert.match(source, /const cfg=supabase\?tournamentConfig/);
 });
