@@ -13,17 +13,41 @@ type OpenMatch = {
   court: string;
   level: string;
   club: string;
-  players: string[];
+  playerCount: number;
+  players?: string[];
   spots: number;
   status: "ABIERTO" | "COMPLETO";
   duration?: 60 | 90;
 };
 
 const demo: OpenMatch[] = [
-  { id: "1", date: "HOY", time: "20:00", court: "Cancha 2", level: "6ta–7ma", club: "Open Club Padel", players: ["Martín López", "Sofía Gómez"], spots: 2, status: "ABIERTO", duration: 60 },
-  { id: "2", date: "MAÑANA", time: "19:30", court: "Cancha 1", level: "5ta–6ta", club: "Open Club Padel", players: ["Juan Pérez"], spots: 3, status: "ABIERTO", duration: 90 },
-  { id: "3", date: "SÁBADO", time: "11:00", court: "Cancha 3", level: "7ma", club: "La Quinta Padel", players: ["Lucas Fernández", "Tomás Silva", "Agustín Sosa"], spots: 1, status: "ABIERTO", duration: 60 },
+  { id: "1", date: "HOY", time: "20:00", court: "Cancha 2", level: "6ta–7ma", club: "Open Club Padel", playerCount: 2, players: ["Martín López", "Sofía Gómez"], spots: 2, status: "ABIERTO", duration: 60 },
+  { id: "2", date: "MAÑANA", time: "19:30", court: "Cancha 1", level: "5ta–6ta", club: "Open Club Padel", playerCount: 1, players: ["Juan Pérez"], spots: 3, status: "ABIERTO", duration: 90 },
+  { id: "3", date: "SÁBADO", time: "11:00", court: "Cancha 3", level: "7ma", club: "La Quinta Padel", playerCount: 3, players: ["Lucas Fernández", "Tomás Silva", "Agustín Sosa"], spots: 1, status: "ABIERTO", duration: 60 },
 ];
+
+function normalizeLocalMatches(value: unknown): OpenMatch[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw): OpenMatch[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const match = raw as Record<string, unknown>;
+    const players = Array.isArray(match.players) ? match.players.map(String) : [];
+    if (!match.id || (match.status !== "ABIERTO" && match.status !== "COMPLETO")) return [];
+    return [{
+      id: String(match.id),
+      date: String(match.date ?? ""),
+      time: String(match.time ?? ""),
+      court: String(match.court ?? ""),
+      level: String(match.level ?? ""),
+      club: String(match.club ?? ""),
+      playerCount: Math.min(4, players.length),
+      players,
+      spots: Math.min(4, Math.max(0, Number(match.spots) || 0)),
+      status: match.status,
+      duration: match.duration === 90 ? 90 : 60,
+    }];
+  });
+}
 
 export default function PartidosAbiertos() {
   const [matches, setMatches] = useState<OpenMatch[]>(supabase ? [] : demo);
@@ -35,19 +59,27 @@ export default function PartidosAbiertos() {
         setLoadError("");
         if (supabase) {
           const { data, error } = await supabase
-            .from("app_shared_state")
-            .select("data")
-            .eq("state_key", "open_matches")
-            .maybeSingle();
+            .from("public_open_matches")
+            .select("id,date,time,court,level,club,player_count,spots,status,duration");
           if (error) throw error;
-          setMatches(Array.isArray(data?.data?.matches) ? data.data.matches : []);
+          setMatches((data || []).map((row) => ({
+            id: String(row.id),
+            date: String(row.date ?? ""),
+            time: String(row.time ?? ""),
+            court: String(row.court ?? ""),
+            level: String(row.level ?? ""),
+            club: String(row.club ?? ""),
+            playerCount: Math.min(4, Math.max(0, Number(row.player_count) || 0)),
+            spots: Math.min(4, Math.max(0, Number(row.spots) || 0)),
+            status: row.status === "COMPLETO" ? "COMPLETO" : "ABIERTO",
+            duration: row.duration === 90 ? 90 : 60,
+          })));
           return;
         }
         const raw = localStorage.getItem("argenpadel-open-matches");
         if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) setMatches(parsed);
-          else setMatches(demo);
+          const parsed = normalizeLocalMatches(JSON.parse(raw));
+          setMatches(parsed.length ? parsed : demo);
         }
       } catch (error) {
         console.error("No se pudieron cargar los partidos abiertos", error);
@@ -68,9 +100,9 @@ export default function PartidosAbiertos() {
     if (!current || current.status !== "ABIERTO") return;
     const next = matches.map((match) => {
       if (match.id !== id || match.status !== "ABIERTO") return match;
-      const players = [...match.players, "Jugador invitado"];
+      const players = [...(match.players || []), "Jugador invitado"];
       const spots = Math.max(0, match.spots - 1);
-      return { ...match, players, spots, status: spots === 0 ? "COMPLETO" : "ABIERTO" } as OpenMatch;
+      return { ...match, players, playerCount: players.length, spots, status: spots === 0 ? "COMPLETO" : "ABIERTO" } as OpenMatch;
     });
     try {
       localStorage.setItem("argenpadel-open-matches", JSON.stringify(next));
@@ -99,7 +131,7 @@ export default function PartidosAbiertos() {
       </section>
       {loadError && <p role="alert" className={styles.info}>{loadError}</p>}
       <section className={styles.info}>
-        <div><Users size={20} /><b>Jugadores reales</b><span>Se muestran los lugares ocupados y los que faltan.</span></div>
+        <div><Users size={20} /><b>Jugadores reales</b><span>Se muestran los cupos ocupados y los que faltan, sin publicar nombres personales.</span></div>
         <div><Trophy size={20} /><b>Nivel parejo</b><span>El partido indica la categoría prevista.</span></div>
         <div><MessageCircle size={20} /><b>WhatsApp</b><span>El club puede confirmar detalles por WhatsApp.</span></div>
       </section>
@@ -120,11 +152,11 @@ export default function PartidosAbiertos() {
               <span><MapPin size={15} />{match.court}</span>
             </div>
             <div className={styles.players}>
-              {match.players.map((player, index) => <span key={index}>{player}</span>)}
+              {Array.from({ length: match.playerCount }).map((_, index) => <span key={"p" + index}>Jugador anotado</span>)}
               {Array.from({ length: match.spots }).map((_, index) => <span className={styles.empty} key={"e" + index}>Lugar libre</span>)}
             </div>
             <div className={styles.cardBottom}>
-              <span>{match.players.length}/4 jugadores</span>
+              <span>{match.playerCount}/4 jugadores</span>
               {match.status === "ABIERTO" ? (
                 <button disabled={Boolean(supabase)} onClick={() => join(match.id)}>
                   {supabase ? "Inscripción online no disponible" : "Quiero jugar"} <ChevronRight size={16} />
