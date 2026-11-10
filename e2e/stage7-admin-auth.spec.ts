@@ -17,3 +17,16 @@ test("stage 7: admin operation requires authentication", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin\/login/);
   await expect(page.getByRole("heading", { name: "Acceso de administración" })).toBeVisible();
 });
+
+test("stage 7: password recovery is safely disabled while Supabase is off", async ({ page }) => {
+  await page.goto("/admin/login");
+  await page.getByRole("button", { name: "Recuperar contraseña" }).click();
+  await expect(page.getByRole("alert")).toContainText("autenticación todavía no está configurada");
+});
+
+test("stage 7: password update route rejects access while Supabase is off", async ({ page }) => {
+  await page.goto("/admin/update-password");
+  await expect(page.getByRole("heading", { name: "Restablecer contraseña" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("autenticación todavía no está configurada");
+  await expect(page.getByRole("link", { name: "Volver al acceso de administración" })).toBeVisible();
+});
