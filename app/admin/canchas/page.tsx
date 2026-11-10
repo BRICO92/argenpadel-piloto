@@ -8,6 +8,7 @@ import styles from "./canchas-admin.module.css";
 import { supabase } from "../../../lib/supabase";
 import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { buildCourtReservationTransactions } from "../../../lib/court-financial-sync.mjs";
+import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
 type Slot={id:string;date:string;time:string;court:string;duration:60|90;status:"LIBRE"|"RESERVADA";name?:string;surname?:string;paymentMethod?:PaymentMethod};

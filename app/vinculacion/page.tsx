@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveManagedOrganizationContext } from "../../lib/organization-context";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Trophy, UserPlus, Users, Check, ChevronRight, Share2, ExternalLink, Search, UserRoundPlus, CircleCheck } from "lucide-react";

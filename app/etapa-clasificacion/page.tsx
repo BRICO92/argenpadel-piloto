@@ -6,6 +6,7 @@ import styles from "./etapa.module.css";
 import TournamentFlow from "../components/TournamentFlow";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveManagedOrganizationContext } from "../../lib/organization-context";
 import { buildPadelIQState, type PadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
 import { mergeTournamentResults, tournamentResultKey } from "../../lib/tournament-results";
