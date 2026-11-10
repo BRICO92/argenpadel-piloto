@@ -178,3 +178,43 @@ test("acepta la expresión PostgreSQL real con casts de texto y claim admin posi
   assert.equal(report.ok, true);
   assert.equal(report.status, "passed");
 });
+
+test("acepta lectura autenticada limitada por membresía administrativa de la organización", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{
+        name: "app_shared_state_org_admin_read",
+        command: "SELECT",
+        roles: "{authenticated}",
+        using: "( SELECT private.can_manage_org(organization_id) AS can_manage_org)",
+      }],
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "passed");
+});
+
+test("rechaza una política tenant que amplía el acceso mediante OR", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{
+        name: "app_shared_state_org_admin_read",
+        command: "SELECT",
+        roles: "{authenticated}",
+        using: "private.can_manage_org(organization_id) OR true",
+      }],
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED"));
+});
