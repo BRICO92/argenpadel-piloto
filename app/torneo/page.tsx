@@ -48,22 +48,50 @@ export default function TorneoCentral() {
         const requestedTournamentId = typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || ""
           : "";
-        const activeTournamentId = requestedTournamentId || await resolveActiveTournamentId();
-        let config:TournamentMeta|null = null;
-        try {
-          const rawConfig = localStorage.getItem("argenpadel-pilot-config");
-          const localConfig = rawConfig ? JSON.parse(rawConfig) : null;
-          const localConfigId = String(localConfig?.id || localConfig?.createdAt || "");
-          if (!requestedTournamentId || requestedTournamentId === localConfigId) config = localConfig;
-        } catch {}
-        if (requestedTournamentId && supabase) {
-          const { data: registryRow } = await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
-          const match = Array.isArray(registryRow?.data?.tournaments)
-            ? registryRow.data.tournaments.find((item:TournamentMeta & {config?:TournamentMeta}) => String(item?.id || "") === requestedTournamentId)
-            : null;
-          config = match?.config || match || config;
+        let activeTournamentId = requestedTournamentId;
+        if (!activeTournamentId && supabase) {
+          const { data: activeRow, error: activeError } = await supabase
+            .from("public_active_tournament")
+            .select("tournament_id")
+            .maybeSingle();
+          if (activeError) throw activeError;
+          activeTournamentId = String(activeRow?.tournament_id || "");
+        } else if (!activeTournamentId) {
+          activeTournamentId = await resolveActiveTournamentId();
         }
-        if (requestedTournamentId && !config) {
+        if (!activeTournamentId) return;
+        let config:TournamentMeta|null = null;
+        if (!supabase) {
+          try {
+            const rawConfig = localStorage.getItem("argenpadel-pilot-config");
+            const localConfig = rawConfig ? JSON.parse(rawConfig) : null;
+            const localConfigId = String(localConfig?.id || localConfig?.createdAt || "");
+            if (!requestedTournamentId || requestedTournamentId === localConfigId) config = localConfig;
+          } catch {}
+        }
+        if (supabase) {
+          const { data: registryRow, error: registryError } = await supabase
+            .from("public_tournament_registry")
+            .select("id,name,type,category,gender,phase,created_at,courts,config")
+            .eq("id", activeTournamentId)
+            .maybeSingle();
+          if (registryError) throw registryError;
+          if (registryRow) {
+            const safeConfig = registryRow.config && typeof registryRow.config === "object" ? registryRow.config : {};
+            config = {
+              ...safeConfig,
+              id: registryRow.id,
+              name: registryRow.name,
+              tournamentName: safeConfig.tournamentName || registryRow.name,
+              clubName: safeConfig.clubName,
+              type: registryRow.type,
+              category: registryRow.category,
+              gender: registryRow.gender,
+              courts: registryRow.courts,
+            };
+          }
+        }
+        if (!supabase && requestedTournamentId && !config) {
           try {
             const rawRegistry = localStorage.getItem("argenpadel-tournament-registry");
             const registry = rawRegistry ? JSON.parse(rawRegistry) : [];
@@ -75,8 +103,21 @@ export default function TorneoCentral() {
         }
         let state:TournamentState|null = null;
         if (supabase) {
-          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
-          state = data?.data || null;
+          const { data, error } = await supabase
+            .from("public_tournament_state")
+            .select("tournament_id,phase,tournament,fixture,results,schedule,knockout")
+            .eq("tournament_id", activeTournamentId)
+            .maybeSingle();
+          if (error) throw error;
+          if (data) state = {
+            tournamentId: data.tournament_id,
+            phase: data.phase,
+            tournament: data.tournament,
+            fixture: data.fixture,
+            results: data.results,
+            schedule: data.schedule,
+            knockout: data.knockout,
+          };
         }
         if (!state && !supabase) {
           const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
