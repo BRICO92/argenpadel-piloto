@@ -71,7 +71,8 @@ export default function AdminCanchas(){
    if(!await save(next))return;
 
    if(supabase){
-     const {data:cfg}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").limit(1).maybeSingle();
+     const {data:cfg,error:configError}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").limit(1).maybeSingle();
+     if(configError){setLoadError("La reserva se guardó, pero no se pudo leer la configuración financiera. Revisá el panel antes de cerrar caja.");return;}
      if(cfg){
        const price=reserved.duration===60?Number(cfg.court_price_60):Number(cfg.court_price_90);
        const cost=reserved.duration===60?Number(cfg.court_cost_60):Number(cfg.court_cost_90);
@@ -83,18 +84,18 @@ export default function AdminCanchas(){
          cost,
          new Date().toISOString().slice(0,10),
        );
-       const {data:existingRows}=await supabase
+       const {data:existingRows,error:existingError}=await supabase
          .from("financial_transactions")
          .select("id,kind")
          .eq("source_type","COURT_RESERVATION")
          .eq("source_id",reserved.id);
+       if(existingError){setLoadError("La reserva se guardó, pero no se pudo verificar su sincronización financiera. Revisá el panel antes de cerrar caja.");return;}
        for(const row of rows){
          const existing=existingRows?.find((item:{kind:string})=>item.kind===row.kind);
-         if(existing){
-           await supabase.from("financial_transactions").update(row).eq("id",existing.id);
-         }else{
-           await supabase.from("financial_transactions").insert(row);
-         }
+         const result=existing
+           ? await supabase.from("financial_transactions").update(row).eq("id",existing.id)
+           : await supabase.from("financial_transactions").insert(row);
+         if(result.error){setLoadError("La reserva se guardó, pero quedó pendiente la sincronización financiera. Volvé a intentar antes de cerrar caja.");return;}
        }
      }
    }
