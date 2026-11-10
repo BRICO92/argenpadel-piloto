@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../../lib/tournament-state";
 
 const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
