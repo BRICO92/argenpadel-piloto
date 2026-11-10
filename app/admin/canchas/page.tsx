@@ -23,24 +23,43 @@ export default function AdminCanchas(){
  const [recurring,setRecurring]=useState<Recurring[]>([]);
  const [rf,setRf]=useState({court:"Cancha 1",time:"20:00",days:"Todos los martes",from:"2026-10-27",to:"2026-12-15",responsible:""});
  const [recurringError,setRecurringError]=useState("");
+ const [loadError,setLoadError]=useState("");
 
- useEffect(()=>{(async()=>{if(!supabase){router.replace("/admin/login");return;}const {data:{user}}=await supabase.auth.getUser();if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}try{
-   let sharedSlots=false; let sharedRecurring=false;
-   if(supabase){
-     const {data}=await supabase.from("app_shared_state").select("data").eq("state_key","court_slots").maybeSingle();
-     if(Array.isArray(data?.data?.slots)){setSlots(data.data.slots);sharedSlots=true}
-     const {data:rec}=await supabase.from("app_shared_state").select("data").eq("state_key","recurring_bookings").maybeSingle();
-     if(Array.isArray(rec?.data?.items)){setRecurring(rec.data.items);sharedRecurring=true}
+ useEffect(()=>{(async()=>{
+   if(!supabase){router.replace("/admin/login");return;}
+   const {data:{user}}=await supabase.auth.getUser();
+   if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
+   try{
+     setLoadError("");
+     const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","court_slots").maybeSingle();
+     if(error)throw error;
+     setSlots(Array.isArray(data?.data?.slots)?data.data.slots:[]);
+     const {data:rec,error:recError}=await supabase.from("app_shared_state").select("data").eq("state_key","recurring_bookings").maybeSingle();
+     if(recError)throw recError;
+     setRecurring(Array.isArray(rec?.data?.items)?rec.data.items:[]);
+     const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
+   }catch(error){
+     console.error("No se pudo cargar la agenda compartida",error);
+     setLoadError("No se pudo cargar la agenda del servidor. No se usarán reservas locales desactualizadas.");
+     setSlots([]);setRecurring([]);
    }
-   if(!sharedSlots){const raw=localStorage.getItem("argenpadel-court-slots");if(raw){const p=JSON.parse(raw);if(Array.isArray(p))setSlots(p)}}
-   const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
-   if(!sharedRecurring){const rr=localStorage.getItem("argenpadel-recurring-bookings");if(rr){const p=JSON.parse(rr);if(Array.isArray(p))setRecurring(p)}}
- }catch{}})()},[router]);
+ })()},[router]);
 
- const save=async(next:Slot[])=>{
-   setSlots(next);
+ const save=async(next:Slot[]):Promise<boolean>=>{
+   const client=supabase;
+   if(!client)return false;
+   const {error}=await client.from("app_shared_state").upsert(
+     {state_key:"court_slots",data:{slots:next},updated_at:new Date().toISOString()},
+     {onConflict:"state_key"}
+   );
+   if(error){
+     setLoadError("No se pudo guardar la agenda en el servidor. No se aplicó el cambio.");
+     return false;
+   }
    localStorage.setItem("argenpadel-court-slots",JSON.stringify(next));
-   if(supabase) await supabase.from("app_shared_state").upsert({state_key:"court_slots",data:{slots:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});
+   setSlots(next);
+   setLoadError("");
+   return true;
  };
 
  const reserve=async()=>{
@@ -49,7 +68,7 @@ export default function AdminCanchas(){
    const id=existing?.id||Date.now().toString();
    const reserved:Slot={id,date:form.date,time:form.time,court:form.court,duration:Number(form.duration) as 60|90,status:"RESERVADA",name:form.name.trim(),surname:form.surname.trim(),paymentMethod:form.paymentMethod};
    const next=existing?slots.map(s=>s.id===id?reserved:s):[...slots,reserved];
-   await save(next);
+   if(!await save(next))return;
 
    if(supabase){
      const {data:cfg}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").limit(1).maybeSingle();
@@ -89,6 +108,7 @@ export default function AdminCanchas(){
  return <main className={styles.page}>
  <header><Link href="/canchas">← Ver disponibilidad</Link><div className={styles.brand}>ARGEN<span>PADEL</span></div><div className={styles.headerLinks}><Link href="/admin/operacion-pro">Operación PRO</Link><Link href="/torneos">Torneos</Link></div></header>
  <section className={styles.hero}><div className={styles.eyebrow}>PLAN PRO · PREDIO</div><h1>ADMINISTRÁ TUS <em>CANCHAS</em></h1><p>Completá los alquileres. El público ve disponibilidad y, cuando una cancha está reservada, puede ver nombre y apellido del responsable.</p></section>
+ {loadError&&<p role="alert" className={styles.panel}>{loadError}</p>}
  <section className={styles.panel}><h2><CalendarPlus size={20}/> Nueva reserva</h2><div className={styles.form}>
  <label>Fecha<select value={form.date} onChange={e=>setForm({...form,date:e.target.value})}><option>HOY</option><option>MAÑANA</option><option>SÁBADO</option><option>DOMINGO</option></select></label>
  <label>Hora<input value={form.time} onChange={e=>setForm({...form,time:e.target.value})}/></label>
