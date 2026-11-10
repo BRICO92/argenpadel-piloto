@@ -5,7 +5,7 @@ export async function readSharedState<T>(key:string):Promise<T|null>{
   assertSafeSharedStateKey(key);
   if(!supabase)return null;
   const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key",key).maybeSingle();
-  if(error)return null;
+  if(error)throw error;
   return (data?.data as T|null)??null;
 }
 
