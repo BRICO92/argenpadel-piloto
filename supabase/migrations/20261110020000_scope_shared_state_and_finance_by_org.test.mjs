@@ -36,3 +36,28 @@ test("anonymous access is revoked and no global JWT admin claim is trusted", () 
   assert.match(sql, /GRANT SELECT, INSERT, UPDATE, DELETE[\s\S]*TO authenticated/i);
   assert.doesNotMatch(sql, /auth\.jwt\(\)|app_metadata|SECURITY DEFINER|CASCADE|TRUNCATE/i);
 });
+
+test("organization policies remove all historical permissive cross-tenant reads", () => {
+  for (const policy of [
+    "app_shared_state_read",
+    "app_shared_state_read_recurring_admin",
+    "app_shared_state_insert",
+    "app_shared_state_update",
+    "app_shared_state_insert_admin",
+    "app_shared_state_admin_insert",
+    "app_shared_state_update_admin",
+    "app_shared_state_admin_update",
+    "financial_transactions_read",
+    "club_financial_config_read",
+    "cash_closings_read",
+  ]) {
+    assert.match(
+      sql,
+      new RegExp(`DROP POLICY IF EXISTS ${policy} ON public\\.`, "i"),
+      `legacy policy ${policy} must be removed before tenant policies are installed`,
+    );
+  }
+  for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
+    assert.match(sql, new RegExp(`CREATE POLICY ${table}_org_manage[\\s\\S]*FOR ALL TO authenticated[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
+  }
+});
