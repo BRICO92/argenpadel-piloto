@@ -250,7 +250,11 @@ SELECT
         )
       ELSE NULL
     END,
-    'closed', COALESCE((shared.data -> 'knockout' ->> 'closed')::boolean, false)
+    'closed', CASE
+      WHEN lower(COALESCE(shared.data -> 'knockout' ->> 'closed', '')) IN ('true', 't', '1', 'yes', 'on')
+        THEN true
+      ELSE false
+    END
   ) AS knockout
 FROM public.app_shared_state AS shared
 LEFT JOIN LATERAL (
