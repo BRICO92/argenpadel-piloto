@@ -83,10 +83,6 @@ CREATE POLICY app_shared_state_org_admin_update
   ON public.app_shared_state FOR UPDATE TO authenticated
   USING ((SELECT private.can_manage_org(organization_id)))
   WITH CHECK ((SELECT private.can_manage_org(organization_id)));
-CREATE POLICY app_shared_state_org_admin_delete
-  ON public.app_shared_state FOR DELETE TO authenticated
-  USING ((SELECT private.can_manage_org(organization_id)));
-
 DROP POLICY IF EXISTS financial_transactions_read ON public.financial_transactions;
 DROP POLICY IF EXISTS financial_transactions_write ON public.financial_transactions;
 CREATE POLICY financial_transactions_org_manage
@@ -116,8 +112,8 @@ REVOKE ALL ON public.app_shared_state,
   public.cash_closings
 FROM PUBLIC, anon;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_shared_state,
-  public.financial_transactions,
+GRANT SELECT, INSERT, UPDATE ON public.app_shared_state;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.financial_transactions,
   public.club_financial_config,
   public.cash_closings
 TO authenticated;
