@@ -68,10 +68,6 @@ export default function Jugadores(){
       if(active){setPairs([]);setPlayers([]);setLoading(false);}
       return;
     }
-    if(!state){
-      if(active){setPairs([]);setPlayers([]);setLoading(false);}
-      return;
-    }
     const rawPairs=Array.isArray(state?.fixture?.pairs)?state.fixture.pairs:[];
     const results=Array.isArray(state?.results)?state.results.filter((r:any)=>r.status==="FINALIZADO"):[];
     const ids=rawPairs.map((p:any)=>Number(p.id)).filter(Number.isFinite);
