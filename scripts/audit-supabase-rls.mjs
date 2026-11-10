@@ -105,6 +105,41 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     if (table?.rlsEnabled === true && Number(table.policyCount) > 0 && !Array.isArray(table.policies)) {
       add("error", "RLS_POLICY_DETAILS_MISSING", `No se pudieron verificar los detalles de las políticas de public.${name}.`, name);
     }
+
+    if (name === "app_shared_state" && table?.rlsEnabled === true) {
+      const anonCanRead = table?.privileges?.anon?.select === true;
+      if (anonCanRead) {
+        add(
+          "error",
+          "SHARED_STATE_ANON_READ_ALLOWED",
+          "public.app_shared_state concede SELECT directo a anon; el estado operativo debe consultarse mediante un modelo público sanitizado.",
+          name,
+        );
+      }
+
+      if (Array.isArray(table.policies)) {
+        const authenticatedReadPolicies = table.policies.filter((policy) => {
+          const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+          const roles = Array.isArray(policy?.roles) ? policy.roles.map((role) => String(role).toLowerCase()) : [];
+          return command === "SELECT" && (roles.includes("authenticated") || roles.includes("public"));
+        });
+        const unsafeAuthenticatedRead = authenticatedReadPolicies.some((policy) => {
+          const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+          return !(
+            (predicate.includes("app_metadata") && predicate.includes("admin")) ||
+            predicate.includes("is_admin")
+          );
+        });
+        if (table?.privileges?.authenticated?.select === true && unsafeAuthenticatedRead) {
+          add(
+            "error",
+            "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED",
+            "public.app_shared_state permite SELECT autenticado sin una condición verificable de rol administrador.",
+            name,
+          );
+        }
+      }
+    }
   }
 
   const errors = findings.filter((item) => item.severity === "error").length;
