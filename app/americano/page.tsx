@@ -74,7 +74,7 @@ export default function Americano(){
  const estimatedMinutes=useMemo(()=>((pairCount*(pairCount-1))/2)*Number(duration),[pairCount,duration]);
  const saveDuration=async(value:string)=>{
    if(value!=="20"&&value!=="30")return;
-   const next={...tournamentConfig,americanoDuration:value};
+   const next:Record<string,unknown>={...tournamentConfig,americanoDuration:value};
    if(supabase){
      if(!activeTournamentId||String(next.id||next.createdAt||"")!==activeTournamentId){
        setLoadError("No se pudo validar el torneo activo. La duración no fue modificada.");
