@@ -133,9 +133,9 @@ export function evaluateSupabaseRlsAudit(snapshot) {
           const adminRolePredicate =
             predicate.includes("app_metadata") &&
             predicate.includes("admin") &&
-            !/\\bor\\b/i.test(predicate) &&
+            !predicate.split(/\s+/).includes("or") &&
             !predicate.includes("state_key");
-          const verifiedAdminHelper = /\\bis_admin\\s*\\(/i.test(predicate);
+          const verifiedAdminHelper = predicate.includes("is_admin(");
           return !(adminRolePredicate || verifiedAdminHelper);
         });
         if (table?.privileges?.authenticated?.select === true && unsafeAuthenticatedRead) {
