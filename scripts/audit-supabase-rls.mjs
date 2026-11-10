@@ -138,8 +138,8 @@ export function evaluateSupabaseRlsAudit(snapshot) {
           const adminRolePredicate =
             predicate.includes("auth.jwt()") &&
             predicate.includes("app_metadata") &&
-            /->>\\s*'role'(?:::\\w+)?\\s*\\)*\\s*=\\s*'admin'(?:::\\w+)?/i.test(predicate) &&
-            !/\\bor\\b|\\bnot\\b|<>|!=/i.test(predicate) &&
+            /->>\s*'role'(?:::\w+)?\s*\)*\s*=\s*'admin'(?:::\w+)?/i.test(predicate) &&
+            !/\bor\b|\bnot\b|<>|!=/i.test(predicate) &&
             !predicate.includes("state_key");
           return !adminRolePredicate;
         });
