@@ -4,6 +4,7 @@ import {useCallback,useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Plus,PlayCircle,RefreshCw,CheckCircle2} from "lucide-react";
 import {supabase} from "../../../lib/supabase";
 import {resolveActiveTournamentId,tournamentLocalKey,tournamentSharedKey} from "../../../lib/tournament-state";
+import {resolveManagedOrganizationContext} from "../../../lib/organization-context";
 type JsonValue=string|number|boolean|null|JsonValue[]|JsonObject;
 type JsonObject={ [key:string]:JsonValue|undefined };
 type TournamentConfig=JsonObject & {id?:string|number;createdAt?:string;tournamentName?:string;name?:string;clubName?:string;type?:string;category?:string|null;gender?:string;phase?:string;status?:string;courts?:number;suma?:number|string};
@@ -156,7 +157,7 @@ export default function TorneosAdmin(){
      {state_key:"active_tournament",data:config,updated_at:updatedAt},
      {state_key:registryKey,data:{tournaments:nextList},updated_at:updatedAt}
     ];
-    const {error}=await supabase.rpc("create_tournament_transaction",{p_tournament_id:t.id,p_entries:entries});
+    const {organizationId}=await resolveManagedOrganizationContext();const {error}=await supabase.rpc("create_tournament_transaction",{p_organization_id:organizationId,p_tournament_id:t.id,p_entries:entries});
     if(error)throw error;
    }
    localStorage.setItem("argenpadel-pilot-config",JSON.stringify(config));

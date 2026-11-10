@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveManagedOrganizationContext } from "../../lib/organization-context";
 import { buildInitialTournamentStates } from "../../lib/tournament-initial-state.mjs";
 import { mergeTournamentRegistry } from "../../lib/tournament-registry.mjs";
 import Link from "next/link";
@@ -60,7 +61,7 @@ export default function NuevoTorneo(){
    if(db){
     const scopedStateKeys={fixture:tournamentSharedKey("pilot_fixture",tournamentId),results:tournamentSharedKey("pilot_results",tournamentId),schedule:tournamentSharedKey("pilot_schedule",tournamentId),knockout:tournamentSharedKey("pilot_knockout",tournamentId),padeliq:tournamentSharedKey("pilot_padeliq",tournamentId),pairs:tournamentSharedKey("pilot_pairs",tournamentId),tournamentState:tournamentSharedKey("pilot_tournament_state",tournamentId)};
     const entries=[...Object.entries(initialStates).map(([name,data])=>({state_key:scopedStateKeys[name as keyof typeof scopedStateKeys],data,updated_at:updatedAt})),{state_key:"club_info",data:{name:clubName},updated_at:updatedAt},{state_key:"active_tournament",data:{...newConfig,name:newConfig.tournamentName||clubName},updated_at:updatedAt},{state_key:"pilot_tournament_list",data:{tournaments:registry},updated_at:updatedAt}];
-    const {error}=await db.rpc("create_tournament_transaction",{p_tournament_id:tournamentId,p_entries:entries});
+    const {organizationId}=await resolveManagedOrganizationContext();const {error}=await db.rpc("create_tournament_transaction",{p_organization_id:organizationId,p_tournament_id:tournamentId,p_entries:entries});
     if(error)throw error;
    }
    for(const key of ["argenpadel-piloto-fixture","argenpadel-piloto-results","argenpadel-piloto-schedule","argenpadel-piloto-tournament-state","argenpadel-piloto-knockout","argenpadel-piloto-padeliq","argenpadel-piloto-pairs"])localStorage.removeItem(key);
