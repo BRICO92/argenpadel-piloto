@@ -8,7 +8,7 @@ import { buildPlayerHistory, type PlayerHistory } from "../../../lib/player-hist
 import { mergePlayerHistoryArchives, parseArchiveList, type PlayerHistoryArchive, type SupabaseArchiveRow } from "../../../lib/player-history-sources";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../../lib/tournament-state";
 
 type ProfilePair={id:number|string;name:string;a?:number|string;b?:number|string;playerIds?:number[];[key:string]:unknown};
 type ProfileResult={id?:number|string;pairA?:number|string;pairB?:number|string;scoreA?:number|string;scoreB?:number|string;tbA?:number|string;tbB?:number|string;status?:string;date?:string;[key:string]:unknown};
