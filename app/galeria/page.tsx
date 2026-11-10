@@ -40,14 +40,38 @@ async function makeBrandedImage(src:string, strength:"share"|"download", clubNam
 }
 
 export default function Galeria(){
- const [photos,setPhotos]=useState<Photo[]>(defaults); const [filter,setFilter]=useState<GalleryCategory|"TODAS">("TODAS"); const [notice,setNotice]=useState(""); const [clubName,setClubName]=useState("OPEN CLUB PADEL");
- useEffect(()=>{let active=true;(async()=>{try{if(supabase){const club=await readSharedState<{name?:string}>("club_info");if(club?.name&&active)setClubName(String(club.name));const {data,error}=await supabase.from("gallery_photos").select("id,category,title,public_url").eq("active",true).order("created_at",{ascending:false});if(!error&&data?.length){const livePhotos:Photo[]=data.map((item)=>({id:item.id,src:item.public_url,category:item.category as GalleryCategory,title:item.title}));if(active)setPhotos(livePhotos);return}}const raw=localStorage.getItem("argenpadel-home-gallery");if(raw){const saved=JSON.parse(raw) as Record<GalleryCategory,string[]>;const extra:Photo[]=[];(Object.keys(labels) as GalleryCategory[]).forEach(cat=>(saved[cat]||[]).forEach((src,i)=>extra.push({id:cat+"-"+i+"-"+src.slice(-12),src,category:cat,title:labels[cat]})));if(extra.length&&active)setPhotos(extra)}}catch{}})();return()=>{active=false}},[]);
+ const [photos,setPhotos]=useState<Photo[]>(supabase?[]:defaults); const [filter,setFilter]=useState<GalleryCategory|"TODAS">("TODAS"); const [notice,setNotice]=useState(""); const [clubName,setClubName]=useState("OPEN CLUB PADEL"); const [loadError,setLoadError]=useState("");
+ useEffect(()=>{let active=true;(async()=>{
+  try{
+   setLoadError("");
+   if(supabase){
+     const club=await readSharedState<{name?:string}>("club_info");
+     if(club?.name&&active)setClubName(String(club.name));
+     const {data,error}=await supabase.from("gallery_photos").select("id,category,title,public_url").eq("active",true).order("created_at",{ascending:false});
+     if(error)throw error;
+     const livePhotos:Photo[]=(data||[]).map(item=>({id:item.id,src:item.public_url,category:item.category as GalleryCategory,title:item.title}));
+     if(active)setPhotos(livePhotos);
+     return;
+   }
+   const raw=localStorage.getItem("argenpadel-home-gallery");
+   if(raw){
+     const saved=JSON.parse(raw) as Record<GalleryCategory,string[]>;
+     const extra:Photo[]=[];
+     (Object.keys(labels) as GalleryCategory[]).forEach(cat=>(saved[cat]||[]).forEach((src,i)=>extra.push({id:cat+"-"+i+"-"+src.slice(-12),src,category:cat,title:labels[cat]})));
+     if(extra.length&&active)setPhotos(extra);
+   }
+  }catch(error){
+   console.error("No se pudo cargar la galería",error);
+   if(active){setPhotos([]);setLoadError("No se pudo cargar la galería del servidor. No mostraremos fotos locales de otro contexto.");}
+  }
+ })();return()=>{active=false}},[]);
  const visible=useMemo(()=>filter==="TODAS"?photos:photos.filter(p=>p.category===filter),[photos,filter]);
  const download=async(p:Photo)=>{try{const blob=await makeBrandedImage(p.src,"download",clubName);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`argenpadel-${p.id}.jpg`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice(`Foto descargada con ARGENPADEL · ${clubName}.`);}catch{window.open(p.src,"_blank");setNotice("La foto se abrió en una pestaña nueva.")}};
  const share=async(p:Photo)=>{try{const blob=await makeBrandedImage(p.src,"share",clubName);const file=new File([blob],`argenpadel-${p.id}.jpg`,{type:"image/jpeg"});if(navigator.share&&navigator.canShare?.({files:[file]})){await navigator.share({title:"ARGENPADEL",text:"Foto compartida desde ARGENPADEL 🎾",files:[file]});setNotice("Foto lista para compartir.");return}await navigator.clipboard?.writeText(window.location.href);setNotice("En este dispositivo la foto no admite compartir directo; copiamos el enlace de la galería.");}catch{}};
  return <main className={styles.page}>
   <header><Link href="/" className={styles.back}>← Inicio</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/torneos" className={styles.back}>Torneos →</Link></header>
   <section className={styles.hero}><div className={styles.eyebrow}>ARGENPADEL · FOTOS</div><h1>GALERÍA <em>DEL CLUB</em></h1><p>Descargá tus fotos o compartilas directamente. Al compartir, la marca ARGENPADEL queda más suave para que la foto viaje con la app sin tapar el momento.</p></section>
+  {loadError&&<p role="alert" className={styles.notice}>{loadError}</p>}
   <section className={styles.controls}><Filter size={16}/>{(["TODAS",...Object.keys(labels)] as const).map(x=><button key={x} className={filter===x?styles.active:""} onClick={()=>setFilter(x as GalleryCategory|"TODAS")}>{x==="TODAS"?"Todas":labels[x as GalleryCategory]}</button>)}</section>
   <section className={styles.grid}>{visible.map(p=><article className={styles.card} key={p.id}><div className={styles.imageWrap}><img src={p.src} alt={p.title}/><span>{labels[p.category]}</span></div><div className={styles.body}><strong>{p.title}</strong><div className={styles.actions}><button onClick={()=>share(p)}><Share2 size={15}/> Compartir</button><button onClick={()=>download(p)}><Download size={15}/> Descargar</button></div></div></article>)}</section>
   {notice&&<div className={styles.notice} onClick={()=>setNotice("")}>{notice}</div>}
