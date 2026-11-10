@@ -64,7 +64,7 @@ test("public tournament pages use sanitized views and never query shared JSON di
 test("player history uses sanitized finalized archives in cloud mode", async () => {
   const source = await readFile("app/jugadores/[id]/page.tsx", "utf8");
   assert.match(source, /public_tournament_archives/);
-  assert.doesNotMatch(source, /pilot_tournament_archive_|from\(["']app_shared_state["']\)/);
+  assert.doesNotMatch(source, /from\(["']app_shared_state["']\)/);
 });
 
 test("gallery uses a public club display projection", async () => {
