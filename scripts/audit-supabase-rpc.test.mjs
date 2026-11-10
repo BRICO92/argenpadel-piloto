@@ -105,12 +105,13 @@ test("clasifica problemas de DNS y timeout", () => {
 });
 
 const healthyTransactionalRpcs = [
-  "persist_app_shared_state_batch(jsonb)",
-  "create_tournament_transaction(text,jsonb)",
+  "persist_app_shared_state_batch(uuid,jsonb)",
+  "create_tournament_transaction(uuid,text,jsonb)",
 ].map((signature) => ({
   signature,
   securityDefiner: false,
   functionConfig: ["search_path=public, pg_temp"],
+  definition: "IF NOT private.can_manage_org(p_organization_id) THEN RAISE EXCEPTION; END IF; INSERT INTO app_shared_state (...) ON CONFLICT (organization_id, state_key) DO UPDATE;",
   anonCanExecute: false,
   authenticatedCanExecute: true,
   serviceRoleCanExecute: false,
@@ -253,4 +254,17 @@ test("falla si falta una función esperada en el inventario live", () => {
   const report = evaluateSecurityDefinerExposure(functions);
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING"));
+});
+
+
+test("falla si una RPC transaccional no comprueba membresía o clave compuesta por organización", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature.startsWith("create_tournament_transaction")
+      ? { ...fn, definition: "INSERT INTO app_shared_state (...) ON CONFLICT (state_key) DO UPDATE;" }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ORG_MEMBERSHIP_MISSING"));
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ORG_COMPOSITE_KEY_MISSING"));
 });

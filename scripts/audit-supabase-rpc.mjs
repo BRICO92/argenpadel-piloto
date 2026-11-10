@@ -50,6 +50,7 @@ SELECT json_build_object(
   COALESCE(
     (SELECT json_agg(json_build_object(
       'signature', p.oid::regprocedure::text,
+      'definition', p.prosrc,
       'securityDefiner', p.prosecdef,
       'functionConfig', p.proconfig,
       'anonCanExecute', has_function_privilege('anon', p.oid, 'EXECUTE'),
@@ -197,8 +198,8 @@ export function evaluateSupabaseRpcAudit(snapshot) {
 }
 
 const EXPECTED_TRANSACTIONAL_RPCS = [
-  "persist_app_shared_state_batch(jsonb)",
-  "create_tournament_transaction(text,jsonb)",
+  "persist_app_shared_state_batch(uuid,jsonb)",
+  "create_tournament_transaction(uuid,text,jsonb)",
 ];
 
 export function evaluateTransactionalRpcExposure(functions) {
@@ -228,6 +229,13 @@ export function evaluateTransactionalRpcExposure(functions) {
       }
       if (fn.serviceRoleCanExecute !== false) {
         add("TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE", `El rol service_role tiene EXECUTE inesperado en ${signature} o no se pudo verificar el permiso.`);
+      }
+      const definition = String(fn.definition ?? "");
+      if (!/private\.can_manage_org\s*\(\s*p_organization_id\s*\)/i.test(definition)) {
+        add("TRANSACTIONAL_RPC_ORG_MEMBERSHIP_MISSING", `La RPC ${signature} no verifica la membresía de la organización en la base de datos.`);
+      }
+      if (!/on conflict\s*\(\s*organization_id\s*,\s*state_key\s*\)/i.test(definition)) {
+        add("TRANSACTIONAL_RPC_ORG_COMPOSITE_KEY_MISSING", `La RPC ${signature} no persiste usando la clave compuesta de organización y estado.`);
       }
     }
   }
