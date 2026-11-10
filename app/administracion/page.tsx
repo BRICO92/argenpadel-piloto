@@ -34,7 +34,7 @@ export default function Administracion(){
          const shared=stateRow?.data as PilotState|null;
          if(shared?.tournamentId&&String(shared.tournamentId)!==activeId)throw new Error("El estado compartido pertenece a otro torneo.");
          setState(shared||null);
-         if(shared)localStorage.setItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeId),JSON.stringify(shared));
+         if(shared){try{localStorage.setItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeId),JSON.stringify(shared))}catch{/* La caché local es opcional; el estado cloud ya está cargado. */}}
        }else{
          setCfg(null);setState(null);
        }
