@@ -22,7 +22,7 @@ const menu = [
 type TournamentPair={id:number|string;name:string;a?:number|string;b?:number|string;rating?:number;[key:string]:unknown};
 type TournamentResult={id?:number|string;pairA?:number|string;pairB?:number|string;scoreA?:number|string;scoreB?:number|string;tbA?:number;tbB?:number;status?:string;stage?:number;knockout?:boolean;date?:string;[key:string]:unknown};
 type TournamentSchedule={id?:number|string;date?:string;time?:string;court?:number|string;a?:string;b?:string;aId?:number|string;bId?:number|string;status?:string;source?:string;[key:string]:unknown};
-type TournamentMeta={id?:string|number;name?:string;tournamentName?:string;clubName?:string;club?:string;type?:string;category?:string;gender?:string;duration?:string;date?:string;city?:string;status?:string;[key:string]:unknown};
+type TournamentMeta={organizationId?:string;id?:string|number;name?:string;tournamentName?:string;clubName?:string;club?:string;type?:string;category?:string;gender?:string;duration?:string;date?:string;city?:string;status?:string;[key:string]:unknown};
 type KnockoutMatch={a?:TournamentPair|null;b?:TournamentPair|null;winner?:number|string|null;scoreA?:number;scoreB?:number;tbA?:number;tbB?:number;[key:string]:unknown};
 type TournamentState={tournament?:TournamentMeta;phase?:string;fixture?:{pairs?:TournamentPair[];rounds?:unknown[]};results?:TournamentResult[];schedule?:TournamentSchedule[];knockout?:{rounds?:KnockoutMatch[][];champion?:TournamentPair|null;closed?:boolean};[key:string]:unknown};
 type LivePair={id:number|string;name:string;pos:number;pts:number;record:string;form:string[];iq:number};
@@ -39,6 +39,7 @@ export default function TorneoCentral() {
   const [liveChampion, setLiveChampion] = useState<TournamentPair|null>(null);
   const [livePlayers, setLivePlayers] = useState<Array<{id:string;name:string;pairId:number|string;pairName:string}>>([]);
   const [liveRivalry, setLiveRivalry] = useState<LiveRivalry|null>(null);
+  const [selectionRequired, setSelectionRequired] = useState(false);
 
 
   useEffect(() => {
@@ -48,17 +49,15 @@ export default function TorneoCentral() {
         const requestedTournamentId = typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || ""
           : "";
+        let selectedOrganizationId = typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("organizationId")?.trim() || ""
+          : "";
         let activeTournamentId = requestedTournamentId;
         if (!activeTournamentId && supabase) {
-          const { data: activeRow, error: activeError } = await supabase
-            .from("public_active_tournament")
-            .select("tournament_id")
-            .maybeSingle();
-          if (activeError) throw activeError;
-          activeTournamentId = String(activeRow?.tournament_id || "");
-        } else if (!activeTournamentId) {
-          activeTournamentId = await resolveActiveTournamentId();
+          setSelectionRequired(true);
+          return;
         }
+        if (!activeTournamentId) activeTournamentId = await resolveActiveTournamentId();
         if (!activeTournamentId) return;
         let config:TournamentMeta|null = null;
         if (!supabase) {
@@ -70,16 +69,19 @@ export default function TorneoCentral() {
           } catch {}
         }
         if (supabase) {
-          const { data: registryRow, error: registryError } = await supabase
+          let registryQuery = supabase
             .from("public_tournament_registry")
-            .select("id,name,type,category,gender,phase,created_at,courts,config")
-            .eq("id", activeTournamentId)
-            .maybeSingle();
+            .select("organization_id,organization_name,id,name,type,category,gender,phase,created_at,courts,config")
+            .eq("id", activeTournamentId);
+          if (selectedOrganizationId) registryQuery = registryQuery.eq("organization_id", selectedOrganizationId);
+          const { data: registryRow, error: registryError } = await registryQuery.maybeSingle();
           if (registryError) throw registryError;
           if (registryRow) {
+            selectedOrganizationId = String(registryRow.organization_id || "");
             const safeConfig = registryRow.config && typeof registryRow.config === "object" ? registryRow.config : {};
             config = {
               ...safeConfig,
+              organizationId: selectedOrganizationId,
               id: registryRow.id,
               name: registryRow.name,
               tournamentName: safeConfig.tournamentName || registryRow.name,
@@ -103,11 +105,12 @@ export default function TorneoCentral() {
         }
         let state:TournamentState|null = null;
         if (supabase) {
-          const { data, error } = await supabase
+          let stateQuery = supabase
             .from("public_tournament_state")
-            .select("tournament_id,phase,tournament,fixture,results,schedule,knockout")
-            .eq("tournament_id", activeTournamentId)
-            .maybeSingle();
+            .select("organization_id,organization_name,tournament_id,phase,tournament,fixture,results,schedule,knockout")
+            .eq("tournament_id", activeTournamentId);
+          if (selectedOrganizationId) stateQuery = stateQuery.eq("organization_id", selectedOrganizationId);
+          const { data, error } = await stateQuery.maybeSingle();
           if (error) throw error;
           if (data) state = {
             tournamentId: data.tournament_id,
@@ -253,6 +256,7 @@ export default function TorneoCentral() {
     const shareUrl = new URL(window.location.href);
     const tournamentId = String(liveTournament?.id || "");
     if (tournamentId) shareUrl.searchParams.set("tournamentId", tournamentId);
+    if (liveTournament?.organizationId) shareUrl.searchParams.set("organizationId", liveTournament.organizationId);
     const url = shareUrl.toString();
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
@@ -263,6 +267,23 @@ export default function TorneoCentral() {
       }
     } catch {}
   };
+
+  if (supabase && selectionRequired) {
+    return (
+      <main className={styles.page}>
+        <header className={styles.header}>
+          <Link href="/torneos" className={styles.back}><ArrowLeft size={17} /> Torneos</Link>
+          <div className={styles.brand}><Trophy size={22} /> ARGEN<span>PADEL</span></div>
+        </header>
+        <section className={styles.hero}>
+          <div className="eyebrow">TORNEO PÚBLICO</div>
+          <h1>Necesitamos el <em>enlace del torneo</em></h1>
+          <p>Para mostrar una competencia sin mezclar clubes, abrí el enlace compartido que incluye su identificador.</p>
+          <Link href="/torneos" className={styles.liveButton}>Volver a torneos <ChevronRight size={16} /></Link>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className={styles.page}>
