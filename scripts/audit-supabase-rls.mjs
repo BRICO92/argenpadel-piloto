@@ -120,7 +120,12 @@ export function evaluateSupabaseRlsAudit(snapshot) {
       if (Array.isArray(table.policies)) {
         const authenticatedReadPolicies = table.policies.filter((policy) => {
           const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
-          const roles = Array.isArray(policy?.roles) ? policy.roles.map((role) => String(role).toLowerCase()) : [];
+          const rawRoles = policy?.roles;
+          const roles = Array.isArray(rawRoles)
+            ? rawRoles.map((role) => String(role).toLowerCase())
+            : typeof rawRoles === "string"
+              ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+              : [];
           return command === "SELECT" && (roles.includes("authenticated") || roles.includes("public"));
         });
         const unsafeAuthenticatedRead = authenticatedReadPolicies.some((policy) => {
