@@ -84,8 +84,8 @@ test("public view SQL has complete numeric guards and no unterminated regex lite
 
 
 test("nested public player and winner JSON is reduced to ID and display name", () => {
-  assert.equal((sql.match(/'a', CASE[\\s\\S]*?jsonb_build_object\\('id', pair\\.value -> 'a' -> 'id', 'name', pair\\.value -> 'a' ->> 'name'\\)/g) || []).length, 2);
-  assert.equal((sql.match(/'b', CASE[\\s\\S]*?jsonb_build_object\\('id', pair\\.value -> 'b' -> 'id', 'name', pair\\.value -> 'b' ->> 'name'\\)/g) || []).length, 2);
-  assert.doesNotMatch(sql, /shared\\.data -> 'tournament' -> 'club'/);
-  assert.match(sql, /'winner', CASE[\\s\\S]*?jsonb_build_object\\('id', knockout_item\\.value -> 'winner' -> 'id', 'name', knockout_item\\.value -> 'winner' ->> 'name'\\)/);
+  assert.equal((sql.match(/'a', CASE[\s\S]*?jsonb_build_object\('id', pair\.value -> 'a' -> 'id', 'name', pair\.value -> 'a' ->> 'name'\)/g) || []).length, 2);
+  assert.equal((sql.match(/'b', CASE[\s\S]*?jsonb_build_object\('id', pair\.value -> 'b' -> 'id', 'name', pair\.value -> 'b' ->> 'name'\)/g) || []).length, 2);
+  assert.doesNotMatch(sql, /shared\.data -> 'tournament' -> 'club'/);
+  assert.match(sql, /'winner', CASE[\s\S]*?jsonb_build_object\('id', knockout_item\.value -> 'winner' -> 'id', 'name', knockout_item\.value -> 'winner' ->> 'name'\)/);
 });
