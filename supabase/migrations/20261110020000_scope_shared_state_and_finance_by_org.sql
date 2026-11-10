@@ -30,6 +30,13 @@ ALTER TABLE public.financial_transactions
   ADD COLUMN organization_id uuid NOT NULL
   REFERENCES public.organizations(id) ON DELETE RESTRICT;
 
+-- A globally unique source_key would make unrelated clubs collide.
+-- Re-key idempotency by tenant after the organization_id column exists.
+DROP INDEX IF EXISTS public.financial_transactions_source_key_uidx;
+CREATE UNIQUE INDEX financial_transactions_org_source_key_uidx
+  ON public.financial_transactions (organization_id, source_key)
+  WHERE source_key IS NOT NULL;
+
 ALTER TABLE public.financial_transactions
   ADD CONSTRAINT financial_transactions_tournament_org_fkey
   FOREIGN KEY (tournament_id, organization_id)

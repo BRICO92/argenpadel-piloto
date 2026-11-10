@@ -23,3 +23,10 @@ test("legacy global RPC signatures are removed", () => {
   assert.match(sql, /DROP FUNCTION IF EXISTS public\.persist_app_shared_state_batch\(jsonb\)/i);
   assert.match(sql, /DROP FUNCTION IF EXISTS public\.create_tournament_transaction\(text, jsonb\)/i);
 });
+
+
+test("financial idempotency keys are unique within, not across, organizations", () => {
+  const tenantMigration = readFileSync(new URL("./20261110020000_scope_shared_state_and_finance_by_org.sql", import.meta.url), "utf8");
+  assert.match(tenantMigration, /DROP INDEX IF EXISTS public\.financial_transactions_source_key_uidx/i);
+  assert.match(tenantMigration, /CREATE UNIQUE INDEX financial_transactions_org_source_key_uidx[\s\S]*\(organization_id, source_key\)/i);
+});
