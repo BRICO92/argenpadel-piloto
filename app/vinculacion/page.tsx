@@ -32,13 +32,13 @@ export default function Vinculacion(){
  const markPaid=(id:number)=>{setPaid(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);setSelected(s=>s.filter(x=>x!==id));};
  const registerTournamentIncome=async()=>{
   if(!supabase||paid.length===0)return;
-  const cfgRow=await supabase.from("club_financial_config").select("tournament_entry_price").limit(1).maybeSingle();
+  const {organizationId}=await resolveManagedOrganizationContext();const cfgRow=await supabase.from("club_financial_config").select("tournament_entry_price").eq("organization_id",organizationId).limit(1).maybeSingle();
   const amount=Number(cfgRow.data?.tournament_entry_price||0); if(amount<=0)return;
   const tournamentKey=tournamentId;
   for(const id of paid){
    const sourceKey="TOURNAMENT_REGISTRATION-"+tournamentKey+"-"+id;
    const existing=await supabase.from("financial_transactions").select("id").eq("source_key",sourceKey).limit(1).maybeSingle();
-   if(!existing.data) await supabase.from("financial_transactions").insert({kind:"INGRESO",category:"INSCRIPCION_TORNEO",concept:"Inscripción torneo · "+players.find(p=>p.id===id)?.name,amount,payment_method:paymentMethod,transaction_date:new Date().toISOString().slice(0,10),source_type:"TOURNAMENT_REGISTRATION",source_id:String(id),source_key:sourceKey});
+   if(!existing.data) await supabase.from("financial_transactions").insert({organization_id:organizationId,kind:"INGRESO",category:"INSCRIPCION_TORNEO",concept:"Inscripción torneo · "+players.find(p=>p.id===id)?.name,amount,payment_method:paymentMethod,transaction_date:new Date().toISOString().slice(0,10),source_type:"TOURNAMENT_REGISTRATION",source_id:String(id),source_key:sourceKey});
   }
  };
  const levelValue=(level:string)=>{const n=parseInt(level,10);return Number.isFinite(n)?n:null}; const levelA=selectedPlayers.length===2?levelValue(selectedPlayers[0].level):null; const levelB=selectedPlayers.length===2?levelValue(selectedPlayers[1].level):null; const pairIsValid=selectedPlayers.length===2&&selectedPlayers.every(p=>paid.includes(p.id))&&(!isSuma||(levelA!==null&&levelB!==null&&levelA+levelB===sumaTarget))&&pairs.length<pairCount&&selectedPlayers.every(p=>!usedIds.includes(p.id)); const pairValidationMessage=selectedPlayers.length!==2?`Seleccioná 2 jugadores inscriptos (${selectedPlayers.length}/2).`:!selectedPlayers.every(p=>paid.includes(p.id))?"Confirmá la inscripción de ambos jugadores.":selectedPlayers.some(p=>usedIds.includes(p.id))?"Uno de los jugadores ya forma parte de otra pareja.":pairs.length>=pairCount?"Ya completaste todas las parejas del torneo.":isSuma&&(levelA===null||levelB===null||levelA+levelB!==sumaTarget)?`No cumple SUMA ${sumaTarget}: las categorías deben sumar ese valor.`:"Pareja lista para crear."; const addPair=()=>{if(!pairIsValid)return;const [a,b]=selectedPlayers;setPairs(current=>[...current,[a.id,b.id]]);setSelected([]);};

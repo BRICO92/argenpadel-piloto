@@ -70,7 +70,7 @@ export default function EtapaClasificacion(){
    if(supabase){
     const persistenceTournamentId=String(activeTournamentId||tournamentState.tournamentId||"");
     if(!persistenceTournamentId)throw new Error("No se puede guardar el resultado sin identificar el torneo activo.");
-    const {error}=await supabase.rpc("persist_app_shared_state_batch",{p_entries:[
+    const {organizationId}=await resolveManagedOrganizationContext();const {error}=await supabase.rpc("persist_app_shared_state_batch",{p_organization_id:organizationId,p_entries:[
      {state_key:tournamentSharedKey("pilot_results",persistenceTournamentId),data:{tournamentId:persistenceTournamentId,results:allResults,padeliq:iq},updated_at:updatedAt},
      {state_key:tournamentSharedKey("pilot_schedule",persistenceTournamentId),data:{tournamentId:persistenceTournamentId,matches:nextSchedule},updated_at:updatedAt},
      {state_key:tournamentSharedKey("pilot_tournament_state",persistenceTournamentId),data:nextTournamentState,updated_at:updatedAt}
