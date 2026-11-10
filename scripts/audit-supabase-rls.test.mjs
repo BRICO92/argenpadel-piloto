@@ -96,7 +96,7 @@ test("falla si anon puede leer directamente el estado compartido", () => {
       policies: [{
         name: "app_shared_state_read",
         command: "SELECT",
-        roles: ["anon", "authenticated"],
+        roles: "{anon,authenticated}",
         using: "state_key <> 'recurring_bookings'",
       }],
     })],
@@ -117,7 +117,7 @@ test("acepta app_shared_state sin lectura anon y con lectura autenticada solo ad
       policies: [{
         name: "app_shared_state_read_admin",
         command: "SELECT",
-        roles: ["authenticated"],
+        roles: "{authenticated}",
         using: "(auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'",
       }],
     })],
