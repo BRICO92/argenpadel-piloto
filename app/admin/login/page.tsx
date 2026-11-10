@@ -51,7 +51,7 @@ export default function AdminLogin() {
     setRecoverySaving(true);
     try {
       const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/admin/update-password`,
+        redirectTo: `${window.location.origin}/auth/callback`,
       });
       if (recoveryError) { setError("No pudimos enviar el correo de recuperación. Revisá la configuración de Auth e intentá nuevamente."); return; }
       setRecoverySent(true);
