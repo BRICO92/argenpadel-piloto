@@ -1,8 +1,8 @@
 "use client";
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { supabase } from "../../../../lib/supabase";
-import { hasAdminRole } from "../../../../lib/admin-auth.mjs";
+import { supabase } from "../../../lib/supabase";
+import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 
 export default function AdminUpdatePassword() {
   const [checking, setChecking] = useState(true);
