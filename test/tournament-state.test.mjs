@@ -57,6 +57,19 @@ test("la configuración local vigente gana a una caché activa obsoleta", async 
   assert.equal(chooseActiveTournamentId("torneo-2", ""), "torneo-2");
 });
 
+test("Supabase activo: la nube siempre prevalece sobre cualquier caché local", async () => {
+  const { chooseActiveTournamentId } = await import("../lib/tournament-state-guards.ts");
+  assert.equal(chooseActiveTournamentId("torneo-cloud", "torneo-local", true), "torneo-cloud");
+  assert.equal(chooseActiveTournamentId("", "torneo-local", true), "");
+});
+
+test("Supabase activo: un error al leer el torneo no habilita fallback local", async () => {
+  const { resolveCloudActiveTournamentId } = await import("../lib/tournament-state-guards.ts");
+  assert.equal(resolveCloudActiveTournamentId({ id: "torneo-cloud" }), "torneo-cloud");
+  assert.equal(resolveCloudActiveTournamentId(null), "");
+  assert.throws(() => resolveCloudActiveTournamentId({ id: "torneo-local" }, new Error("offline")), /No se pudo resolver/);
+});
+
 
 test("estado compartido: bloquea acceso genérico a claves de torneo sin ID", async () => {
   const { assertSafeSharedStateKey } = await import("../lib/tournament-state-guards.ts");
