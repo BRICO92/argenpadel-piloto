@@ -24,6 +24,25 @@ const base: Slot[] = [
   { id: "6", date: "HOY", time: "19:30", court: "Cancha 3", duration: 90, status: "LIBRE" },
 ];
 
+function sanitizeSlots(value: unknown): Slot[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw): Slot[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const slot = raw as Record<string, unknown>;
+    if (slot.status !== "LIBRE" && slot.status !== "RESERVADA") return [];
+    const id = String(slot.id ?? "").trim();
+    if (!id) return [];
+    return [{
+      id,
+      date: String(slot.date ?? ""),
+      time: String(slot.time ?? ""),
+      court: String(slot.court ?? ""),
+      duration: slot.duration === 90 ? 90 : 60,
+      status: slot.status,
+    }];
+  });
+}
+
 export default function Reservas() {
   const [slots, setSlots] = useState<Slot[]>(supabase ? [] : base);
   const [loadError, setLoadError] = useState("");
@@ -35,35 +54,13 @@ export default function Reservas() {
         setLoadError("");
         if (supabase) {
           const { data, error } = await supabase
-            .from("app_shared_state")
-            .select("data")
-            .eq("state_key", "court_slots")
-            .maybeSingle();
+            .from("public_court_availability")
+            .select("id,date,time,court,duration,status");
           if (error) throw error;
-          const publicSlots = Array.isArray(data?.data?.slots) ? data.data.slots : [];
-          setSlots(publicSlots.map((slot: Slot) => ({
-            id: String(slot.id),
-            date: String(slot.date),
-            time: String(slot.time),
-            court: String(slot.court),
-            duration: slot.duration === 90 ? 90 : 60,
-            status: slot.status === "RESERVADA" ? "RESERVADA" : "LIBRE",
-          })));
+          setSlots(sanitizeSlots(data));
         } else {
           const raw = localStorage.getItem("argenpadel-court-slots");
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-              setSlots(parsed.map((slot: Slot) => ({
-                id: String(slot.id),
-                date: String(slot.date),
-                time: String(slot.time),
-                court: String(slot.court),
-                duration: slot.duration === 90 ? 90 : 60,
-                status: slot.status === "RESERVADA" ? "RESERVADA" : "LIBRE",
-              })));
-            }
-          }
+          if (raw) setSlots(sanitizeSlots(JSON.parse(raw)));
         }
         try {
           const number = localStorage.getItem("argenpadel-court-whatsapp");
