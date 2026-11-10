@@ -36,8 +36,20 @@ export function buildTournamentLocalKey(base: string, tournamentId: string): str
 }
 
 
-export function chooseActiveTournamentId(resolvedId: string, localId: string): string {
+export function chooseActiveTournamentId(resolvedId: string, localId: string, cloudEnabled = false): string {
+  if (cloudEnabled) return resolvedId;
   return resolvedId && (!localId || resolvedId === localId) ? resolvedId : localId;
+}
+
+/**
+ * Resolve the canonical tournament from the cloud response.
+ * A failed cloud read must never silently select a local cached tournament.
+ */
+export function resolveCloudActiveTournamentId(config: unknown, error?: unknown): string {
+  if (error) throw new Error("No se pudo resolver el torneo activo en Supabase.");
+  if (!config || typeof config !== "object" || Array.isArray(config)) return "";
+  const value = config as { id?: unknown; createdAt?: unknown };
+  return String(value.id || value.createdAt || "");
 }
 
 
