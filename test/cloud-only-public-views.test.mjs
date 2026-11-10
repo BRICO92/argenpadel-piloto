@@ -72,3 +72,20 @@ test("gallery uses a public club display projection", async () => {
   assert.match(source, /public_club_info/);
   assert.doesNotMatch(source, /readSharedState|from\(["']app_shared_state["']\)/);
 });
+
+
+test("public profiles preserve the tournament selected in the public tournament page", async () => {
+  const tournament = await readFile("app/torneo/page.tsx", "utf8");
+  const pairProfile = await readFile("app/parejas/[id]/page.tsx", "utf8");
+  const playerProfile = await readFile("app/jugadores/[id]/page.tsx", "utf8");
+  assert.match(tournament, /parejas\/\$\{pair\.id\}\?tournamentId=/);
+  assert.match(tournament, /jugadores\/\$\{player\.id\}\?tournamentId=/);
+  assert.match(pairProfile, /get\("tournamentId"\)/);
+  assert.match(playerProfile, /get\("tournamentId"\)/);
+});
+
+test("cloud player history never merges browser-local archives into shared history", async () => {
+  const source = await readFile("app/jugadores/[id]/page.tsx", "utf8");
+  assert.match(source, /if\(!supabase\)\{[\s\S]*?localArchives\.push/);
+  assert.match(source, /public_tournament_archives/);
+});
