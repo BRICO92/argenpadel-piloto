@@ -116,7 +116,13 @@ export async function resolveActiveTournamentId(): Promise<string> {
     const id = resolveCloudActiveTournamentId(data?.data, error);
     if (!id) {
       resolvedActiveTournamentId = "";
-      if (typeof window !== "undefined") localStorage.removeItem("argenpadel-pilot-config");
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.removeItem("argenpadel-pilot-config");
+        } catch {
+          // El ID cloud vacío sigue bloqueando cualquier fallback local.
+        }
+      }
       return "";
     }
 
