@@ -1,0 +1,112 @@
+-- Establish organization ownership for legacy shared state and financial data.
+-- This migration intentionally aborts if legacy rows exist: assigning those
+-- rows to an organization without a verified owner would create a data leak.
+DO $preflight$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.app_shared_state)
+     OR EXISTS (SELECT 1 FROM public.financial_transactions)
+     OR EXISTS (SELECT 1 FROM public.club_financial_config)
+     OR EXISTS (SELECT 1 FROM public.cash_closings) THEN
+    RAISE EXCEPTION
+      'Organization scoping migration requires an explicit, audited backfill; legacy rows were found';
+  END IF;
+END;
+$preflight$;
+
+-- A tournament ID must identify one organization unambiguously.
+CREATE UNIQUE INDEX IF NOT EXISTS tournaments_id_organization_id_uidx
+  ON public.tournaments (id, organization_id);
+
+ALTER TABLE public.app_shared_state
+  ADD COLUMN organization_id uuid NOT NULL
+  REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+ALTER TABLE public.app_shared_state
+  DROP CONSTRAINT app_shared_state_pkey,
+  ADD CONSTRAINT app_shared_state_pkey
+    PRIMARY KEY (organization_id, state_key);
+
+ALTER TABLE public.financial_transactions
+  ADD COLUMN organization_id uuid NOT NULL
+  REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+ALTER TABLE public.financial_transactions
+  ADD CONSTRAINT financial_transactions_tournament_org_fkey
+  FOREIGN KEY (tournament_id, organization_id)
+  REFERENCES public.tournaments(id, organization_id)
+  ON DELETE RESTRICT;
+
+ALTER TABLE public.club_financial_config
+  ADD COLUMN organization_id uuid NOT NULL
+  REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+ALTER TABLE public.club_financial_config
+  DROP CONSTRAINT club_financial_config_singleton_key_key;
+
+ALTER TABLE public.club_financial_config
+  ADD CONSTRAINT club_financial_config_org_singleton_key
+  UNIQUE (organization_id, singleton_key);
+
+ALTER TABLE public.cash_closings
+  ADD COLUMN organization_id uuid NOT NULL
+  REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+CREATE INDEX app_shared_state_org_updated_idx
+  ON public.app_shared_state (organization_id, updated_at DESC);
+CREATE INDEX financial_transactions_organization_date_idx
+  ON public.financial_transactions (organization_id, transaction_date DESC);
+CREATE INDEX club_financial_config_organization_idx
+  ON public.club_financial_config (organization_id);
+CREATE INDEX cash_closings_organization_date_idx
+  ON public.cash_closings (organization_id, closing_date DESC);
+
+-- Remove global/admin-claim policies. Organization membership is the sole
+-- tenant authorization boundary; user-editable metadata is never consulted.
+DROP POLICY IF EXISTS app_shared_state_read ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_insert_admin ON public.app_shared_state;
+DROP POLICY IF EXISTS app_shared_state_update_admin ON public.app_shared_state;
+CREATE POLICY app_shared_state_org_admin_read
+  ON public.app_shared_state FOR SELECT TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)));
+CREATE POLICY app_shared_state_org_admin_insert
+  ON public.app_shared_state FOR INSERT TO authenticated
+  WITH CHECK ((SELECT private.can_manage_org(organization_id)));
+CREATE POLICY app_shared_state_org_admin_update
+  ON public.app_shared_state FOR UPDATE TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)))
+  WITH CHECK ((SELECT private.can_manage_org(organization_id)));
+CREATE POLICY app_shared_state_org_admin_delete
+  ON public.app_shared_state FOR DELETE TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)));
+
+DROP POLICY IF EXISTS financial_transactions_write ON public.financial_transactions;
+CREATE POLICY financial_transactions_org_manage
+  ON public.financial_transactions FOR ALL TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)))
+  WITH CHECK ((SELECT private.can_manage_org(organization_id)));
+
+DROP POLICY IF EXISTS club_financial_config_write ON public.club_financial_config;
+CREATE POLICY club_financial_config_org_manage
+  ON public.club_financial_config FOR ALL TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)))
+  WITH CHECK ((SELECT private.can_manage_org(organization_id)));
+
+DROP POLICY IF EXISTS cash_closings_write ON public.cash_closings;
+CREATE POLICY cash_closings_org_manage
+  ON public.cash_closings FOR ALL TO authenticated
+  USING ((SELECT private.can_manage_org(organization_id)))
+  WITH CHECK ((SELECT private.can_manage_org(organization_id)));
+
+-- No anonymous access to operational or financial state. Authenticated users
+-- receive table privileges, but RLS limits every row to their managed orgs.
+REVOKE ALL ON public.app_shared_state,
+  public.financial_transactions,
+  public.club_financial_config,
+  public.cash_closings
+FROM PUBLIC, anon;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.app_shared_state,
+  public.financial_transactions,
+  public.club_financial_config,
+  public.cash_closings
+TO authenticated;

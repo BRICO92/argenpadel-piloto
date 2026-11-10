@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const sql = readFileSync(
+  new URL("./20261110020000_scope_shared_state_and_finance_by_org.sql", import.meta.url),
+  "utf8",
+);
+
+test("tenant foundation refuses to guess ownership of legacy rows", () => {
+  assert.match(sql, /IF EXISTS \(SELECT 1 FROM public\.app_shared_state\)/i);
+  assert.match(sql, /IF EXISTS \(SELECT 1 FROM public\.financial_transactions\)/i);
+  assert.match(sql, /explicit, audited backfill/i);
+});
+
+test("shared state is keyed by organization and state key", () => {
+  assert.match(sql, /ADD COLUMN organization_id uuid NOT NULL[\s\S]*REFERENCES public\.organizations/i);
+  assert.match(sql, /PRIMARY KEY \(organization_id, state_key\)/i);
+  assert.match(sql, /app_shared_state_org_admin_read[\s\S]*private\.can_manage_org\(organization_id\)/i);
+  assert.match(sql, /app_shared_state_org_admin_update[\s\S]*WITH CHECK[\s\S]*private\.can_manage_org\(organization_id\)/i);
+  assert.match(sql, /app_shared_state_org_admin_delete/i);
+});
+
+test("financial tables enforce tenant ownership and tournament consistency", () => {
+  for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
+    assert.match(sql, new RegExp(`ALTER TABLE public\\.${table}[\\s\\S]*ADD COLUMN organization_id uuid NOT NULL`, "i"));
+    assert.match(sql, new RegExp(`${table}_org_manage[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
+  }
+  assert.match(sql, /FOREIGN KEY \(tournament_id, organization_id\)[\s\S]*REFERENCES public\.tournaments\(id, organization_id\)/i);
+  assert.match(sql, /UNIQUE \(organization_id, singleton_key\)/i);
+});
+
+test("anonymous access is revoked and no global JWT admin claim is trusted", () => {
+  assert.match(sql, /REVOKE ALL ON[\s\S]*FROM PUBLIC, anon/i);
+  assert.match(sql, /GRANT SELECT, INSERT, UPDATE, DELETE[\s\S]*TO authenticated/i);
+  assert.doesNotMatch(sql, /auth\.jwt\(\)|app_metadata|SECURITY DEFINER|CASCADE|TRUNCATE/i);
+});
