@@ -154,11 +154,12 @@ WHERE left(archive.state_key, length('pilot_tournament_archive_')) = 'pilot_tour
     OR NULLIF(archive.data ->> 'finalizedAt', '') IS NOT NULL
   );
 
--- PostgreSQL views execute with the view owner's privileges (not the caller's
--- RLS policies). The projections above are therefore the security boundary.
-GRANT SELECT ON public.public_court_availability TO anon, authenticated;
-GRANT SELECT ON public.public_open_matches TO anon, authenticated;
-GRANT SELECT ON public.public_tournament_archives TO anon, authenticated;
+-- These views are deliberately not exposed yet. They are global projections over
+-- the legacy shared-state table and must remain inaccessible until the tenant-aware
+-- migration replaces them with organization-scoped read models.
+REVOKE ALL ON public.public_court_availability FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.public_open_matches FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.public_tournament_archives FROM PUBLIC, anon, authenticated;
 
 
 -- Public tournament read models. The source rows contain operational configuration,
@@ -353,10 +354,10 @@ WHERE left(shared.state_key, length('pilot_tournament_state_')) = 'pilot_tournam
   AND COALESCE(shared.data ->> 'tournamentId', substring(shared.state_key FROM length('pilot_tournament_state_') + 1))
       = substring(shared.state_key FROM length('pilot_tournament_state_') + 1);
 
-GRANT SELECT ON public.public_tournament_registry TO anon, authenticated;
-GRANT SELECT ON public.public_active_tournament TO anon, authenticated;
-GRANT SELECT ON public.public_club_info TO anon, authenticated;
-GRANT SELECT ON public.public_tournament_state TO anon, authenticated;
+REVOKE ALL ON public.public_tournament_registry FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.public_active_tournament FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.public_club_info FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON public.public_tournament_state FROM PUBLIC, anon, authenticated;
 
       THEN LEAST((tournament.value ->> 'courts')::integer, 32)
     ELSE NULL
