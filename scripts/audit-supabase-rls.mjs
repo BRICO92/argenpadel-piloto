@@ -133,15 +133,23 @@ export function evaluateSupabaseRlsAudit(snapshot) {
         });
         const unsafeAuthenticatedRead = authenticatedReadPolicies.some((policy) => {
           const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
-          // Accept only a positive equality against the server-managed app_metadata
-          // role claim. Reject negation/OR and broad key-based exceptions.
-          const adminRolePredicate =
-            predicate.includes("auth.jwt()") &&
-            predicate.includes("app_metadata") &&
-            /->>\s*'role'(?:::\w+)?\s*\)*\s*=\s*'admin'(?:::\w+)?/i.test(predicate) &&
+          // Accept either the legacy positive server-managed admin claim
+          // (while old schema is still deployed) or the tenant membership helper.
+          // Both must be positive, scoped predicates; broad OR/NOT conditions
+          // and key-based exceptions are never accepted.
+          const positivePredicate =
             !/\bor\b|\bnot\b|<>|!=/i.test(predicate) &&
             !predicate.includes("state_key");
-          return !adminRolePredicate;
+          const adminRolePredicate =
+            positivePredicate &&
+            predicate.includes("auth.jwt()") &&
+            predicate.includes("app_metadata") &&
+            /->>\s*'role'(?:::\w+)?\s*\)*\s*=\s*'admin'(?:::\w+)?/i.test(predicate);
+          const organizationMembershipPredicate =
+            positivePredicate &&
+            predicate.includes("private.can_manage_org") &&
+            /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate);
+          return !(adminRolePredicate || organizationMembershipPredicate);
         });
         if (table?.privileges?.authenticated?.select === true && unsafeAuthenticatedRead) {
           add(
