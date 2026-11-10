@@ -2,33 +2,63 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const sql = readFileSync(new URL("./20261110030000_org_scoped_shared_state_rpcs.sql", import.meta.url), "utf8");
+const sql = readFileSync(
+  new URL("./20261110020000_scope_shared_state_and_finance_by_org.sql", import.meta.url),
+  "utf8",
+);
 
-test("shared-state RPCs require database-verified organization management", () => {
-  assert.match(sql, /p_organization_id uuid[\s\S]*private\.can_manage_org\(p_organization_id\)/i);
-  assert.match(sql, /SECURITY INVOKER/i);
-  assert.match(sql, /SET row_security = on/i);
-  assert.match(sql, /SET search_path = public, pg_temp/i);
-  assert.doesNotMatch(sql, /auth\.jwt\(\).*role|app_metadata/i);
+test("tenant foundation refuses to guess ownership of legacy rows", () => {
+  for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings"]) {
+    assert.match(sql, new RegExp(`EXISTS \\(SELECT 1 FROM public\\.${table}\\)`, "i"));
+  }
+  assert.match(sql, /explicit, audited backfill/i);
 });
 
-test("shared-state RPCs write with the organization composite key", () => {
-  assert.match(sql, /INSERT INTO public\.app_shared_state \(organization_id, state_key, data, updated_at\)/i);
-  assert.match(sql, /ON CONFLICT \(organization_id, state_key\) DO UPDATE/i);
-  assert.match(sql, /REVOKE ALL ON FUNCTION public\.persist_app_shared_state_batch\(uuid, jsonb\) FROM PUBLIC, anon/i);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.persist_app_shared_state_batch\(uuid, jsonb\) TO authenticated/i);
+test("shared state is keyed by organization and state key", () => {
+  assert.match(sql, /ADD COLUMN organization_id uuid NOT NULL[\s\S]*REFERENCES public\.organizations/i);
+  assert.match(sql, /PRIMARY KEY \(organization_id, state_key\)/i);
+  assert.match(sql, /app_shared_state_org_admin_read[\s\S]*private\.can_manage_org\(organization_id\)/i);
+  assert.match(sql, /app_shared_state_org_admin_update[\s\S]*WITH CHECK[\s\S]*private\.can_manage_org\(organization_id\)/i);
 });
 
-test("legacy global RPC signatures are removed", () => {
-  assert.match(sql, /DROP FUNCTION IF EXISTS public\.persist_app_shared_state_batch\(jsonb\)/i);
-  assert.match(sql, /DROP FUNCTION IF EXISTS public\.create_tournament_transaction\(text, jsonb\)/i);
+test("financial tables enforce tenant ownership and tournament consistency", () => {
+  for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
+    assert.match(sql, new RegExp(`ALTER TABLE public\\.${table}[\\s\\S]*ADD COLUMN organization_id uuid NOT NULL`, "i"));
+    assert.match(sql, new RegExp(`${table}_org_manage[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
+  }
+  assert.match(sql, /FOREIGN KEY \(tournament_id, organization_id\)[\s\S]*REFERENCES public\.tournaments\(id, organization_id\)/i);
+  assert.match(sql, /UNIQUE \(organization_id, singleton_key\)/i);
 });
 
+test("anonymous access is revoked and no global JWT admin claim is trusted", () => {
+  assert.match(sql, /REVOKE ALL ON[\s\S]*FROM PUBLIC, anon/i);
+  assert.match(sql, /GRANT SELECT, INSERT, UPDATE, DELETE[\s\S]*TO authenticated/i);
+  assert.doesNotMatch(sql, /auth\.jwt\(\)|app_metadata|SECURITY DEFINER|CASCADE|TRUNCATE/i);
+});
 
-test("financial idempotency keys are unique within, not across, organizations", () => {
-  const tenantMigration = readFileSync(new URL("./20261110020000_scope_shared_state_and_finance_by_org.sql", import.meta.url), "utf8");
-  assert.match(tenantMigration, /DROP INDEX IF EXISTS public\.financial_transactions_source_key_uidx/i);
-  assert.match(tenantMigration, /CREATE UNIQUE INDEX financial_transactions_org_source_key_uidx\s+ON public\.financial_transactions\s*\(organization_id, source_key\);/i);
+test("organization policies remove all historical permissive cross-tenant reads", () => {
+  for (const policy of [
+    "app_shared_state_read",
+    "app_shared_state_read_recurring_admin",
+    "app_shared_state_insert",
+    "app_shared_state_update",
+    "app_shared_state_insert_admin",
+    "app_shared_state_admin_insert",
+    "app_shared_state_update_admin",
+    "app_shared_state_admin_update",
+    "financial_transactions_read",
+    "club_financial_config_read",
+    "cash_closings_read",
+  ]) {
+    assert.match(
+      sql,
+      new RegExp(`DROP POLICY IF EXISTS ${policy} ON public\\.`, "i"),
+      `legacy policy ${policy} must be removed before tenant policies are installed`,
+    );
+  }
+  for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
+    assert.match(sql, new RegExp(`CREATE POLICY ${table}_org_manage[\\s\\S]*FOR ALL TO authenticated[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
+  }
 });
 
 
