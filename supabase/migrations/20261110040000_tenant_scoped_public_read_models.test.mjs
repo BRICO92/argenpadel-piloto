@@ -25,7 +25,7 @@ test("public court availability reads tenant rows directly and only publishes fr
 });
 
 test("public open matches read tenant rows directly and expose only open matches", () => {
-  const view = sql.split("CREATE VIEW public.public_open_matches")[1]?.split("CREATE VIEW public.public_tournament_archives")[0] || "";
+  const view = (sql.split("CREATE VIEW public.public_open_matches")[1]?.split("-- Public history")[0] || "");
   assert.match(view, /FROM public\.app_shared_state AS shared/i);
   assert.match(view, /shared\.organization_id/i);
   assert.match(view, /JOIN public\.organizations/i);
