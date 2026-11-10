@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState, buildIndividualPadelIQState, type PadelIQState, type PadelIQEvolution } from "../../../lib/padeliq-engine";
 import { buildPlayerHistory, type PlayerHistory } from "../../../lib/player-history";
-import { mergePlayerHistoryArchives, parseArchiveList, buildArchiveLookupIds, type PlayerHistoryArchive, type SupabaseArchiveRow } from "../../../lib/player-history-sources";
+import { mergePlayerHistoryArchives, parseArchiveList, type PlayerHistoryArchive, type SupabaseArchiveRow } from "../../../lib/player-history-sources";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
@@ -20,10 +20,22 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
  const [live,setLive]=useState<ProfileLive|null>(null);
  useEffect(()=>{let active=true;(async()=>{
   try{
-   const activeTournamentId=await resolveActiveTournamentId();
+   let activeTournamentId="";
    let state:ProfileState|null=null;
-   if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();state=data?.data||null}
-   if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));state=raw?JSON.parse(raw):null}
+   if(supabase){
+    const {data:activeRow,error:activeError}=await supabase.from("public_active_tournament").select("tournament_id").maybeSingle();
+    if(activeError)throw activeError;
+    activeTournamentId=String(activeRow?.tournament_id||"");
+    if(activeTournamentId){
+     const {data,error}=await supabase.from("public_tournament_state").select("tournament_id,phase,tournament,fixture,results,schedule,knockout").eq("tournament_id",activeTournamentId).maybeSingle();
+     if(error)throw error;
+     if(data)state={tournamentId:data.tournament_id,phase:data.phase,tournament:data.tournament,fixture:data.fixture,results:data.results,schedule:data.schedule,knockout:data.knockout} as ProfileState;
+    }
+   }else{
+    activeTournamentId=await resolveActiveTournamentId();
+    const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
+    state=raw?JSON.parse(raw):null;
+   }
    const resolvedParams=await params;
    const rawPlayerRoute=String(resolvedParams.id);
    const legacyParts=rawPlayerRoute.split("-");
@@ -76,13 +88,12 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    }catch{}
    const supabaseRows:SupabaseArchiveRow[]=[];
    if(supabase){try{
-    const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
-    const localRegistry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-    const ids=buildArchiveLookupIds(localRegistry,Array.isArray(listData?.data?.tournaments)?listData.data.tournaments:[],localArchives);
-    if(ids.length){
-      const {data:archiveRows}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
-      supabaseRows.push(...(archiveRows||[]));
-    }
+    const {data:archiveRows,error:archiveError}=await supabase.from("public_tournament_archives").select("id,name,finalized_at,config,champion,fixture,results").order("finalized_at",{ascending:true});
+    if(archiveError)throw archiveError;
+    supabaseRows.push(...(archiveRows||[]).map((row:any)=>({
+      state_key:"pilot_tournament_archive_"+String(row.id),
+      data:{id:row.id,name:row.name,finalizedAt:row.finalized_at,phase:"FINALIZADO",config:row.config,champion:row.champion,fixture:row.fixture,results:row.results}
+    })));
    }catch{}}
    const uniqueArchives=mergePlayerHistoryArchives(localArchives,supabaseRows);
    const historical=buildPlayerHistory(memberPlayerId,uniqueArchives);
