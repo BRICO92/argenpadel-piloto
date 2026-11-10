@@ -21,7 +21,7 @@ function makeFixture(count:number):FixtureMatch[]{
 export default function Americano(){
  const router=useRouter();
  const [duration,setDuration]=useState("20");
- const [pairCount,setPairCount]=useState(4); const [pairs,setPairs]=useState<Pair[]>([]); const [tournamentConfig,setTournamentConfig]=useState<Record<string,unknown>>({}); const [loadError,setLoadError]=useState("");
+ const [pairCount,setPairCount]=useState(4); const [pairs,setPairs]=useState<Pair[]>([]); const [tournamentConfig,setTournamentConfig]=useState<Record<string,unknown>>({}); const [activeTournamentId,setActiveTournamentId]=useState(""); const [loadError,setLoadError]=useState("");
  useEffect(()=>{
   let active=true;
   void resolveActiveTournamentId().then(async tournamentKey=>{
@@ -33,12 +33,14 @@ export default function Americano(){
     ]);
     if(pairResult.error||playerResult.error||configResult.error)throw pairResult.error||playerResult.error||configResult.error;
     const config=(configResult.data?.data||{}) as Record<string,unknown>;
+    if(String(config.id||config.createdAt||"")!==tournamentKey)throw new Error("La configuración activa no coincide con el torneo resuelto.");
     const rawPairs=pairResult.data?.data?.pairs;
     const ps=Array.isArray(rawPairs)?rawPairs as Array<[number,number]>:[];
     const rosterRaw=playerResult.data?.data?.players;
     const rosterData:Array<{id:number;name:string}>=Array.isArray(rosterRaw)?rosterRaw.filter((player:unknown):player is {id:number;name:string}=>typeof player==="object"&&player!==null&&"id" in player&&"name" in player&&Number.isFinite(Number((player as {id:unknown}).id))&&typeof (player as {name:unknown}).name==="string").map(player=>({id:Number(player.id),name:player.name})):[];
     if(active){
       setTournamentConfig(config);
+      setActiveTournamentId(tournamentKey);
       const configuredCount=Number(config.pairCount);
       setPairCount([4,8,16].includes(configuredCount)?configuredCount:(ps.length||4));
       if(config.americanoDuration==="20"||config.americanoDuration==="30")setDuration(String(config.americanoDuration));
@@ -70,12 +72,36 @@ export default function Americano(){
    if(config.americanoDuration==="20"||config.americanoDuration==="30")setDuration(config.americanoDuration);
  }catch(error){console.error("No se pudo cargar el fixture local",error);}})()},[]);
  const estimatedMinutes=useMemo(()=>((pairCount*(pairCount-1))/2)*Number(duration),[pairCount,duration]);
- const saveDuration=(value:string)=>{
-   setDuration(value);
-   setTournamentConfig(current=>({...current,americanoDuration:value}));
-   if(!supabase){
-     try{const c=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");localStorage.setItem("argenpadel-pilot-config",JSON.stringify({...c,americanoDuration:value}))}catch{}
+ const saveDuration=async(value:string)=>{
+   if(value!=="20"&&value!=="30")return;
+   const next={...tournamentConfig,americanoDuration:value};
+   if(supabase){
+     if(!activeTournamentId||String(next.id||next.createdAt||"")!==activeTournamentId){
+       setLoadError("No se pudo validar el torneo activo. La duración no fue modificada.");
+       return;
+     }
+     const {data,error}=await supabase.from("app_shared_state")
+       .update({data:next,updated_at:new Date().toISOString()})
+       .eq("state_key","active_tournament")
+       .select("state_key")
+       .maybeSingle();
+     if(error||!data){
+       console.error("No se pudo guardar la duración cloud",error);
+       setLoadError("No se pudo guardar la duración en el servidor. No se aplicaron cambios locales.");
+       return;
+     }
+   }else{
+     try{
+       const current=JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");
+       localStorage.setItem("argenpadel-pilot-config",JSON.stringify({...current,americanoDuration:value}));
+     }catch{
+       setLoadError("No se pudo guardar la duración en este dispositivo.");
+       return;
+     }
    }
+   setTournamentConfig(next);
+   setDuration(value);
+   setLoadError("");
  };
  const start=async()=>{if(pairs.length!==pairCount){window.alert("Primero completá las inscripciones y formá todas las parejas en el paso anterior.");return;}const fixture=makeFixture(pairCount);const now=new Date().toISOString();const cfg=supabase?tournamentConfig:JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"{}");
  const tournamentKey=await resolveActiveTournamentId();if(!tournamentKey){window.alert("No hay un torneo activo válido para iniciar.");return;}const tournamentState={tournamentId:tournamentKey,version:1,tournament:cfg,phase:"CLASIFICACION",fixture:{tournamentId:tournamentKey,duration,pairs,rounds:fixture,createdAt:now},results:[],schedule:[],knockout:null,updatedAt:now};
