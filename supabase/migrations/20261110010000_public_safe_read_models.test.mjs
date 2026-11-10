@@ -37,12 +37,12 @@ test("public tournament archives expose sports history through an explicit allow
   assert.doesNotMatch(view, /phone|email|whatsapp|paymentMethod|responsible|contact/i);
 });
 
-test("public views are readable without granting direct shared-state table access", () => {
-  assert.match(sql, /GRANT SELECT ON public\.public_court_availability TO anon, authenticated/i);
-  assert.match(sql, /GRANT SELECT ON public\.public_open_matches TO anon, authenticated/i);
-  assert.match(sql, /GRANT SELECT ON public\.public_tournament_archives TO anon, authenticated/i);
+test("unscoped public projections remain inaccessible until tenant-aware views exist", () => {
+  for (const view of ["public_court_availability", "public_open_matches", "public_tournament_archives", "public_tournament_registry", "public_active_tournament", "public_club_info", "public_tournament_state"]) {
+    assert.match(sql, new RegExp("REVOKE ALL ON public\\." + view + " FROM PUBLIC, anon, authenticated", "i"));
+  }
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.app_shared_state/i);
-  assert.doesNotMatch(sql, /REVOKE|DROP TABLE|TRUNCATE/i);
+  assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_(?:court_availability|open_matches|tournament_archives|tournament_registry|active_tournament|club_info|tournament_state)/i);
 });
 
 test("public tournament registry and active pointer expose only allowlisted metadata", () => {
@@ -66,8 +66,8 @@ test("public tournament state projects sports fields and strips private particip
   assert.match(state, /'pairA'[\s\S]*?'scoreA'[\s\S]*?'status'/i);
   assert.match(state, /'aId'[\s\S]*?'bId'[\s\S]*?'court'/i);
   assert.doesNotMatch(state, /->>\s*'(?:phone|email|whatsapp|surname|paymentMethod|responsible|contact)'/i);
-  assert.match(sql, /GRANT SELECT ON public\.public_tournament_state TO anon, authenticated/i);
-  assert.match(sql, /GRANT SELECT ON public\.public_tournament_registry TO anon, authenticated/i);
+  assert.match(sql, /REVOKE ALL ON public\.public_tournament_state FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /REVOKE ALL ON public\.public_tournament_registry FROM PUBLIC, anon, authenticated/i);
 });
 
 test("public club projection exposes only its display name", () => {
