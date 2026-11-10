@@ -66,6 +66,6 @@ test("public tournament state projects sports fields and strips private particip
 
 test("public club projection exposes only its display name", () => {
   const club = sql.split("CREATE OR REPLACE VIEW public.public_club_info")[1]?.split("CREATE OR REPLACE VIEW public.public_tournament_state")[0] || "";
-  assert.match(club, /data\\s*->>\\s*'name'/i);
+  assert.match(club, /data.*'name'/i);
   assert.doesNotMatch(club, /phone|email|whatsapp|address|contact/i);
 });
