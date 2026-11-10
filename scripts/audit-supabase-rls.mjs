@@ -125,18 +125,23 @@ export function evaluateSupabaseRlsAudit(snapshot) {
             ? rawRoles.map((role) => String(role).toLowerCase())
             : typeof rawRoles === "string"
               ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
-              : [];
-          return command === "SELECT" && (roles.includes("authenticated") || roles.includes("public"));
+              : ["public"];
+          // PostgreSQL ALL policies also apply to SELECT. A missing roles field
+          // is treated as PUBLIC, matching PostgreSQL's default policy target.
+          return (command === "SELECT" || command === "ALL") &&
+            (roles.includes("authenticated") || roles.includes("public"));
         });
         const unsafeAuthenticatedRead = authenticatedReadPolicies.some((policy) => {
           const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+          // Accept only a positive equality against the server-managed app_metadata
+          // role claim. Reject negation/OR and broad key-based exceptions.
           const adminRolePredicate =
+            predicate.includes("auth.jwt()") &&
             predicate.includes("app_metadata") &&
-            predicate.includes("admin") &&
-            !predicate.split(/\s+/).includes("or") &&
+            /->>\\s*'role'(?:::\\w+)?\\s*\\)*\\s*=\\s*'admin'(?:::\\w+)?/i.test(predicate) &&
+            !/\\bor\\b|\\bnot\\b|<>|!=/i.test(predicate) &&
             !predicate.includes("state_key");
-          const verifiedAdminHelper = predicate.includes("is_admin(");
-          return !(adminRolePredicate || verifiedAdminHelper);
+          return !adminRolePredicate;
         });
         if (table?.privileges?.authenticated?.select === true && unsafeAuthenticatedRead) {
           add(
