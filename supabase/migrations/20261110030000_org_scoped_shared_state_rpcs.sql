@@ -22,9 +22,11 @@ BEGIN
     RAISE EXCEPTION 'Organization access denied' USING ERRCODE = '42501';
   END IF;
 
-  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_entries) < 1
-     OR jsonb_array_length(p_entries) > 6 THEN
+  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Expected a JSON array of shared-state entries'
+      USING ERRCODE = '22023';
+  END IF;
+  IF jsonb_array_length(p_entries) < 1 OR jsonb_array_length(p_entries) > 6 THEN
     RAISE EXCEPTION 'Expected between 1 and 6 shared-state entries'
       USING ERRCODE = '22023';
   END IF;
@@ -125,8 +127,11 @@ BEGIN
   IF p_tournament_id IS NULL OR btrim(p_tournament_id) = '' THEN
     RAISE EXCEPTION 'A tournament ID is required' USING ERRCODE = '22023';
   END IF;
-  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array'
-     OR jsonb_array_length(p_entries) <> 10 THEN
+  IF jsonb_typeof(p_entries) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Tournament creation payload must be a JSON array'
+      USING ERRCODE = '22023';
+  END IF;
+  IF jsonb_array_length(p_entries) <> 10 THEN
     RAISE EXCEPTION 'Tournament creation requires exactly 10 state entries'
       USING ERRCODE = '22023';
   END IF;
