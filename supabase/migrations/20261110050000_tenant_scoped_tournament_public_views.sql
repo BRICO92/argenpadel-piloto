@@ -2,11 +2,26 @@
 -- These views publish only explicitly allowlisted tournament data and stay closed
 -- until the cloud publication and membership flows are enabled in a later phase.
 
-ALTER VIEW public.public_tournament_registry RENAME TO public_tournament_registry_legacy_unscoped;
-ALTER VIEW public.public_tournament_state RENAME TO public_tournament_state_legacy_unscoped;
-
-REVOKE ALL ON public.public_tournament_registry_legacy_unscoped FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON public.public_tournament_state_legacy_unscoped FROM PUBLIC, anon, authenticated;
+DO $legacy_tournament_views$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relname = 'public_tournament_registry' AND c.relkind = 'v') THEN
+    EXECUTE 'ALTER VIEW public.public_tournament_registry RENAME TO public_tournament_registry_legacy_unscoped';
+    EXECUTE 'REVOKE ALL ON public.public_tournament_registry_legacy_unscoped FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relname = 'public_tournament_state' AND c.relkind = 'v') THEN
+    EXECUTE 'ALTER VIEW public.public_tournament_state RENAME TO public_tournament_state_legacy_unscoped';
+    EXECUTE 'REVOKE ALL ON public.public_tournament_state_legacy_unscoped FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF to_regclass('public.public_active_tournament') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON public.public_active_tournament FROM PUBLIC, anon, authenticated';
+  END IF;
+  IF to_regclass('public.public_club_info') IS NOT NULL THEN
+    EXECUTE 'REVOKE ALL ON public.public_club_info FROM PUBLIC, anon, authenticated';
+  END IF;
+END;
+$legacy_tournament_views$;
 
 CREATE VIEW public.public_tournament_registry
 WITH (security_invoker = false) AS
