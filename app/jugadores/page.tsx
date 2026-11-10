@@ -6,7 +6,7 @@ import styles from "./jugadores.module.css";
 import { supabase } from "../../lib/supabase";
 import { buildPadelIQState, buildIndividualPadelIQState } from "../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../lib/tournament-state";
 
 type Player={id:string;name:string;category:string;elo:number;pj:number;pg:number;dg:number;winRate:number;strength:string[];pairId:number;memberIndex:number};
 type Pair={id:number;a:Player;b:Player;elo:number;pj:number;pg:number;dg:number};
