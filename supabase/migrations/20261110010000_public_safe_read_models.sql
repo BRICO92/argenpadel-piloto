@@ -97,8 +97,16 @@ LEFT JOIN LATERAL (
     jsonb_build_object(
       'id', pair.value -> 'id',
       'name', pair.value ->> 'name',
-      'a', pair.value -> 'a',
-      'b', pair.value -> 'b',
+      'a', CASE
+        WHEN jsonb_typeof(pair.value -> 'a') = 'object'
+          THEN jsonb_build_object('id', pair.value -> 'a' -> 'id', 'name', pair.value -> 'a' ->> 'name')
+        ELSE pair.value -> 'a'
+      END,
+      'b', CASE
+        WHEN jsonb_typeof(pair.value -> 'b') = 'object'
+          THEN jsonb_build_object('id', pair.value -> 'b' -> 'id', 'name', pair.value -> 'b' ->> 'name')
+        ELSE pair.value -> 'b'
+      END,
       'playerIds', pair.value -> 'playerIds'
     ) ORDER BY pair.ordinality
   ) AS pairs
@@ -228,7 +236,7 @@ SELECT
     'id', shared.data -> 'tournament' -> 'id',
     'name', shared.data -> 'tournament' -> 'name',
     'tournamentName', shared.data -> 'tournament' -> 'tournamentName',
-    'club', shared.data -> 'tournament' -> 'club',
+    'club', shared.data -> 'tournament' ->> 'club',
     'clubName', shared.data -> 'tournament' -> 'clubName',
     'type', shared.data -> 'tournament' -> 'type',
     'category', shared.data -> 'tournament' -> 'category',
@@ -263,8 +271,16 @@ LEFT JOIN LATERAL (
     jsonb_build_object(
       'id', pair.value -> 'id',
       'name', pair.value ->> 'name',
-      'a', pair.value -> 'a',
-      'b', pair.value -> 'b',
+      'a', CASE
+        WHEN jsonb_typeof(pair.value -> 'a') = 'object'
+          THEN jsonb_build_object('id', pair.value -> 'a' -> 'id', 'name', pair.value -> 'a' ->> 'name')
+        ELSE pair.value -> 'a'
+      END,
+      'b', CASE
+        WHEN jsonb_typeof(pair.value -> 'b') = 'object'
+          THEN jsonb_build_object('id', pair.value -> 'b' -> 'id', 'name', pair.value -> 'b' ->> 'name')
+        ELSE pair.value -> 'b'
+      END,
       'playerIds', pair.value -> 'playerIds'
     ) ORDER BY pair.ordinality
   ) AS pairs
@@ -342,7 +358,11 @@ LEFT JOIN LATERAL (
         'b', CASE WHEN jsonb_typeof(knockout_item.value -> 'b') = 'object'
           THEN jsonb_build_object('id', knockout_item.value -> 'b' -> 'id', 'name', knockout_item.value -> 'b' ->> 'name')
           ELSE NULL END,
-        'winner', knockout_item.value -> 'winner',
+        'winner', CASE
+          WHEN jsonb_typeof(knockout_item.value -> 'winner') = 'object'
+            THEN jsonb_build_object('id', knockout_item.value -> 'winner' -> 'id', 'name', knockout_item.value -> 'winner' ->> 'name')
+          ELSE knockout_item.value -> 'winner'
+        END,
         'scoreA', knockout_item.value -> 'scoreA',
         'scoreB', knockout_item.value -> 'scoreB',
         'tbA', knockout_item.value -> 'tbA',
