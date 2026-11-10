@@ -37,7 +37,7 @@ export default function AdminCanchas(){
      const {data:rec,error:recError}=await supabase.from("app_shared_state").select("data").eq("state_key","recurring_bookings").maybeSingle();
      if(recError)throw recError;
      setRecurring(Array.isArray(rec?.data?.items)?rec.data.items:[]);
-     const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n);
+     try{const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{/* El contacto local no bloquea la carga cloud. */}
    }catch(error){
      console.error("No se pudo cargar la agenda compartida",error);
      setLoadError("No se pudo cargar la agenda del servidor. No se usarán reservas locales desactualizadas.");
@@ -56,8 +56,8 @@ export default function AdminCanchas(){
      setLoadError("No se pudo guardar la agenda en el servidor. No se aplicó el cambio.");
      return false;
    }
-   localStorage.setItem("argenpadel-court-slots",JSON.stringify(next));
    setSlots(next);
+   try{localStorage.setItem("argenpadel-court-slots",JSON.stringify(next))}catch{/* La caché local es opcional. */}
    setLoadError("");
    return true;
  };
@@ -103,7 +103,7 @@ export default function AdminCanchas(){
  };
 
  const free=async(id:string)=>{await save(slots.map(s=>s.id===id?{...s,status:"LIBRE",name:undefined,surname:undefined,paymentMethod:undefined}:s));};
- const addRecurring=async()=>{if(!rf.responsible.trim()||!rf.from||!rf.to||rf.to<rf.from){setRecurringError("Completá el responsable y un rango de fechas válido.");return;}const next=[...recurring,{...rf,id:crypto.randomUUID(),responsible:rf.responsible.trim()}];if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error){setRecurringError("No se pudo guardar la regla en el servidor. No se modificó la agenda.");return;}}localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next));setRecurring(next);setRecurringError("");setRf({...rf,responsible:""});};
+ const addRecurring=async()=>{if(!rf.responsible.trim()||!rf.from||!rf.to||rf.to<rf.from){setRecurringError("Completá el responsable y un rango de fechas válido.");return;}const next=[...recurring,{...rf,id:crypto.randomUUID(),responsible:rf.responsible.trim()}];if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error){setRecurringError("No se pudo guardar la regla en el servidor. No se modificó la agenda.");return;}}setRecurring(next);try{localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next))}catch{/* La caché local es opcional. */}setRecurringError("");setRf({...rf,responsible:""});};
  const removeRecurring=async(id:string)=>{const next=recurring.filter(item=>item.id!==id);if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error){setRecurringError("No se pudo eliminar la regla en el servidor.");return;}}localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next));setRecurring(next);setRecurringError("");};
 
  return <main className={styles.page}>
