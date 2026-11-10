@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Trophy, Medal, CalendarCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { mergePlayerHistoryArchives, parseArchiveList } from "../../lib/player-history-sources";
+import {
+  mergePlayerHistoryArchives,
+  parseArchiveList,
+  type PlayerHistoryArchive,
+} from "../../lib/player-history-sources";
 
 type Archive = {
   id: string;
@@ -45,7 +49,7 @@ export default function HistorialTorneos() {
 
         let localArchives = parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history"));
         const registry = parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-        const localById = registry.map((item: any) => {
+        const localById: PlayerHistoryArchive[] = registry.map((item) => {
           for (const key of [
             "argenpadel-piloto-tournament-archive-" + String(item.id),
             "argenpadel-piloto-archive-" + String(item.id),
@@ -54,7 +58,7 @@ export default function HistorialTorneos() {
             if (parsed.length) return parsed[0];
           }
           return null;
-        }).filter(Boolean);
+        }).filter((archive): archive is PlayerHistoryArchive => archive !== null);
         localArchives = [...localArchives, ...localById];
         setItems(mergePlayerHistoryArchives(localArchives, []).map((archive) => ({
           id: String(archive.id),
