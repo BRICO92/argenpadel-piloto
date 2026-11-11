@@ -84,8 +84,8 @@ No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores
 ## Estado live de seguridad y datos
 
 - Security Advisor: 0 lints.
-- La auditoría propia todavía detecta permisos directos de escritura de `anon` y RPC transaccionales aún no migradas.
-- La migración de permisos anónimos conserva únicamente INSERT público para `banner_clicks` y `banner_impressions`; las demás escrituras públicas se revocan.
+- La auditoría propia todavía detecta grants directos de `anon` (escritura, MAINTAIN, lecturas privadas y secuencias) y RPC transaccionales aún no migradas.
+- La migración de acceso anónimo revoca escrituras y `MAINTAIN` en las relaciones públicas, elimina SELECT anónimo de tablas administrativas/financieras y deja sólo INSERT en las métricas. En las secuencias de métricas conserva únicamente USAGE; también endurece los privilegios por defecto para tablas y secuencias futuras.
 - Base sin usuarios Auth, organizaciones de aplicación, membresías, torneos ni filas de estado/finanzas.
 - Las migraciones de aislamiento, RPC, vistas públicas y permisos anónimos siguen sin aplicarse.
 - No hay backfill pendiente con datos: el preflight aborta si aparecen filas legacy sin propietario verificable.
