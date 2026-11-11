@@ -8,7 +8,7 @@ const table = (overrides = {}) => ({
   rlsEnabled: true,
   forceRls: false,
   privileges: {
-    anon: { select: false, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false },
+    anon: { select: false, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false, maintain: false },
     authenticated: { select: true, insert: true, update: true, delete: true },
   },
   policyCount: 1,
@@ -242,7 +242,7 @@ test("permite únicamente INSERT anónimo en las tablas públicas de métricas d
     tables: [table({
       table: "banner_clicks",
       privileges: {
-        anon: { select: true, insert: true, update: false, delete: false, truncate: false, references: false, trigger: false },
+        anon: { select: false, insert: true, update: false, delete: false, truncate: false, references: false, trigger: false, maintain: false },
         authenticated: { select: true, insert: true, update: true, delete: true },
       },
     })],
@@ -316,4 +316,32 @@ test("rechaza UPDATE anónimo incluso en la secuencia pública de métricas", ()
   });
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "ANON_SEQUENCE_PRIVILEGE"));
+});
+
+test("falla si anon conserva MAINTAIN sobre tablas públicas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "tournaments",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false, maintain: true },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE" && item.message.includes("MAINTAIN")));
+});
+
+test("rechaza SELECT anónimo sobre tablas privadas aunque RLS tenga políticas administrativas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "audit_logs",
+      privileges: {
+        anon: { select: true, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false, maintain: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_READ_PRIVILEGE"));
 });
