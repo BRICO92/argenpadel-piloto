@@ -225,6 +225,7 @@ export default function AdminLogin() {
 
         {error && <p role="alert">{error}</p>}
         {recoverySent && <p role="status">Si existe una cuenta asociada a ese correo, recibirá un enlace para restablecer la contraseña.</p>}
+        <a href="/admin/primer-acceso">Configuración inicial del administrador principal</a>
       </section>
     </main>
   );
