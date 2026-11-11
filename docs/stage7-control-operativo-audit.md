@@ -1,6 +1,6 @@
 # Auditoría de control operativo — Etapa 7
 
-Última revisión: 2026-11-11. Esta auditoría describe el estado observado; no autoriza aplicar migraciones ni modificar Producción.
+Última revisión: 2026-11-11. Esta auditoría describe el estado observado; no autoriza aplicar migraciones ni modificar Producción. Se actualizará después de cada verificación live.
 
 ## Objetivo inmediato
 
@@ -90,7 +90,9 @@ No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores
 
 ## Estado live de seguridad y datos
 
-- Security Advisor: 0 lints.
+- Security Advisor: 0 lints (verificado nuevamente el 2026-11-11).
+- Health Advisor: 0 lints (verificado nuevamente el 2026-11-11).
+- Performance Advisor: 117 avisos `unused_index` (verificado nuevamente el 2026-11-11). No se borran en bloque: las estadísticas no tienen ventana de reset definida y la aplicación todavía no tiene carga representativa.
 - La auditoría propia todavía detecta grants directos de `anon` (escritura, MAINTAIN, lecturas privadas, secuencias, RPC no allowlistadas y privilegios por defecto) y RPC transaccionales aún no migradas.
 - La revisión live encontró `MAINTAIN` anónimo efectivo sobre 64 relaciones, además de defaults anónimos para `postgres` y para el rol administrado `supabase_admin`. La migración revoca los defaults editables por `postgres`, las escrituras y `MAINTAIN` en relaciones públicas, SELECT anónimo de tablas administrativas/financieras y deja sólo INSERT en métricas. En las secuencias de métricas conserva únicamente USAGE. El rol `supabase_admin` es superusuario administrado por Supabase; `postgres` no es superusuario ni miembro de `supabase_admin`, por lo que no puede modificar sus defaults. Se registran como advertencia administrada, no como cambio que debamos intentar forzar.
 - Base sin usuarios Auth, organizaciones de aplicación, membresías, torneos ni filas de estado/finanzas.
@@ -99,11 +101,13 @@ No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores
 
 ## Bloqueos y orden de liberación
 
-1. Obtener CI completo del SHA actual. TypeScript pasó en la ejecución #829; lint detectó un `prefer-const` en `organizationSlug`, corregido en el último SHA. Esa ejecución quedó fallida antes de unit tests/build y aún no hay una nueva ejecución completa confirmada.
-2. Obtener Preview READY del SHA exacto. El último Preview READY observado corresponde a un commit anterior; el plan Hobby informó límite diario de builds.
-3. Verificar el nuevo cliente antes de cambiar claves únicas y grants de tablas.
-4. Aplicar migraciones en orden validado, con preflight y auditoría posterior. No usar la base live para pruebas destructivas.
-5. Completar pruebas E2E multi-organización y auditoría live verde.
-6. Recién después reanudar el primer acceso, crear la organización inicial, probar invitaciones e integrar PR.
+1. CI de código: la ejecución #912 (run ID 42982682378) no pudo recuperarse mediante la conexión de GitHub por timeout; no se declara aprobada ni fallida sin evidencia. Se corrigió el diseño del workflow para separar el control de código del estado de la base.
+2. La auditoría live de Supabase compara la base ya migrada con el contrato final. Ejecutarla automáticamente antes de migrar produce fallos esperados por RPC y grants legacy todavía presentes; eso no es una prueba de la calidad del código. Se agregó `workflow_dispatch` y el job `live-supabase-audit` ahora sólo se ejecuta manualmente después de aplicar las migraciones. Sigue siendo estricto: no simula éxito ni oculta fallos.
+3. Vercel: el último Preview READY observado corresponde al SHA `1f71d601fa0004118834a9ab682141b459a2b6e0`, no al último commit de la rama. Vercel lo reporta con `target: null`; no se considera Producción. El proyecto está vinculado al repositorio correcto y usa Node 24.x. No se fuerza un nuevo build mientras esté vigente el límite del plan Hobby.
+4. Supabase: la consulta live de historial confirma que la última migración aplicada es `20261025021850`; las migraciones tenant-aware y de endurecimiento fechadas 10/11 de noviembre aún no están aplicadas. La base sigue sin usuarios Auth, organizaciones, membresías, torneos ni filas financieras/estado (todos los conteos consultados dieron cero).
+5. Verificar el nuevo cliente en Preview del SHA exacto antes de cambiar claves únicas y grants de tablas.
+6. Aplicar migraciones en orden validado, con preflight y auditoría posterior. No usar la base live para pruebas destructivas.
+7. Completar pruebas E2E multi-organización y auditoría live verde.
+8. Recién después reanudar el primer acceso, crear la organización inicial, probar invitaciones e integrar PR.
 
 **No mergear PR #190 ni modificar Producción mientras alguno de estos controles siga pendiente.**
