@@ -5,14 +5,13 @@ const PRODUCTION_ORIGIN = "https://argenpadel-piloto.vercel.app";
 const BRANCH_PREVIEW_ORIGIN = "https://argenpadel-piloto-git-fix-stage7-org-93f2bf-briancoceresf-8009.vercel.app";
 
 function isAllowedOrigin(origin: string, configuredSiteOrigin: string): boolean {
-  if (origin === configuredSiteOrigin || origin === PRODUCTION_ORIGIN || origin === BRANCH_PREVIEW_ORIGIN) {
-    return true;
-  }
   try {
     const url = new URL(origin);
-    return url.protocol === "https:"
-      && url.origin === origin
-      && /^argenpadel-piloto-[a-z0-9]+-briancoceresf-8009\.vercel\.app$/.test(url.hostname);
+    if (url.protocol !== "https:" || url.origin !== origin) return false;
+    return origin === configuredSiteOrigin
+      || origin === PRODUCTION_ORIGIN
+      || origin === BRANCH_PREVIEW_ORIGIN
+      || /^argenpadel-piloto-[a-z0-9]+-briancoceresf-8009\.vercel\.app$/.test(url.hostname);
   } catch {
     return false;
   }

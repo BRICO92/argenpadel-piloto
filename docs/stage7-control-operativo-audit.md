@@ -115,3 +115,28 @@ Las migraciones crean algunas vistas `security_invoker=false` que se mantienen d
 8. Recién después reanudar el primer acceso, crear la organización inicial, probar invitaciones e integrar PR.
 
 **No mergear PR #190 ni modificar Producción mientras alguno de estos controles siga pendiente.**
+
+
+## Corte operativo actualizado — 2026-11-11, commit e856d22
+
+Este corte **reemplaza los estados de CI y Preview históricos** descritos en las secciones anteriores. No cambia las restricciones de no migrar/no promover/no habilitar primer acceso.
+
+- PR #190 continúa abierto, en borrador y sin merge. HEAD verificado: `e856d22c91a82cdf9fe1a0d5a31096a3ec7cb5a8`.
+- GitHub Actions ejecución #936: `SUCCESS` sobre ese SHA. Pasaron instalación, TypeScript, ESLint, pruebas unitarias, auditoría estática, build y Playwright E2E.
+- Vercel Preview: `READY` para el mismo SHA. Producción sigue `READY` en `41aff8f60ea38412465e8fe3fd2087ec10bca30d`; no se promovió ningún Preview.
+- `NEXT_PUBLIC_SUPABASE_ENABLED` continúa limitado a Preview de `fix/stage7-org-scope-foundation`; Producción y Development siguen deshabilitados deliberadamente.
+- Security Advisor: 0; Health Advisor: 0; Performance Advisor: 117 avisos `unused_index`.
+- Historial live de migraciones: última aplicada `20261025021850`. Las migraciones tenant-aware y de endurecimiento anónimo siguen pendientes. No se ejecutó ninguna migración nueva.
+- Datos live comprobados: Auth users 0, organizaciones 0, membresías 0, torneos 0 y tablas de estado/finanzas sin filas. No se generó enlace inicial ni se habilitó el primer acceso.
+- Se corrigieron aserciones de pruebas que no contemplaban el orden real de delegación RPC ni los saltos de línea del SQL. Se reforzó el bootstrap SQL para volver a comprobar que exista exactamente una identidad en `auth.users`.
+- La Edge Function de alta de organizaciones ahora conserva cuentas Auth preexistentes si falla el alta del club/membresía, limita CORS a orígenes HTTPS de ArgenPadel y usa el origen validado para el enlace de activación. La Edge Function de bootstrap corrige su respuesta CORS exitosa y admite previews del proyecto. **Estos cambios están en GitHub; todavía no se desplegaron en Supabase.**
+- El workflow se actualiza a `actions/checkout@v7`, `actions/setup-node@v7` y `actions/cache@v6`, todos con runtime Node 24, para retirar las advertencias de acciones antiguas basadas en Node 20. Requiere una última ejecución de CI sobre el nuevo SHA.
+
+### Puertas que siguen cerradas
+
+1. Esperar CI completo y Preview READY del SHA posterior a este corte.
+2. Revisar preflight, orden y reversión de las migraciones; aplicarlas sólo con validación explícita y sin datos legacy que deban asignarse por suposición.
+3. Desplegar las Edge Functions corregidas sólo después de validar sus variables y dependencias.
+4. Ejecutar auditoría RPC/RLS live después de migrar.
+5. Resolver E2E cloud multi-organización sin crear cuentas reales ni saltar confirmación de correo; si hace falta una fixture temporal, solicitar autorización antes.
+6. Recién entonces habilitar primer acceso, integrar PR y promover a Producción.
