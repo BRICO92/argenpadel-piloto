@@ -46,6 +46,22 @@ SELECT json_build_object(
     ) ORDER BY signature) FROM security_definers),
     '[]'::json
   ),
+  'anonymousFunctions',
+  COALESCE(
+    (SELECT json_agg(json_build_object(
+      'signature', p.oid::regprocedure::text,
+      'securityDefiner', p.prosecdef,
+      'volatility', p.provolatile,
+      'returns', pg_get_function_result(p.oid),
+      'functionConfig', p.proconfig,
+      'definition', p.prosrc
+    ) ORDER BY p.proname, p.oid::regprocedure::text)
+    FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.prokind = 'f'
+      AND has_function_privilege('anon', p.oid, 'EXECUTE')
+  ),
   'transactionalRpcs',
   COALESCE(
     (SELECT json_agg(json_build_object(
@@ -195,6 +211,48 @@ export function evaluateSupabaseRpcAudit(snapshot) {
     function: EXPECTED_SIGNATURE,
     errors,
     warnings,
+    findings,
+  };
+}
+
+const ANON_EXECUTE_ALLOWLIST = new Set([
+  "fixture_quality_score(numeric,numeric,numeric,numeric,numeric)",
+  "normalized_player_pair(uuid,uuid)",
+  "padeliq_confidence_multiplier(integer)",
+  "padeliq_expected_score(numeric,numeric)",
+  "padeliq_margin_multiplier(integer,integer)",
+  "padeliq_pair_balance_penalty(numeric,numeric)",
+  "padeliq_upset_multiplier(numeric,numeric)",
+]);
+
+export function evaluatePublicAnonRpcExposure(functions) {
+  const findings = [];
+  const add = (code, message) => findings.push({ severity: "error", code, message });
+  if (!Array.isArray(functions)) {
+    add("ANON_RPC_SNAPSHOT_MISSING", "No se pudo enumerar el inventario de funciones ejecutables por anon.");
+  } else {
+    for (const fn of functions) {
+      const signature = String(fn?.signature ?? "");
+      if (!ANON_EXECUTE_ALLOWLIST.has(signature)) {
+        add("UNREVIEWED_ANON_RPC", "anon conserva EXECUTE sobre una función no incluida en la lista pública segura: " + (signature || "(firma desconocida)") + ".");
+        continue;
+      }
+      if (fn.securityDefiner !== false) add("ANON_RPC_SECURITY_DEFINER", "La función pública segura " + signature + " no debe ser SECURITY DEFINER.");
+      if (fn.volatility !== "i") add("ANON_RPC_NOT_IMMUTABLE", "La función pública " + signature + " debe ser IMMUTABLE y no depender de datos.");
+      if (!configHasExpectedSearchPath(fn.functionConfig)) add("ANON_RPC_SEARCH_PATH_UNSAFE", "La función pública " + signature + " no tiene search_path fijo.");
+      if (/\\b(from|join|insert|update|delete|execute|perform)\\b/i.test(String(fn.definition ?? ""))) {
+        add("ANON_RPC_DATA_ACCESS", "La función pública " + signature + " contiene acceso a datos u operaciones y no puede permanecer abierta a anon.");
+      }
+    }
+  }
+  const errors = findings.length;
+  return {
+    status: errors ? "failed" : "passed",
+    ok: errors === 0,
+    checked: "live-supabase-anonymous-rpcs",
+    functionsChecked: Array.isArray(functions) ? functions.length : 0,
+    errors,
+    warnings: 0,
     findings,
   };
 }
@@ -477,9 +535,11 @@ async function main() {
   const report = evaluateSupabaseRpcAudit(targetSnapshot);
   const exposureReport = evaluateSecurityDefinerExposure(snapshot?.securityDefinerFunctions);
   const transactionalReport = evaluateTransactionalRpcExposure(snapshot?.transactionalRpcs);
-  report.findings.push(...exposureReport.findings, ...transactionalReport.findings);
-  report.errors += exposureReport.errors + transactionalReport.errors;
-  report.warnings += exposureReport.warnings + transactionalReport.warnings;
+  const anonymousRpcReport = evaluatePublicAnonRpcExposure(snapshot?.anonymousFunctions);
+  report.findings.push(...exposureReport.findings, ...transactionalReport.findings, ...anonymousRpcReport.findings);
+  report.errors += exposureReport.errors + transactionalReport.errors + anonymousRpcReport.errors;
+  report.warnings += exposureReport.warnings + transactionalReport.warnings + anonymousRpcReport.warnings;
+  report.anonymousFunctionsChecked = anonymousRpcReport.functionsChecked;
   report.ok = report.errors === 0;
   report.status = report.errors ? "failed" : report.warnings ? "warning" : "passed";
   report.securityDefinerFunctionsChecked = Array.isArray(snapshot?.securityDefinerFunctions)
