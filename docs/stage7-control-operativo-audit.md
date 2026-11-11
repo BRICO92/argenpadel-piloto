@@ -40,6 +40,13 @@ La migración mantiene temporalmente las dos firmas antiguas como adaptadores `S
 
 La auditoría RPC ahora verifica las firmas nuevas, los adaptadores antiguos, el resolvedor, el `search_path`, los permisos y la delegación.
 
+### Otras funciones legacy
+
+- `public.tournament_org_id(uuid)`: SECURITY DEFINER, sólo `service_role`; la migración histórica ya retiró el acceso de `anon`/usuarios. No se encontraron llamadores en otras funciones ni en el código de la aplicación. Se conserva por ahora porque `track_functions = none`: no hay telemetría de llamadas que permita descartar un consumidor externo de `service_role`.
+- `public.apply_padeliq_result(...)`: SECURITY DEFINER y sólo `service_role`; se conserva como contrato interno privilegiado.
+- `public.record_match_point`, `undo_last_match_point`, `lock_match_score` y `generate_tournament_sessions`: wrappers SECURITY INVOKER que delegan en implementaciones protegidas de `private`; se conservan porque son contratos de aplicación, no duplicados peligrosos.
+- `fixture_candidate_penalty` y los helpers de repetición de pareja/oponente consultan datos; pasan a ser sólo `authenticated`/`service_role`. Los siete helpers matemáticos IMMUTABLE permanecen como la única allowlist pública de `anon`.
+
 ### Acceso directo a tablas
 
 No es seguro conservar los contratos globales antiguos de PostgREST después del aislamiento:
