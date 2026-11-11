@@ -90,17 +90,54 @@ Deno.serve(async (req: Request) => {
   // Generate a one-time invite token without using the default email link.
   // The returned URL lands on a page that waits for a human click before
   // verifyOtp, so mail security scanners cannot consume the token on preview.
-  const { data: inviteData, error: inviteError } = await adminClient.auth.admin.generateLink({
+  let activationType: "invite" | "magiclink" = "invite";
+  let inviteResult = await adminClient.auth.admin.generateLink({
     type: "invite",
     email: adminEmail,
     options: { redirectTo: new URL("/auth/activate", siteUrl).toString() },
   });
 
+  if (inviteResult.error?.message?.toLowerCase().includes("already")) {
+    let existingUser: { id: string; email?: string; email_confirmed_at?: string | null } | undefined;
+    for (let page = 1; page <= 100; page += 1) {
+      const { data: usersPage, error: usersError } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
+      if (usersError) {
+        return response({ error: "No se pudo verificar si el correo ya tiene una cuenta." }, 500);
+      }
+      existingUser = usersPage.users.find(user => user.email?.toLowerCase() === adminEmail);
+      if (existingUser || usersPage.users.length < 1000) break;
+    }
+
+    if (!existingUser) {
+      return response({ error: "Ese correo ya está registrado, pero no se pudo recuperar la cuenta. No se creó el club." }, 409);
+    }
+
+    const { data: managedMemberships, error: managedMembershipError } = await adminClient
+      .from("organization_members")
+      .select("id")
+      .eq("user_id", existingUser.id)
+      .in("role", ["club_admin", "superadmin"]);
+
+    if (managedMembershipError) {
+      return response({ error: "No se pudieron comprobar los permisos de la cuenta existente." }, 500);
+    }
+    if (managedMemberships?.length) {
+      return response({ error: "Ese correo ya administra otro club. Usá un correo distinto para mantener separadas las organizaciones." }, 409);
+    }
+
+    activationType = "magiclink";
+    inviteResult = await adminClient.auth.admin.generateLink({
+      type: "magiclink",
+      email: adminEmail,
+      options: { redirectTo: new URL("/auth/activate", siteUrl).toString() },
+    });
+  }
+
+  const inviteData = inviteResult.data;
+  const inviteError = inviteResult.error;
   if (inviteError || !inviteData?.user?.id || !inviteData.properties?.hashed_token) {
     return response({
-      error: inviteError?.message?.includes("already")
-        ? "Ese correo ya tiene una cuenta. La persona debe ingresar con su cuenta existente; no se creó otro usuario."
-        : "No se pudo generar la invitación. Verificá si el correo ya está registrado e intentá nuevamente.",
+      error: "No se pudo generar el enlace de activación. No se creó el club; verificá el estado de la cuenta e intentá nuevamente.",
     }, 409);
   }
 
@@ -135,5 +172,6 @@ Deno.serve(async (req: Request) => {
     invitedEmail: adminEmail,
     activationUrl: activationUrl.toString(),
     delivery: "manual_link",
+    activationType,
   }, 201);
 });
