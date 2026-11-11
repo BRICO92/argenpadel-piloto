@@ -61,10 +61,19 @@ CREATE INDEX app_shared_state_org_updated_idx
   ON public.app_shared_state (organization_id, updated_at DESC);
 CREATE INDEX financial_transactions_organization_date_idx
   ON public.financial_transactions (organization_id, transaction_date DESC);
+CREATE INDEX financial_transactions_org_source_lookup_idx
+  ON public.financial_transactions (organization_id, source_type, source_id)
+  WHERE source_type IS NOT NULL AND source_id IS NOT NULL;
 CREATE INDEX club_financial_config_organization_idx
   ON public.club_financial_config (organization_id);
 CREATE INDEX cash_closings_organization_date_idx
   ON public.cash_closings (organization_id, closing_date DESC);
+
+-- Tenant-scoped composite indexes replace the old single-column access paths.
+-- All current application queries filter financial/cash data by organization.
+DROP INDEX IF EXISTS public.financial_transactions_transaction_date_idx;
+DROP INDEX IF EXISTS public.financial_transactions_source_type_idx;
+DROP INDEX IF EXISTS public.cash_closings_date_idx;
 
 -- Remove global/admin-claim policies. Organization membership is the sole
 -- tenant authorization boundary; user-editable metadata is never consulted.
