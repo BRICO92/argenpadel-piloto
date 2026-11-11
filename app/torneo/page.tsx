@@ -52,6 +52,9 @@ export default function TorneoCentral() {
         let selectedOrganizationId = typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("organizationId")?.trim() || ""
           : "";
+        let selectedOrganizationSlug = typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase() || ""
+          : "";
         let activeTournamentId = requestedTournamentId;
         if (!activeTournamentId && supabase) {
           setSelectionRequired(true);
@@ -71,9 +74,10 @@ export default function TorneoCentral() {
         if (supabase) {
           let registryQuery = supabase
             .from("public_tournament_registry")
-            .select("organization_id,organization_name,id,name,type,category,gender,phase,created_at,courts,config")
+            .select("organization_id,organization_slug,organization_name,id,name,type,category,gender,phase,created_at,courts,config")
             .eq("id", activeTournamentId);
           if (selectedOrganizationId) registryQuery = registryQuery.eq("organization_id", selectedOrganizationId);
+          if (selectedOrganizationSlug) registryQuery = registryQuery.eq("organization_slug", selectedOrganizationSlug);
           const { data: registryRow, error: registryError } = await registryQuery.maybeSingle();
           if (registryError) throw registryError;
           if (!registryRow) return;
@@ -82,6 +86,7 @@ export default function TorneoCentral() {
             config = {
               ...safeConfig,
               organizationId: selectedOrganizationId,
+              organizationSlug: registryRow.organization_slug,
               id: registryRow.id,
               name: registryRow.name,
               tournamentName: safeConfig.tournamentName || registryRow.name,
@@ -129,6 +134,7 @@ export default function TorneoCentral() {
         const tournamentMeta = config || state.tournament ? {
           ...(config ? {
             organizationId: config.organizationId,
+            organizationSlug: config.organizationSlug,
             id: activeTournamentId,
             name: config.tournamentName || config.name || "Torneo ARGENPADEL",
             club: config.clubName,
@@ -257,6 +263,7 @@ export default function TorneoCentral() {
     const tournamentId = String(liveTournament?.id || "");
     if (tournamentId) shareUrl.searchParams.set("tournamentId", tournamentId);
     if (liveTournament?.organizationId) shareUrl.searchParams.set("organizationId", liveTournament.organizationId);
+    if (liveTournament?.organizationSlug) shareUrl.searchParams.set("organizationSlug", liveTournament.organizationSlug);
     const url = shareUrl.toString();
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
