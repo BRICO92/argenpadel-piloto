@@ -59,9 +59,11 @@ SELECT json_build_object(
     ) ORDER BY p.proname)
     FROM pg_proc p
     JOIN pg_namespace n ON n.oid = p.pronamespace
-    WHERE n.nspname = 'public'
+    WHERE (
+        (n.nspname = 'public' AND p.proname IN ('persist_app_shared_state_batch', 'create_tournament_transaction'))
+        OR (n.nspname = 'private' AND p.proname = 'current_legacy_org_id')
+      )
       AND p.prokind = 'f'
-      AND p.proname IN ('persist_app_shared_state_batch', 'create_tournament_transaction')
     ),
     '[]'::json
   )
@@ -201,6 +203,11 @@ const EXPECTED_TRANSACTIONAL_RPCS = [
   "persist_app_shared_state_batch(uuid,jsonb)",
   "create_tournament_transaction(uuid,text,jsonb)",
 ];
+const EXPECTED_LEGACY_TRANSACTIONAL_RPCS = [
+  "persist_app_shared_state_batch(jsonb)",
+  "create_tournament_transaction(text,jsonb)",
+];
+const LEGACY_ORG_RESOLVER = "private.current_legacy_org_id()";
 
 export function evaluateTransactionalRpcExposure(functions) {
   const findings = [];
@@ -215,27 +222,47 @@ export function evaluateTransactionalRpcExposure(functions) {
         add("TRANSACTIONAL_RPC_MISSING", `No se encontró la RPC transaccional esperada ${signature}.`);
         continue;
       }
-      if (fn.securityDefiner !== false) {
-        add("TRANSACTIONAL_RPC_SECURITY_DEFINER", `La RPC ${signature} debe seguir siendo SECURITY INVOKER.`);
-      }
-      if (!configHasExpectedSearchPath(fn.functionConfig)) {
-        add("TRANSACTIONAL_RPC_SEARCH_PATH_UNSAFE", `La RPC ${signature} no tiene search_path fijo public, pg_temp.`);
-      }
-      if (fn.anonCanExecute !== false) {
-        add("TRANSACTIONAL_RPC_ANON_EXECUTE", `El rol anon puede ejecutar ${signature} o no se pudo verificar el permiso.`);
-      }
-      if (fn.authenticatedCanExecute !== true) {
-        add("TRANSACTIONAL_RPC_AUTHENTICATED_EXECUTE", `El rol authenticated no puede ejecutar ${signature} o no se pudo verificar el permiso.`);
-      }
-      if (fn.serviceRoleCanExecute !== false) {
-        add("TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE", `El rol service_role tiene EXECUTE inesperado en ${signature} o no se pudo verificar el permiso.`);
-      }
+      if (fn.securityDefiner !== false) add("TRANSACTIONAL_RPC_SECURITY_DEFINER", `La RPC ${signature} debe seguir siendo SECURITY INVOKER.`);
+      if (!configHasExpectedSearchPath(fn.functionConfig)) add("TRANSACTIONAL_RPC_SEARCH_PATH_UNSAFE", `La RPC ${signature} no tiene search_path fijo public, pg_temp.`);
+      if (fn.anonCanExecute !== false) add("TRANSACTIONAL_RPC_ANON_EXECUTE", `El rol anon puede ejecutar ${signature} o no se pudo verificar el permiso.`);
+      if (fn.authenticatedCanExecute !== true) add("TRANSACTIONAL_RPC_AUTHENTICATED_EXECUTE", `El rol authenticated no puede ejecutar ${signature} o no se pudo verificar el permiso.`);
+      if (fn.serviceRoleCanExecute !== false) add("TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE", `El rol service_role tiene EXECUTE inesperado en ${signature} o no se pudo verificar el permiso.`);
       const definition = String(fn.definition ?? "");
-      if (!/private\.can_manage_org\s*\(\s*p_organization_id\s*\)/i.test(definition)) {
-        add("TRANSACTIONAL_RPC_ORG_MEMBERSHIP_MISSING", `La RPC ${signature} no verifica la membresía de la organización en la base de datos.`);
+      if (!/private\.can_manage_org\s*\(\s*p_organization_id\s*\)/i.test(definition)) add("TRANSACTIONAL_RPC_ORG_MEMBERSHIP_MISSING", `La RPC ${signature} no verifica la membresía de la organización en la base de datos.`);
+      if (!/on conflict\s*\(\s*organization_id\s*,\s*state_key\s*\)/i.test(definition)) add("TRANSACTIONAL_RPC_ORG_COMPOSITE_KEY_MISSING", `La RPC ${signature} no persiste usando la clave compuesta de organización y estado.`);
+    }
+
+    for (const signature of EXPECTED_LEGACY_TRANSACTIONAL_RPCS) {
+      const fn = bySignature.get(signature);
+      if (!fn) {
+        add("LEGACY_RPC_COMPATIBILITY_MISSING", `Falta el adaptador de compatibilidad para ${signature}.`);
+        continue;
       }
-      if (!/on conflict\s*\(\s*organization_id\s*,\s*state_key\s*\)/i.test(definition)) {
-        add("TRANSACTIONAL_RPC_ORG_COMPOSITE_KEY_MISSING", `La RPC ${signature} no persiste usando la clave compuesta de organización y estado.`);
+      if (fn.securityDefiner !== false) add("LEGACY_RPC_COMPATIBILITY_SECURITY_DEFINER", `El adaptador ${signature} no debe ser SECURITY DEFINER.`);
+      if (!configHasExpectedSearchPath(fn.functionConfig)) add("LEGACY_RPC_COMPATIBILITY_SEARCH_PATH", `El adaptador ${signature} no tiene search_path fijo.`);
+      if (fn.anonCanExecute !== false) add("LEGACY_RPC_COMPATIBILITY_ANON_EXECUTE", `anon no debe ejecutar el adaptador ${signature}.`);
+      if (fn.authenticatedCanExecute !== true) add("LEGACY_RPC_COMPATIBILITY_AUTH_EXECUTE", `authenticated debe poder ejecutar el adaptador ${signature}.`);
+      if (fn.serviceRoleCanExecute !== false) add("LEGACY_RPC_COMPATIBILITY_SERVICE_EXECUTE", `service_role no debe ejecutar el adaptador ${signature}.`);
+      const definition = String(fn.definition ?? "");
+      if (!/private\.current_legacy_org_id\s*\(\s*\)/i.test(definition)) add("LEGACY_RPC_COMPATIBILITY_TENANT_RESOLUTION", `El adaptador ${signature} no resuelve una organización autorizada desde la sesión.`);
+      const target = signature.startsWith("persist_app_shared_state_batch")
+        ? /public\.persist_app_shared_state_batch\s*\(\s*private\.current_legacy_org_id\s*\(\s*\)\s*,\s*p_entries\s*\)/i
+        : /public\.create_tournament_transaction\s*\(\s*private\.current_legacy_org_id\s*\(\s*\)\s*,\s*p_tournament_id\s*,\s*p_entries\s*\)/i;
+      if (!target.test(definition)) add("LEGACY_RPC_COMPATIBILITY_DELEGATION", `El adaptador ${signature} no delega en la implementación tenant-aware.`);
+    }
+
+    const resolver = bySignature.get(LEGACY_ORG_RESOLVER);
+    if (!resolver) {
+      add("LEGACY_ORG_RESOLVER_MISSING", "Falta el resolvedor seguro de organización para clientes legacy.");
+    } else {
+      if (resolver.securityDefiner !== false) add("LEGACY_ORG_RESOLVER_SECURITY_DEFINER", "El resolvedor legacy debe ejecutarse como SECURITY INVOKER.");
+      if (!configHasExpectedSearchPath(resolver.functionConfig)) add("LEGACY_ORG_RESOLVER_SEARCH_PATH", "El resolvedor legacy no tiene search_path fijo.");
+      if (resolver.anonCanExecute !== false || resolver.authenticatedCanExecute !== true || resolver.serviceRoleCanExecute !== false) add("LEGACY_ORG_RESOLVER_ACL", "El resolvedor legacy debe ser ejecutable sólo por authenticated.");
+      const definition = String(resolver.definition ?? "");
+      if (!/count\s*\(\s*distinct\s+membership\.organization_id\s*\)/i.test(definition) ||
+          !/private\.can_manage_org\s*\(\s*membership\.organization_id\s*\)/i.test(definition) ||
+          !/v_organization_count\s*<>\s*1/i.test(definition)) {
+        add("LEGACY_ORG_RESOLVER_AMBIGUOUS", "El resolvedor legacy debe exigir exactamente una organización administrable y rechazar contextos ambiguos.");
       }
     }
   }
