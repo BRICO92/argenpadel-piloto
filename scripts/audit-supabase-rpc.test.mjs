@@ -105,16 +105,44 @@ test("clasifica problemas de DNS y timeout", () => {
 });
 
 const healthyTransactionalRpcs = [
-  "persist_app_shared_state_batch(uuid,jsonb)",
-  "create_tournament_transaction(uuid,text,jsonb)",
-].map((signature) => ({
-  signature,
-  securityDefiner: false,
-  functionConfig: ["search_path=public, pg_temp"],
-  definition: "IF NOT private.can_manage_org(p_organization_id) THEN RAISE EXCEPTION; END IF; INSERT INTO app_shared_state (...) ON CONFLICT (organization_id, state_key) DO UPDATE;",
-  anonCanExecute: false,
-  authenticatedCanExecute: true,
-  serviceRoleCanExecute: false,
+  ...[
+    "persist_app_shared_state_batch(uuid,jsonb)",
+    "create_tournament_transaction(uuid,text,jsonb)",
+  ].map((signature) => ({
+    signature,
+    securityDefiner: false,
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "IF NOT private.can_manage_org(p_organization_id) THEN RAISE EXCEPTION; END IF; INSERT INTO app_shared_state (...) ON CONFLICT (organization_id, state_key) DO UPDATE;",
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  })),
+  ...[
+    {
+      signature: "persist_app_shared_state_batch(jsonb)",
+      definition: "PERFORM public.persist_app_shared_state_batch(private.current_legacy_org_id(), p_entries);",
+    },
+    {
+      signature: "create_tournament_transaction(text,jsonb)",
+      definition: "PERFORM public.create_tournament_transaction(private.current_legacy_org_id(), p_tournament_id, p_entries);",
+    },
+  ].map((fn) => ({
+    ...fn,
+    securityDefiner: false,
+    functionConfig: ["search_path=public, pg_temp"],
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  })),
+  {
+    signature: "private.current_legacy_org_id()",
+    securityDefiner: false,
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "SELECT count(DISTINCT membership.organization_id) FROM public.organization_members membership WHERE membership.user_id = auth.uid() AND private.can_manage_org(membership.organization_id); IF v_organization_count <> 1 THEN RAISE EXCEPTION;",
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  },
 }));
 
 test("aprueba RPC transaccionales solo con SECURITY INVOKER y ACL mínimos", () => {
@@ -146,13 +174,38 @@ test("falla si una RPC transaccional pasa a SECURITY DEFINER o pierde search_pat
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SEARCH_PATH_UNSAFE"));
 });
 
-test("falla si falta una RPC transaccional o service_role obtiene EXECUTE", () => {
-  const report = evaluateTransactionalRpcExposure([
-    { ...healthyTransactionalRpcs[0], serviceRoleCanExecute: true },
-  ]);
+test("falla si falta una RPC tenant-aware o service_role obtiene EXECUTE", () => {
+  const report = evaluateTransactionalRpcExposure(
+    healthyTransactionalRpcs.filter((fn) => fn.signature !== "create_tournament_transaction(uuid,text,jsonb)")
+      .map((fn) => fn.signature === "persist_app_shared_state_batch(uuid,jsonb)" ? { ...fn, serviceRoleCanExecute: true } : fn),
+  );
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_MISSING"));
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE"));
+});
+
+test("falla si el adaptador legacy no verifica tenant o deja ejecutar anon", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature === "persist_app_shared_state_batch(jsonb)"
+      ? { ...fn, anonCanExecute: true, definition: "PERFORM public.persist_app_shared_state_batch(p_entries);" }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_RPC_COMPATIBILITY_ANON_EXECUTE"));
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_RPC_COMPATIBILITY_TENANT_RESOLUTION"));
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_RPC_COMPATIBILITY_DELEGATION"));
+});
+
+test("falla si el resolvedor legacy acepta organizaciones ambiguas", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature === "private.current_legacy_org_id()"
+      ? { ...fn, definition: "SELECT organization_id FROM organization_members LIMIT 1;" }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_ORG_RESOLVER_AMBIGUOUS"));
 });
 
 const fixedPath = ["search_path=public, pg_temp"];
