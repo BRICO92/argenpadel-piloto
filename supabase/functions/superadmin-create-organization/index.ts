@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
   const organizationSlug = typeof input.organizationSlug === "string" ? input.organizationSlug.trim().toLowerCase() : "";
   const adminEmail = typeof input.adminEmail === "string" ? input.adminEmail.trim().toLowerCase() : "";
 
-  if (organizationName.length < 2 || organizationName.length > 100) {
+  if (input.resendInvitation !== true && (organizationName.length < 2 || organizationName.length > 100)) {
     return response({ error: "El nombre del club debe tener entre 2 y 100 caracteres." }, 400);
   }
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(organizationSlug) || organizationSlug.length > 80) {
@@ -209,7 +209,7 @@ Deno.serve(async (req: Request) => {
 
   const activationUrl = new URL("/auth/activate", siteUrl);
   activationUrl.searchParams.set("token_hash", inviteData.properties.hashed_token);
-  activationUrl.searchParams.set("type", "invite");
+  activationUrl.searchParams.set("type", activationType);
 
   return response({
     organization: { id: organization.id, name: organization.name, slug: organization.slug },
