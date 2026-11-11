@@ -305,6 +305,7 @@ BEGIN
 END;
 $function$;
 
+GRANT USAGE ON SCHEMA private TO authenticated;
 REVOKE ALL ON FUNCTION private.current_legacy_org_id() FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION private.current_legacy_org_id() TO authenticated;
 
