@@ -13,7 +13,7 @@ test("tenant foundation refuses to guess ownership of legacy rows", () => {
   for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings"]) {
     assert.match(
       preflight,
-      new RegExp(String.raw`EXISTS \(SELECT 1 FROM public\.${table}\)`, "i"),
+      new RegExp(String.raw`EXISTS \\(SELECT 1 FROM public\\.${table}\\)`, "i"),
       `preflight must refuse to proceed when legacy rows exist in ${table}`,
     );
   }
@@ -30,8 +30,8 @@ test("shared state is keyed by organization and state key", () => {
 
 test("financial tables enforce tenant ownership and tournament consistency", () => {
   for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
-    assert.match(sql, new RegExp(String.raw`ALTER TABLE public\.${table}[\s\S]*ADD COLUMN organization_id uuid NOT NULL`, "i"));
-    assert.match(sql, new RegExp(String.raw`${table}_org_manage[\s\S]*private\.can_manage_org\(organization_id\)`, "i"));
+    assert.match(sql, new RegExp(String.raw`ALTER TABLE public\\.${table}[\\s\\S]*ADD COLUMN organization_id uuid NOT NULL`, "i"));
+    assert.match(sql, new RegExp(String.raw`${table}_org_manage[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
   }
   assert.match(sql, /FOREIGN KEY \(tournament_id, organization_id\)[\s\S]*REFERENCES public\.tournaments\(id, organization_id\)/i);
   assert.match(sql, /UNIQUE \(organization_id, singleton_key\)/i);
@@ -59,12 +59,12 @@ test("organization policies remove all historical permissive cross-tenant reads"
   ]) {
     assert.match(
       sql,
-      new RegExp(String.raw`DROP POLICY IF EXISTS ${policy} ON public\.`, "i"),
+      new RegExp(String.raw`DROP POLICY IF EXISTS ${policy} ON public\\.`, "i"),
       `legacy policy ${policy} must be removed before tenant policies are installed`,
     );
   }
   for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
-    assert.match(sql, new RegExp(String.raw`CREATE POLICY ${table}_org_manage[\s\S]*FOR ALL TO authenticated[\s\S]*private\.can_manage_org\(organization_id\)`, "i"));
+    assert.match(sql, new RegExp(String.raw`CREATE POLICY ${table}_org_manage[\\s\\S]*FOR ALL TO authenticated[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
   }
 });
 
@@ -72,6 +72,15 @@ test("organization managers can read their own draft tournaments", () => {
   assert.match(sql, /CREATE POLICY tournaments_org_manage_read[\s\S]*FOR SELECT TO authenticated[\s\S]*private\.can_manage_org\(organization_id\)/i);
 });
 
+test("tournament mutation policies are not executable by anonymous users", () => {
+  for (const policy of ["tournaments_delete_manage", "tournaments_insert_manage", "tournaments_update_manage"]) {
+    assert.match(
+      sql,
+      new RegExp(String.raw`ALTER POLICY ${policy} ON public\\.tournaments TO authenticated`, "i"),
+      `legacy mutation policy ${policy} must be restricted to authenticated users`,
+    );
+  }
+});
 
 test("tenant-scoped indexes replace obsolete global financial lookup indexes", () => {
   assert.match(sql, /financial_transactions_organization_date_idx[\s\S]*organization_id, transaction_date DESC/i);

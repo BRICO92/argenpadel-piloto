@@ -133,6 +133,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON public.financial_transactions,
   public.cash_closings
 TO authenticated;
 
+-- Narrow legacy tournament mutation policies to signed-in users. The
+-- membership predicate remains the tenant boundary; public tournament reads
+-- are intentionally preserved by tournament_public_read.
+ALTER POLICY tournaments_delete_manage ON public.tournaments TO authenticated;
+ALTER POLICY tournaments_insert_manage ON public.tournaments TO authenticated;
+ALTER POLICY tournaments_update_manage ON public.tournaments TO authenticated;
 
 -- Administrators must be able to read DRAFT tournaments in their own tenant.
 -- The existing public policy intentionally exposes only non-DRAFT tournaments.
