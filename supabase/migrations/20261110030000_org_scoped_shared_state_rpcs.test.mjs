@@ -31,8 +31,8 @@ test("legacy RPC signatures remain as authenticated, tenant-resolving compatibil
   assert.match(sql, /count\(DISTINCT membership\.organization_id\)/i);
   assert.match(sql, /v_organization_count <> 1/i);
   assert.match(sql, /private\.can_manage_org\(membership\.organization_id\)/i);
-  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.persist_app_shared_state_batch\(\s*p_entries jsonb\)[\s\S]*?PERFORM public\.persist_app_shared_state_batch\(\s*private\.current_legacy_org_id\(\),\s*p_entries/i);
-  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_tournament_transaction\(\s*p_tournament_id text,\s*p_entries jsonb\)[\s\S]*?PERFORM public\.create_tournament_transaction\(\s*private\.current_legacy_org_id\(\),\s*p_tournament_id,\s*p_entries/i);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.persist_app_shared_state_batch\(\s*p_entries jsonb\s*\)[\s\S]*?PERFORM public\.persist_app_shared_state_batch\(\s*private\.current_legacy_org_id\(\),\s*p_entries/i);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_tournament_transaction\(\s*p_tournament_id text,\s*p_entries jsonb\s*\)[\s\S]*?PERFORM public\.create_tournament_transaction\(\s*private\.current_legacy_org_id\(\),\s*p_tournament_id,\s*p_entries/i);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.persist_app_shared_state_batch\(jsonb\) FROM PUBLIC, anon, service_role/i);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.persist_app_shared_state_batch\(jsonb\) TO authenticated/i);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_tournament_transaction\(text, jsonb\) FROM PUBLIC, anon, service_role/i);
