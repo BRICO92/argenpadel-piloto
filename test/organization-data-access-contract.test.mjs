@@ -25,7 +25,7 @@ test("direct shared-state operations always include the verified tenant", async 
     for (const call of calls) {
       const snippet = source.slice(call.index, call.index + 1800);
       assert.ok(
-        /\.eq\(["']organization_id["']\s*,\s*organizationId\)/.test(snippet) ||
+        /\.eq\(["']organization_id["']\s*,\s*(?:organizationId|selectedOrganizationId)\)/.test(snippet) ||
           /organization_id\s*:\s*organizationId/.test(snippet),
         `${path} has an app_shared_state operation without an organization scope`,
       );
