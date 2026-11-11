@@ -270,8 +270,87 @@ BEGIN
 END;
 $function$;
 
-DROP FUNCTION IF EXISTS public.persist_app_shared_state_batch(jsonb);
-DROP FUNCTION IF EXISTS public.create_tournament_transaction(text, jsonb);
+-- Compatibility bridge for clients deployed before the tenant-aware RPC
+-- contract. It never guesses between organizations: a legacy call is accepted
+-- only when the signed-in user has exactly one organization they can manage.
+CREATE OR REPLACE FUNCTION private.current_legacy_org_id()
+RETURNS uuid
+LANGUAGE plpgsql
+STABLE
+SECURITY INVOKER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_organization_count integer;
+  v_organization_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication is required for legacy compatibility calls'
+      USING ERRCODE = '42501';
+  END IF;
+
+  SELECT count(DISTINCT membership.organization_id),
+         min(membership.organization_id::text)::uuid
+    INTO v_organization_count, v_organization_id
+  FROM public.organization_members AS membership
+  WHERE membership.user_id = auth.uid()
+    AND private.can_manage_org(membership.organization_id);
+
+  IF v_organization_count <> 1 OR v_organization_id IS NULL THEN
+    RAISE EXCEPTION 'Legacy compatibility requires exactly one manageable organization; use the tenant-aware RPC'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN v_organization_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.current_legacy_org_id() FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION private.current_legacy_org_id() TO authenticated;
+
+-- Keep the historical signatures temporarily. They derive the tenant only
+-- from the authenticated database membership and delegate to the canonical,
+-- organization-scoped implementations above.
+CREATE OR REPLACE FUNCTION public.persist_app_shared_state_batch(
+  p_entries jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+SET row_security = on
+AS $function$
+BEGIN
+  PERFORM public.persist_app_shared_state_batch(
+    private.current_legacy_org_id(),
+    p_entries
+  );
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.create_tournament_transaction(
+  p_tournament_id text,
+  p_entries jsonb
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public, pg_temp
+SET row_security = on
+AS $function$
+BEGIN
+  PERFORM public.create_tournament_transaction(
+    private.current_legacy_org_id(),
+    p_tournament_id,
+    p_entries
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.persist_app_shared_state_batch(jsonb) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.persist_app_shared_state_batch(jsonb) TO authenticated;
+REVOKE ALL ON FUNCTION public.create_tournament_transaction(text, jsonb) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.create_tournament_transaction(text, jsonb) TO authenticated;
 
 REVOKE ALL ON FUNCTION public.persist_app_shared_state_batch(uuid, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.persist_app_shared_state_batch(uuid, jsonb) TO authenticated;
