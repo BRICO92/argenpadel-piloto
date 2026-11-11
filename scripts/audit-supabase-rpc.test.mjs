@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
+import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, evaluatePublicAnonRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
 
 const healthySnapshot = {
   functionFound: true,
