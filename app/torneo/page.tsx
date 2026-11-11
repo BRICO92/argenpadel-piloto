@@ -263,7 +263,9 @@ export default function TorneoCentral() {
     const tournamentId = String(liveTournament?.id || "");
     if (tournamentId) shareUrl.searchParams.set("tournamentId", tournamentId);
     if (liveTournament?.organizationId) shareUrl.searchParams.set("organizationId", liveTournament.organizationId);
-    if (liveTournament?.organizationSlug) shareUrl.searchParams.set("organizationSlug", liveTournament.organizationSlug);
+    if (typeof liveTournament?.organizationSlug === "string" && liveTournament.organizationSlug) {
+      shareUrl.searchParams.set("organizationSlug", liveTournament.organizationSlug);
+    }
     const url = shareUrl.toString();
     try {
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
