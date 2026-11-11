@@ -78,11 +78,12 @@ Deno.serve(async (req: Request) => {
     return response({ error: "Ingresá un correo electrónico válido para el administrador del club." }, 400);
   }
 
-  const { data: existingOrg } = await adminClient
+  const { data: existingOrg, error: existingOrgError } = await adminClient
     .from("organizations")
     .select("id,name,slug")
     .eq("slug", organizationSlug)
     .maybeSingle();
+  if (existingOrgError) return response({ error: "No se pudo comprobar el identificador del club." }, 500);
   if (input.resendInvitation === true) {
     if (!existingOrg) return response({ error: "No existe un club con ese identificador." }, 404);
 
@@ -109,7 +110,6 @@ Deno.serve(async (req: Request) => {
     const { data: resendData, error: resendError } = await adminClient.auth.admin.generateLink({
       type: "magiclink",
       email: adminEmail,
-      options: { redirectTo: new URL("/auth/activate", siteUrl).toString() },
     });
     if (resendError || !resendData?.properties?.hashed_token) {
       return response({ error: "No se pudo regenerar el enlace. Verificá el estado de la cuenta." }, 409);
@@ -138,7 +138,6 @@ Deno.serve(async (req: Request) => {
   let inviteResult = await adminClient.auth.admin.generateLink({
     type: "invite",
     email: adminEmail,
-    options: { redirectTo: new URL("/auth/activate", siteUrl).toString() },
   });
 
   if (inviteResult.error?.message?.toLowerCase().includes("already")) {
@@ -173,7 +172,6 @@ Deno.serve(async (req: Request) => {
     inviteResult = await adminClient.auth.admin.generateLink({
       type: "magiclink",
       email: adminEmail,
-      options: { redirectTo: new URL("/auth/activate", siteUrl).toString() },
     });
   }
 
