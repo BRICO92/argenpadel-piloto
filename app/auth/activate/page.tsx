@@ -7,6 +7,7 @@ import { supabase } from "../../../lib/supabase";
 export default function ActivateInvitationPage() {
   const router = useRouter();
   const [tokenHash, setTokenHash] = useState("");
+  const [activationType, setActivationType] = useState<"invite" | "magiclink">("invite");
   const [message, setMessage] = useState("Preparando la activación segura…");
   const [ready, setReady] = useState(false);
   const [activating, setActivating] = useState(false);
@@ -19,11 +20,12 @@ export default function ActivateInvitationPage() {
       setMessage("La autenticación todavía no está habilitada en este entorno.");
       return;
     }
-    if (!token || type !== "invite") {
+    if (!token || (type !== "invite" && type !== "magiclink")) {
       setMessage("El enlace de invitación está incompleto o no corresponde a una invitación.");
       return;
     }
     setTokenHash(token);
+    setActivationType(type);
     setReady(true);
     setMessage("Tu invitación está lista. Activá la cuenta para confirmar el correo y continuar.");
   }, []);
@@ -33,11 +35,11 @@ export default function ActivateInvitationPage() {
     setActivating(true);
     setMessage("Validando tu invitación…");
     try {
-      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "invite" });
+      const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: activationType });
       if (error) throw error;
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError || !data.user) throw userError ?? new Error("No se pudo validar la sesión.");
-      router.replace("/admin/update-password");
+      router.replace(activationType === "invite" ? "/admin/update-password" : "/admin/operacion-pro");
       router.refresh();
     } catch {
       setReady(false);
