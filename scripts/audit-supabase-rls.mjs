@@ -281,6 +281,7 @@ export function evaluateSupabaseRlsAudit(snapshot) {
   const deniedDefaultPrivileges = {
     r: new Set(["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"]),
     S: new Set(["SELECT", "USAGE", "UPDATE"]),
+    f: new Set(["EXECUTE"]),
   };
   for (const entry of defaultPrivileges) {
     const grantee = String(entry?.grantee ?? "").toUpperCase();
