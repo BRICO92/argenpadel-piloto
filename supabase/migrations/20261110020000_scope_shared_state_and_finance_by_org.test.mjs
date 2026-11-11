@@ -71,3 +71,13 @@ test("organization policies remove all historical permissive cross-tenant reads"
 test("organization managers can read their own draft tournaments", () => {
   assert.match(sql, /CREATE POLICY tournaments_org_manage_read[\s\S]*FOR SELECT TO authenticated[\s\S]*private\.can_manage_org\(organization_id\)/i);
 });
+
+
+test("tenant-scoped indexes replace obsolete global financial lookup indexes", () => {
+  assert.match(sql, /financial_transactions_organization_date_idx[\\s\\S]*organization_id, transaction_date DESC/i);
+  assert.match(sql, /financial_transactions_org_source_lookup_idx[\\s\\S]*organization_id, source_type, source_id/i);
+  assert.match(sql, /cash_closings_organization_date_idx[\\s\\S]*organization_id, closing_date DESC/i);
+  assert.match(sql, /DROP INDEX IF EXISTS public\\.financial_transactions_transaction_date_idx/i);
+  assert.match(sql, /DROP INDEX IF EXISTS public\\.financial_transactions_source_type_idx/i);
+  assert.match(sql, /DROP INDEX IF EXISTS public\\.cash_closings_date_idx/i);
+});
