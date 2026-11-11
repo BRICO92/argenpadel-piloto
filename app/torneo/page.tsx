@@ -52,7 +52,7 @@ export default function TorneoCentral() {
         let selectedOrganizationId = typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("organizationId")?.trim() || ""
           : "";
-        let selectedOrganizationSlug = typeof window !== "undefined"
+        const selectedOrganizationSlug = typeof window !== "undefined"
           ? new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase() || ""
           : "";
         let activeTournamentId = requestedTournamentId;
