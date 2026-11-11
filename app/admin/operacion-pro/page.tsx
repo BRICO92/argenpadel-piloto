@@ -61,7 +61,7 @@ export default function OperacionPro(){
  const free=slots.length-reserved;
  const occupancy=slots.length?Math.round(reserved/slots.length*100):0;
  return <main className={styles.page}>
-  <header><Link href="/nuevo-torneo">← Administración</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/admin/canchas">Agenda de canchas →</Link></header>
+  <header><Link href="/nuevo-torneo">← Administración</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><nav style={{display:"flex",gap:12,alignItems:"center"}}><Link href="/admin/organizaciones">Alta de clubes</Link><Link href="/admin/canchas">Agenda de canchas →</Link></nav></header>
   <section className={styles.hero}><div className={styles.eyebrow}>PLAN PRO · OPERACIÓN</div><h1>El club, <em>de un vistazo.</em></h1><p>Una mesa central para ver reservas, actividades, partidos abiertos, torneos y los números que importan.</p></section>
   {loadError&&<p role="alert" className={styles.panel}>{loadError}</p>}
   <section className={styles.kpis}><div><CircleDot/><span>OCUPACIÓN</span><strong>{occupancy}%</strong><small>agenda cargada</small></div><div><CalendarDays/><span>RESERVAS HOY</span><strong>{reserved}</strong><small>{free} turnos libres</small></div><div><Users/><span>JUGADORES ACTIVOS</span><strong>{activePlayers}</strong><small>perfiles registrados</small></div><div><BarChart3/><span>INGRESOS</span><strong>{monthIncome?"$"+Math.round(monthIncome).toLocaleString("es-AR"):"$0"}</strong><small>mes actual · ver balance →</small></div></section>
