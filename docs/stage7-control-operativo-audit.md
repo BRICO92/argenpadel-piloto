@@ -85,7 +85,7 @@ No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores
 
 - Security Advisor: 0 lints.
 - La auditoría propia todavía detecta grants directos de `anon` (escritura, MAINTAIN, lecturas privadas, secuencias y privilegios por defecto) y RPC transaccionales aún no migradas.
-- La revisión live encontró `MAINTAIN` anónimo efectivo sobre 64 relaciones, además de `MAINTAIN` por defecto en tablas futuras y `UPDATE` por defecto en secuencias. La migración de acceso anónimo revoca escrituras y `MAINTAIN` en las relaciones públicas, elimina SELECT anónimo de tablas administrativas/financieras y deja sólo INSERT en las métricas. En las secuencias de métricas conserva únicamente USAGE; también endurece los privilegios por defecto para tablas y secuencias futuras.
+- La revisión live encontró `MAINTAIN` anónimo efectivo sobre 64 relaciones, además de defaults anónimos para `postgres` y para el rol administrado `supabase_admin`. La migración revoca los defaults editables por `postgres`, las escrituras y `MAINTAIN` en relaciones públicas, SELECT anónimo de tablas administrativas/financieras y deja sólo INSERT en métricas. En las secuencias de métricas conserva únicamente USAGE. El rol `supabase_admin` tiene defaults de plataforma en `public`; el usuario `postgres` no es miembro de ese rol y no puede modificarlos. Se registran como advertencia administrada, no como cambio que debamos intentar forzar.
 - Base sin usuarios Auth, organizaciones de aplicación, membresías, torneos ni filas de estado/finanzas.
 - Las migraciones de aislamiento, RPC, vistas públicas y permisos anónimos siguen sin aplicarse.
 - No hay backfill pendiente con datos: el preflight aborta si aparecen filas legacy sin propietario verificable.
