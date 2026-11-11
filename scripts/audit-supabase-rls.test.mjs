@@ -8,7 +8,7 @@ const table = (overrides = {}) => ({
   rlsEnabled: true,
   forceRls: false,
   privileges: {
-    anon: { select: false, insert: false, update: false, delete: false },
+    anon: { select: false, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false },
     authenticated: { select: true, insert: true, update: true, delete: true },
   },
   policyCount: 1,
@@ -217,4 +217,50 @@ test("rechaza una política tenant que amplía el acceso mediante OR", () => {
   });
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED"));
+});
+
+
+test("falla si anon conserva permisos directos de escritura en tablas operativas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "tournaments",
+      privileges: {
+        anon: { select: true, insert: true, update: true, delete: true, truncate: false, references: false, trigger: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.equal(
+    report.findings.filter((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE").length,
+    3,
+  );
+});
+
+test("permite únicamente INSERT anónimo en las tablas públicas de métricas de anuncios", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "banner_clicks",
+      privileges: {
+        anon: { select: true, insert: true, update: false, delete: false, truncate: false, references: false, trigger: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE"), false);
+});
+
+test("rechaza UPDATE anónimo incluso en las tablas públicas de métricas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "banner_impressions",
+      privileges: {
+        anon: { select: true, insert: true, update: true, delete: false, truncate: false, references: false, trigger: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE"));
 });
