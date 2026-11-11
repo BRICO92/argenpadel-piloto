@@ -271,6 +271,7 @@ test("audita grants de escritura en vistas sin tratarlas como tablas con RLS des
     tables: [table({
       table: "public_player_ranking",
       relationKind: "v",
+      securityInvoker: true,
       rlsEnabled: false,
       privileges: {
         anon: { select: true, insert: true, update: false, delete: false, truncate: false, references: false, trigger: false },
