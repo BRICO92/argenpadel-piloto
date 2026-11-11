@@ -36,6 +36,14 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
+  -- The Edge Function checks this before issuing the link; repeat it in
+  -- the database transaction so a second Auth identity cannot slip between
+  -- link generation and the one-time organization bootstrap.
+  IF (SELECT count(*) FROM auth.users) <> 1 THEN
+    RAISE EXCEPTION 'Initial superadmin bootstrap requires exactly one Auth user'
+      USING ERRCODE = '42501';
+  END IF;
+
   IF EXISTS (SELECT 1 FROM public.organization_members)
      OR EXISTS (SELECT 1 FROM public.organizations) THEN
     RAISE EXCEPTION 'Initial superadmin bootstrap is available only on a pristine organization database'

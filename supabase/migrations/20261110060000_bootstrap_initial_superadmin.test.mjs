@@ -19,6 +19,7 @@ test("bootstrap is one-time and safe under concurrent requests", () => {
   assert.match(sql, /pg_advisory_xact_lock/i);
   assert.match(sql, /EXISTS \(SELECT 1 FROM public\.organization_members\)/i);
   assert.match(sql, /EXISTS \(SELECT 1 FROM public\.organizations\)/i);
+  assert.match(sql, /SELECT count\(\*\) FROM auth\.users\) <> 1/i);
   assert.match(sql, /INSERT INTO public\.organizations[\s\S]*INSERT INTO public\.organization_members/i);
   assert.match(sql, /'superadmin'::public\.app_role/i);
 });
