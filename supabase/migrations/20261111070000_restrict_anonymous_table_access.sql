@@ -32,7 +32,6 @@ REVOKE SELECT ON TABLE
   public.americano_configs,
   public.banner_clicks,
   public.banner_impressions,
-  public.comment_votes,
   public.competition_notifications,
   public.fixture_generations,
   public.fixture_violations,
