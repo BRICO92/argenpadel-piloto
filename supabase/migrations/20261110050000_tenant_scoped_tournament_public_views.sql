@@ -27,6 +27,7 @@ CREATE VIEW public.public_tournament_registry
 WITH (security_invoker = false) AS
 SELECT
   registry.organization_id,
+  organization.slug AS organization_slug,
   organization.name AS organization_name,
   tournament.value ->> 'id' AS id,
   COALESCE(NULLIF(tournament.value ->> 'name', ''), 'Torneo') AS name,
@@ -72,6 +73,7 @@ CREATE VIEW public.public_tournament_state
 WITH (security_invoker = false) AS
 SELECT
   shared.organization_id,
+  organization.slug AS organization_slug,
   organization.name AS organization_name,
   substring(shared.state_key FROM length('pilot_tournament_state_') + 1) AS tournament_id,
   COALESCE(shared.data ->> 'phase', '') AS phase,
