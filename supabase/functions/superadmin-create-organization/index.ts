@@ -234,7 +234,7 @@ Deno.serve(async (req: Request) => {
 
   if (memberError) {
     await adminClient.from("organizations").delete().eq("id", organization.id);
-    await adminClient.auth.admin.deleteUser(userId);
+    if (createdAuthUser) await adminClient.auth.admin.deleteUser(userId);
     return response({ error: "No se pudo asignar el administrador. Se revirtió el alta del club." }, 500);
   }
 
