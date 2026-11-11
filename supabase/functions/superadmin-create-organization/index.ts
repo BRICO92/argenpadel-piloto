@@ -7,12 +7,13 @@ const corsHeaders = {
   "Vary": "Origin",
 };
 
-function response(body: Record<string, unknown>, status: number, origin: string | null, allowedOrigin: string) {
+function response(body: Record<string, unknown>, status: number, origin: string | null, allowedOrigins: string[]) {
+  const responseOrigin = origin && allowedOrigins.includes(origin) ? origin : allowedOrigins[0];
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       ...corsHeaders,
-      "Access-Control-Allow-Origin": origin === allowedOrigin ? allowedOrigin : allowedOrigin,
+      "Access-Control-Allow-Origin": responseOrigin,
       "Content-Type": "application/json",
     },
   });
@@ -29,20 +30,24 @@ Deno.serve(async (req: Request) => {
   }
 
   const origin = req.headers.get("Origin");
-  const allowedOrigin = new URL(siteUrl).origin;
+  const allowedOrigins = [
+    new URL(siteUrl).origin,
+    ...(Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map(value => value.trim()).filter(Boolean),
+  ];
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: { ...corsHeaders, "Access-Control-Allow-Origin": allowedOrigin } });
+    if (origin && !allowedOrigins.includes(origin)) return new Response("forbidden", { status: 403 });
+    return new Response("ok", { headers: { ...corsHeaders, "Access-Control-Allow-Origin": origin || allowedOrigins[0] } });
   }
   if (req.method !== "POST") {
-    return response({ error: "Método no permitido." }, 405, origin, allowedOrigin);
+    return response({ error: "Método no permitido." }, 405, origin, allowedOriginss);
   }
-  if (origin && origin !== allowedOrigin) {
-    return response({ error: "Origen no autorizado." }, 403, origin, allowedOrigin);
+  if (origin && !allowedOrigins.includes(origin)) {
+    return response({ error: "Origen no autorizado." }, 403, origin, allowedOriginss);
   }
 
   const authorization = req.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
-    return response({ error: "Se requiere una sesión autenticada." }, 401, origin, allowedOrigin);
+    return response({ error: "Se requiere una sesión autenticada." }, 401, origin, allowedOrigins);
   }
 
   const callerClient = createClient(supabaseUrl, anonKey, {
@@ -55,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: callerData, error: callerError } = await callerClient.auth.getUser();
   if (callerError || !callerData.user || !callerData.user.email_confirmed_at) {
-    return response({ error: "La sesión debe pertenecer a una cuenta con correo verificado." }, 401, origin, allowedOrigin);
+    return response({ error: "La sesión debe pertenecer a una cuenta con correo verificado." }, 401, origin, allowedOrigins);
   }
 
   const { data: superadminMembership, error: membershipError } = await adminClient
@@ -67,14 +72,14 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   if (membershipError || !superadminMembership) {
-    return response({ error: "Sólo el superadministrador de la plataforma puede crear organizaciones." }, 403, origin, allowedOrigin);
+    return response({ error: "Sólo el superadministrador de la plataforma puede crear organizaciones." }, 403, origin, allowedOrigins);
   }
 
   let input: { organizationName?: unknown; organizationSlug?: unknown; adminEmail?: unknown };
   try {
     input = await req.json();
   } catch {
-    return response({ error: "El cuerpo de la solicitud no es válido." }, 400, origin, allowedOrigin);
+    return response({ error: "El cuerpo de la solicitud no es válido." }, 400, origin, allowedOrigins);
   }
 
   const organizationName = typeof input.organizationName === "string" ? input.organizationName.trim() : "";
@@ -82,13 +87,13 @@ Deno.serve(async (req: Request) => {
   const adminEmail = typeof input.adminEmail === "string" ? input.adminEmail.trim().toLowerCase() : "";
 
   if (organizationName.length < 2 || organizationName.length > 100) {
-    return response({ error: "El nombre del club debe tener entre 2 y 100 caracteres." }, 400, origin, allowedOrigin);
+    return response({ error: "El nombre del club debe tener entre 2 y 100 caracteres." }, 400, origin, allowedOrigins);
   }
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(organizationSlug) || organizationSlug.length > 80) {
-    return response({ error: "El identificador debe usar letras minúsculas, números y guiones." }, 400, origin, allowedOrigin);
+    return response({ error: "El identificador debe usar letras minúsculas, números y guiones." }, 400, origin, allowedOrigins);
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
-    return response({ error: "Ingresá un correo electrónico válido para el administrador del club." }, 400, origin, allowedOrigin);
+    return response({ error: "Ingresá un correo electrónico válido para el administrador del club." }, 400, origin, allowedOrigins);
   }
 
   const { data: existingOrg } = await adminClient
@@ -97,7 +102,7 @@ Deno.serve(async (req: Request) => {
     .eq("slug", organizationSlug)
     .maybeSingle();
   if (existingOrg) {
-    return response({ error: "Ya existe un club con ese identificador." }, 409, origin, allowedOrigin);
+    return response({ error: "Ya existe un club con ese identificador." }, 409, origin, allowedOrigins);
   }
 
   // Generate a one-time invite token without using the default email link.
@@ -114,7 +119,7 @@ Deno.serve(async (req: Request) => {
       error: inviteError?.message?.includes("already")
         ? "Ese correo ya tiene una cuenta. La persona debe ingresar con su cuenta existente; no se creó otro usuario."
         : "No se pudo generar la invitación. Verificá si el correo ya está registrado e intentá nuevamente.",
-    }, 409, origin, allowedOrigin);
+    }, 409, origin, allowedOrigins);
   }
 
   const userId = inviteData.user.id;
@@ -126,7 +131,7 @@ Deno.serve(async (req: Request) => {
 
   if (organizationError || !organization) {
     await adminClient.auth.admin.deleteUser(userId);
-    return response({ error: "No se pudo crear el club. No quedó activa la invitación." }, 500, origin, allowedOrigin);
+    return response({ error: "No se pudo crear el club. No quedó activa la invitación." }, 500, origin, allowedOrigins);
   }
 
   const { error: memberError } = await adminClient
@@ -136,7 +141,7 @@ Deno.serve(async (req: Request) => {
   if (memberError) {
     await adminClient.from("organizations").delete().eq("id", organization.id);
     await adminClient.auth.admin.deleteUser(userId);
-    return response({ error: "No se pudo asignar el administrador. Se revirtió el alta del club." }, 500, origin, allowedOrigin);
+    return response({ error: "No se pudo asignar el administrador. Se revirtió el alta del club." }, 500, origin, allowedOrigins);
   }
 
   const activationUrl = new URL("/auth/activate", siteUrl);
@@ -148,5 +153,5 @@ Deno.serve(async (req: Request) => {
     invitedEmail: adminEmail,
     activationUrl: activationUrl.toString(),
     delivery: "manual_link",
-  }, 201, origin, allowedOrigin);
+  }, 201, origin, allowedOrigins);
 });
