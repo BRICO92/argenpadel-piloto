@@ -25,7 +25,16 @@ test("tournament creation inserts the canonical tournament row in the same trans
   assert.match(sql, /p_tournament_id text[\s\S]*valid UUID tournament ID/i);
 });
 
-test("legacy global RPC signatures are removed", () => {
-  assert.match(sql, /DROP FUNCTION IF EXISTS public\.persist_app_shared_state_batch\(jsonb\)/i);
-  assert.match(sql, /DROP FUNCTION IF EXISTS public\.create_tournament_transaction\(text, jsonb\)/i);
+test("legacy RPC signatures remain as authenticated, tenant-resolving compatibility bridges", () => {
+  assert.match(sql, /CREATE OR REPLACE FUNCTION private\.current_legacy_org_id\(\)/i);
+  assert.match(sql, /SECURITY INVOKER[\s\S]*?current_legacy_org_id/i);
+  assert.match(sql, /count\(DISTINCT membership\.organization_id\)/i);
+  assert.match(sql, /v_organization_count <> 1/i);
+  assert.match(sql, /private\.can_manage_org\(membership\.organization_id\)/i);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.persist_app_shared_state_batch\(\s*p_entries jsonb\)[\s\S]*?private\.current_legacy_org_id\(\)[\s\S]*?public\.persist_app_shared_state_batch\(/i);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_tournament_transaction\(\s*p_tournament_id text,\s*p_entries jsonb\)[\s\S]*?private\.current_legacy_org_id\(\)[\s\S]*?public\.create_tournament_transaction\(/i);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.persist_app_shared_state_batch\(jsonb\) FROM PUBLIC, anon, service_role/i);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.persist_app_shared_state_batch\(jsonb\) TO authenticated/i);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_tournament_transaction\(text, jsonb\) FROM PUBLIC, anon, service_role/i);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.create_tournament_transaction\(text, jsonb\) TO authenticated/i);
 });
