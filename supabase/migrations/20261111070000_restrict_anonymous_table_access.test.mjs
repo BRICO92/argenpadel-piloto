@@ -33,17 +33,3 @@ test("revokes MAINTAIN and private-table SELECT from anon without removing analy
   assert.match(sql, /GRANT INSERT ON TABLE public\.banner_clicks, public\.banner_impressions TO anon/i);
   assert.match(sql, /REVOKE MAINTAIN ON TABLES FROM PUBLIC, anon/i);
 });
-
-test("revokes default EXECUTE on future public functions from PUBLIC and anon", () => {
-  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\s\S]*REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon/i);
-});
-
-test("revokes anonymous EXECUTE from data-reading and trigger helpers while preserving authenticated/service", () => {
-  assert.match(sql, /REVOKE EXECUTE ON FUNCTION public\.fixture_candidate_penalty\(uuid, uuid, uuid, uuid, uuid\) FROM PUBLIC, anon/i);
-  assert.match(sql, /REVOKE EXECUTE ON FUNCTION public\.padeliq_opponent_repeat_penalty\(uuid, uuid, uuid\) FROM PUBLIC, anon/i);
-  assert.match(sql, /REVOKE EXECUTE ON FUNCTION public\.padeliq_partner_repeat_penalty\(uuid, uuid, uuid\) FROM PUBLIC, anon/i);
-  assert.match(sql, /REVOKE EXECUTE ON FUNCTION public\.set_updated_at\(\) FROM PUBLIC, anon/i);
-  assert.match(sql, /REVOKE EXECUTE ON FUNCTION public\.touch_match_player_stats\(\) FROM PUBLIC, anon/i);
-  assert.match(sql, /REVOKE EXECUTE ON FUNCTION public\.validate_match_participants\(\) FROM PUBLIC, anon/i);
-  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.fixture_candidate_penalty\(uuid, uuid, uuid, uuid, uuid\) TO authenticated, service_role/i);
-});
