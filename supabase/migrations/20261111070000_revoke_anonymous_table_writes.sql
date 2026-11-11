@@ -28,3 +28,15 @@ GRANT INSERT ON TABLE public.banner_clicks, public.banner_impressions TO anon;
 -- anonymous write privileges. Authenticated grants are intentionally untouched.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon;
+
+-- Sequences are a separate privilege surface from tables. Anonymous analytics
+-- inserts need USAGE on their two serial sequences, but no sequence reads or
+-- setval/UPDATE capability. Audit-log identifiers are never public.
+REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon;
+GRANT USAGE ON SEQUENCE
+  public.banner_clicks_id_seq,
+  public.banner_impressions_id_seq
+TO anon;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE ALL ON SEQUENCES FROM PUBLIC, anon;
