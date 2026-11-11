@@ -1,3 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const sql = await readFile(
+  new URL("./20261111080000_restrict_anonymous_rpc_execution.sql", import.meta.url),
+  "utf8",
+);
+
 test("revokes default EXECUTE on future public functions from PUBLIC and anon", () => {
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\s\S]*REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon/i);
 });
