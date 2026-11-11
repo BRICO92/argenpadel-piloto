@@ -390,3 +390,16 @@ test("acepta vistas públicas configuradas con security_invoker", () => {
   assert.equal(report.ok, true);
   assert.equal(report.findings.some((item) => item.code === "PUBLIC_VIEW_SECURITY_DEFINER"), false);
 });
+
+test("clasifica defaults del rol administrado por Supabase como advertencia no editable por postgres", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [],
+    sequences: [],
+    defaultPrivileges: [
+      { owner: "supabase_admin", objectType: "r", grantee: "anon", privilege: "MAINTAIN" },
+    ],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "warning");
+  assert.ok(report.findings.some((item) => item.code === "PLATFORM_MANAGED_DEFAULT_PRIVILEGE"));
+});
