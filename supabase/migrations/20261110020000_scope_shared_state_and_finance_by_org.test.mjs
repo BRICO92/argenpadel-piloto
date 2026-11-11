@@ -8,9 +8,16 @@ const sql = readFileSync(
 );
 
 test("tenant foundation refuses to guess ownership of legacy rows", () => {
+  const preflight = sql.match(/DO \$preflight\$([\s\S]*?)\$preflight\$;/i)?.[1];
+  assert.ok(preflight, "migration must include an explicit legacy-data preflight");
   for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings"]) {
-    assert.match(sql, new RegExp(`EXISTS \\(SELECT 1 FROM public\\.${table}\\)`, "i"));
+    assert.match(
+      preflight,
+      new RegExp(`EXISTS \\(SELECT 1 FROM public\\.${table}\\)`, "i"),
+      `preflight must refuse to proceed when legacy rows exist in ${table}`,
+    );
   }
+  assert.match(preflight, /RAISE EXCEPTION/i);
   assert.match(sql, /explicit, audited backfill/i);
 });
 
@@ -60,7 +67,6 @@ test("organization policies remove all historical permissive cross-tenant reads"
     assert.match(sql, new RegExp(`CREATE POLICY ${table}_org_manage[\\s\\S]*FOR ALL TO authenticated[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
   }
 });
-
 
 test("organization managers can read their own draft tournaments", () => {
   assert.match(sql, /CREATE POLICY tournaments_org_manage_read[\s\S]*FOR SELECT TO authenticated[\s\S]*private\.can_manage_org\(organization_id\)/i);
