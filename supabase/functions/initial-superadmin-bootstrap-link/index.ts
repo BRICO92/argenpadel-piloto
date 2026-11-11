@@ -32,6 +32,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return response({ error: "Método no permitido." }, 405);
 
+  const requestOrigin = req.headers.get("Origin") || "";
+  if (!ALLOWED_ORIGINS.has(requestOrigin)) {
+    return response({ error: "Origen no autorizado." }, 403);
+  }
+
   const expectedToken = Deno.env.get("INITIAL_SUPERADMIN_SETUP_TOKEN") || "";
   const suppliedToken = req.headers.get("x-bootstrap-token") || "";
   if (expectedToken.length < 32 || !safeEqual(suppliedToken, expectedToken)) {
@@ -75,10 +80,7 @@ Deno.serve(async (req: Request) => {
     return response({ error: "No se pudo generar el enlace de activación inicial. Intentá nuevamente." }, 409);
   }
 
-  const requestOrigin = req.headers.get("Origin") || "";
-  const siteUrl = ALLOWED_ORIGINS.has(requestOrigin)
-    ? requestOrigin
-    : "https://argenpadel-piloto.vercel.app";
+  const siteUrl = requestOrigin;
   const activationUrl = new URL("/auth/activate", siteUrl);
   activationUrl.searchParams.set("token_hash", data.properties.hashed_token);
   activationUrl.searchParams.set("type", activationType);
