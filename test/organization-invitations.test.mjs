@@ -12,6 +12,9 @@ test("organization provisioning is restricted to a verified platform superadmin"
   assert.match(edge, /email_confirmed_at/);
   assert.match(edge, /\.eq\("role",\s*"superadmin"\)/);
   assert.match(edge, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(edge, /Access-Control-Allow-Origin\": origin/);
+  assert.doesNotMatch(edge, /Access-Control-Allow-Origin\": \"\\*\"/);
+  assert.match(edge, /isAllowedOrigin\(requestOrigin, configuredSiteOrigin\)/);
   assert.doesNotMatch(page, /SUPABASE_SERVICE_ROLE_KEY/);
 });
 
@@ -51,4 +54,11 @@ test("superadmin UI creates a club and prepares an email draft without exposing 
   assert.match(page, /activationUrl/);
   assert.doesNotMatch(page, /service_role|SUPABASE_SERVICE_ROLE_KEY/i);
   assert.match(operation, /href="\/admin\/organizaciones"/);
+});
+
+
+test("failed provisioning never deletes an existing Auth account", () => {
+  assert.match(edge, /const createdAuthUser = activationType === "invite"/);
+  assert.equal((edge.match(/if \(createdAuthUser\) await adminClient\.auth\.admin\.deleteUser\(userId\)/g) || []).length, 2);
+  assert.doesNotMatch(edge, /(?<!if \(createdAuthUser\) )await adminClient\.auth\.admin\.deleteUser\(userId\)/);
 });

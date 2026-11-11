@@ -1,31 +1,63 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 
-const corsHeaders = {
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Origin": "*",
-};
+const PRODUCTION_ORIGIN = "https://argenpadel-piloto.vercel.app";
+const BRANCH_PREVIEW_ORIGIN = "https://argenpadel-piloto-git-fix-stage7-org-93f2bf-briancoceresf-8009.vercel.app";
 
-function response(body: Record<string, unknown>, status: number) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
+function isAllowedOrigin(origin: string, configuredSiteOrigin: string): boolean {
+  if (origin === configuredSiteOrigin || origin === PRODUCTION_ORIGIN || origin === BRANCH_PREVIEW_ORIGIN) {
+    return true;
+  }
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:"
+      && url.origin === origin
+      && /^argenpadel-piloto-[a-z0-9]+-briancoceresf-8009\\.vercel\\.app$/.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function corsHeaders(origin: string) {
+  return {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Origin": origin,
+    "Vary": "Origin",
+  };
 }
 
 Deno.serve(async (req: Request) => {
+  const requestOrigin = req.headers.get("Origin") || "";
+  let configuredSiteOrigin = PRODUCTION_ORIGIN;
+  try {
+    configuredSiteOrigin = new URL(Deno.env.get("SITE_URL") || PRODUCTION_ORIGIN).origin;
+  } catch {
+    // Keep the fixed production origin if SITE_URL is malformed.
+  }
+  if (!isAllowedOrigin(requestOrigin, configuredSiteOrigin)) {
+    return new Response(JSON.stringify({ error: "Origen no autorizado." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", "Vary": "Origin" },
+    });
+  }
+
+  const response = (body: Record<string, unknown>, status: number) => new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders(requestOrigin), "Content-Type": "application/json" },
+  });
+
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(requestOrigin) });
+  if (req.method !== "POST") return response({ error: "Método no permitido." }, 405);
+
+  const siteUrl = requestOrigin;
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const siteUrl = Deno.env.get("SITE_URL") || "https://argenpadel-piloto.vercel.app";
 
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
-    return new Response(JSON.stringify({ error: "La función no está configurada completamente." }), { status: 500 });
+    return response({ error: "La función no está configurada completamente." }, 500);
   }
-
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return response({ error: "Método no permitido." }, 405);
 
   const authorization = req.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
@@ -184,6 +216,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const userId = inviteData.user.id;
+  const createdAuthUser = activationType === "invite";
   const { data: organization, error: organizationError } = await adminClient
     .from("organizations")
     .insert({ name: organizationName, slug: organizationSlug, email: adminEmail })
@@ -191,7 +224,7 @@ Deno.serve(async (req: Request) => {
     .single();
 
   if (organizationError || !organization) {
-    await adminClient.auth.admin.deleteUser(userId);
+    if (createdAuthUser) await adminClient.auth.admin.deleteUser(userId);
     return response({ error: "No se pudo crear el club. No quedó activa la invitación." }, 500);
   }
 
