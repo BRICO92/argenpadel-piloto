@@ -397,6 +397,7 @@ test("clasifica defaults del rol administrado por Supabase como advertencia no e
     sequences: [],
     defaultPrivileges: [
       { owner: "supabase_admin", objectType: "r", grantee: "anon", privilege: "MAINTAIN" },
+      { owner: "supabase_admin", objectType: "f", grantee: "anon", privilege: "EXECUTE" },
     ],
   });
   assert.equal(report.ok, true);
