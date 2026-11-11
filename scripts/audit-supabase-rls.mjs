@@ -20,7 +20,10 @@ WITH table_rows AS (
         'select', has_table_privilege('anon', c.oid, 'SELECT'),
         'insert', has_table_privilege('anon', c.oid, 'INSERT'),
         'update', has_table_privilege('anon', c.oid, 'UPDATE'),
-        'delete', has_table_privilege('anon', c.oid, 'DELETE')
+        'delete', has_table_privilege('anon', c.oid, 'DELETE'),
+        'truncate', has_table_privilege('anon', c.oid, 'TRUNCATE'),
+        'references', has_table_privilege('anon', c.oid, 'REFERENCES'),
+        'trigger', has_table_privilege('anon', c.oid, 'TRIGGER')
       ),
       'authenticated', json_build_object(
         'select', has_table_privilege('authenticated', c.oid, 'SELECT'),
@@ -47,7 +50,7 @@ WITH table_rows AS (
     FROM pg_policies p
     WHERE p.schemaname = n.nspname AND p.tablename = c.relname
   ) policy_rows ON true
-  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v')
 )
 SELECT json_build_object(
   'tables',
@@ -66,6 +69,8 @@ ROLLBACK;
 `;
 
 const WRITE_PRIVILEGES = ["select", "insert", "update", "delete"];
+const ANON_WRITE_PRIVILEGES = ["insert", "update", "delete", "truncate", "references", "trigger"];
+const ANON_INSERT_ALLOWLIST = new Set(["banner_clicks", "banner_impressions"]);
 
 function hasPublicRolePrivileges(privileges) {
   return ["anon", "authenticated"].some((role) =>
@@ -88,6 +93,19 @@ export function evaluateSupabaseRlsAudit(snapshot) {
   for (const table of snapshot.tables) {
     const name = typeof table?.table === "string" ? table.table : "(tabla sin nombre)";
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
+    const anonPrivileges = table?.privileges?.anon ?? {};
+    for (const privilege of ANON_WRITE_PRIVILEGES) {
+      const intentionalAnalyticsInsert =
+        privilege === "insert" && ANON_INSERT_ALLOWLIST.has(name);
+      if (anonPrivileges[privilege] === true && !intentionalAnalyticsInsert) {
+        add(
+          "error",
+          "ANON_TABLE_WRITE_PRIVILEGE",
+          `El rol anon conserva el permiso directo ${privilege.toUpperCase()} sobre public.${name}; sólo se permite INSERT en las tablas de métricas públicas.`,
+          name,
+        );
+      }
+    }
     if (table?.rlsEnabled !== true && hasPrivileges) {
       add("error", "PUBLIC_TABLE_WITHOUT_RLS", `La tabla public.${name} concede permisos a anon/authenticated pero RLS no está habilitado.`, name);
     } else if (table?.rlsEnabled !== true) {
