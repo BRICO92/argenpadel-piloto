@@ -57,7 +57,7 @@ Deno.serve(async (req: Request) => {
     return response({ error: "Sólo el superadministrador de la plataforma puede crear organizaciones." }, 403);
   }
 
-  let input: { organizationName?: unknown; organizationSlug?: unknown; adminEmail?: unknown };
+  let input: { organizationName?: unknown; organizationSlug?: unknown; adminEmail?: unknown; resendInvitation?: unknown };
   try {
     input = await req.json();
   } catch {
@@ -80,9 +80,53 @@ Deno.serve(async (req: Request) => {
 
   const { data: existingOrg } = await adminClient
     .from("organizations")
-    .select("id")
+    .select("id,name,slug")
     .eq("slug", organizationSlug)
     .maybeSingle();
+  if (input.resendInvitation === true) {
+    if (!existingOrg) return response({ error: "No existe un club con ese identificador." }, 404);
+
+    let invitedUser: { id: string; email?: string } | undefined;
+    for (let page = 1; page <= 100; page += 1) {
+      const { data: usersPage, error: usersError } = await adminClient.auth.admin.listUsers({ page, perPage: 1000 });
+      if (usersError) return response({ error: "No se pudo localizar la cuenta invitada." }, 500);
+      invitedUser = usersPage.users.find(user => user.email?.toLowerCase() === adminEmail);
+      if (invitedUser || usersPage.users.length < 1000) break;
+    }
+    if (!invitedUser) return response({ error: "No existe una cuenta asociada a ese correo." }, 404);
+
+    const { data: membership, error: membershipError } = await adminClient
+      .from("organization_members")
+      .select("id")
+      .eq("organization_id", existingOrg.id)
+      .eq("user_id", invitedUser.id)
+      .eq("role", "club_admin")
+      .maybeSingle();
+    if (membershipError || !membership) {
+      return response({ error: "Ese correo no figura como administrador de ese club; no se generó otro enlace." }, 403);
+    }
+
+    const { data: resendData, error: resendError } = await adminClient.auth.admin.generateLink({
+      type: "magiclink",
+      email: adminEmail,
+      options: { redirectTo: new URL("/auth/activate", siteUrl).toString() },
+    });
+    if (resendError || !resendData?.properties?.hashed_token) {
+      return response({ error: "No se pudo regenerar el enlace. Verificá el estado de la cuenta." }, 409);
+    }
+
+    const activationUrl = new URL("/auth/activate", siteUrl);
+    activationUrl.searchParams.set("token_hash", resendData.properties.hashed_token);
+    activationUrl.searchParams.set("type", "magiclink");
+    return response({
+      organization: { id: existingOrg.id, name: existingOrg.name, slug: existingOrg.slug },
+      invitedEmail: adminEmail,
+      activationUrl: activationUrl.toString(),
+      activationType: "magiclink",
+      delivery: "manual_link",
+    }, 200);
+  }
+
   if (existingOrg) {
     return response({ error: "Ya existe un club con ese identificador." }, 409);
   }
