@@ -61,7 +61,7 @@ SELECT json_build_object(
     WHERE n.nspname = 'public'
       AND p.prokind = 'f'
       AND has_function_privilege('anon', p.oid, 'EXECUTE')
-  ),
+  ), '[]'::json),
   'transactionalRpcs',
   COALESCE(
     (SELECT json_agg(json_build_object(
