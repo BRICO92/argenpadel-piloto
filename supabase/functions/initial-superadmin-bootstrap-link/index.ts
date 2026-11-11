@@ -6,6 +6,18 @@ const ALLOWED_ORIGINS = new Set([
   "https://argenpadel-piloto.vercel.app",
   "https://argenpadel-piloto-git-fix-stage7-org-93f2bf-briancoceresf-8009.vercel.app",
 ]);
+
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:"
+      && url.origin === origin
+      && /^argenpadel-piloto-[a-z0-9]+-briancoceresf-8009\.vercel\.app$/.test(url.hostname);
+  } catch {
+    return false;
+  }
+}
 function corsHeaders(origin: string) {
   return {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-bootstrap-token",
@@ -33,7 +45,7 @@ function safeEqual(left: string, right: string): boolean {
 
 Deno.serve(async (req: Request) => {
   const requestOrigin = req.headers.get("Origin") || "";
-  if (!ALLOWED_ORIGINS.has(requestOrigin)) {
+  if (!isAllowedOrigin(requestOrigin)) {
     return new Response(JSON.stringify({ error: "Origen no autorizado." }), {
       status: 403,
       headers: { "Content-Type": "application/json", "Vary": "Origin" },

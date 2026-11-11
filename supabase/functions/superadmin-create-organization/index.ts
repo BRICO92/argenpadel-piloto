@@ -12,7 +12,7 @@ function isAllowedOrigin(origin: string, configuredSiteOrigin: string): boolean 
     const url = new URL(origin);
     return url.protocol === "https:"
       && url.origin === origin
-      && /^argenpadel-piloto-[a-z0-9]+-briancoceresf-8009\\.vercel\\.app$/.test(url.hostname);
+      && /^argenpadel-piloto-[a-z0-9]+-briancoceresf-8009\.vercel\.app$/.test(url.hostname);
   } catch {
     return false;
   }
