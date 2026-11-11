@@ -155,11 +155,18 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     const name = typeof table?.table === "string" ? table.table : "(tabla sin nombre)";
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
     const anonPrivileges = table?.privileges?.anon ?? {};
-    if (table?.relationKind === "v" && table?.securityInvoker !== true) {
+    const authenticatedPrivileges = table?.privileges?.authenticated ?? {};
+    const viewReadableByApiRole =
+      anonPrivileges.select === true || authenticatedPrivileges.select === true;
+    if (
+      table?.relationKind === "v" &&
+      table?.securityInvoker !== true &&
+      viewReadableByApiRole
+    ) {
       add(
         "error",
         "PUBLIC_VIEW_SECURITY_DEFINER",
-        `La vista public.${name} no está configurada con security_invoker=true y podría ejecutar con privilegios de su propietario.`,
+        `La vista public.${name} ejecuta con privilegios de su propietario y es legible por anon/authenticated; revocar la lectura o cambiar a security_invoker=true.`,
         name,
       );
     }
