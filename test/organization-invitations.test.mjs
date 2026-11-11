@@ -21,6 +21,9 @@ test("organization invitation uses a generated hashed token instead of the scann
   assert.match(edge, /token_hash/);
   assert.match(edge, /delivery:\s*"manual_link"/);
   assert.match(edge, /type:\s*"magiclink"/);
+  assert.match(edge, /resendInvitation === true/);
+  assert.match(edge, /eq\("organization_id", existingOrg.id\)/);
+  assert.match(page, /resendInvitation: true/);
   assert.match(edge, /\.in\("role",\s*\["club_admin",\s*"superadmin"\]\)/);
   assert.doesNotMatch(edge, /inviteUserByEmail/);
 });
