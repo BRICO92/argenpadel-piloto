@@ -88,16 +88,17 @@ SELECT json_build_object(
   'defaultPrivileges',
   COALESCE((
     SELECT json_agg(json_build_object(
+      'owner', owner_role.rolname,
       'objectType', default_acl.defaclobjtype,
       'grantee', CASE WHEN acl_entry.grantee = 0 THEN 'PUBLIC' ELSE COALESCE(grantee_role.rolname, 'UNKNOWN') END,
       'privilege', acl_entry.privilege_type
     ) ORDER BY default_acl.defaclobjtype, grantee, acl_entry.privilege_type)
     FROM pg_default_acl default_acl
+    JOIN pg_roles owner_role ON owner_role.oid = default_acl.defaclrole
     JOIN pg_namespace default_schema ON default_schema.oid = default_acl.defaclnamespace
     CROSS JOIN LATERAL aclexplode(default_acl.defaclacl) acl_entry
     LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl_entry.grantee
-    WHERE default_acl.defaclrole = 'postgres'::regrole
-      AND default_schema.nspname = 'public'
+    WHERE default_schema.nspname = 'public'
       AND (acl_entry.grantee = 0 OR grantee_role.rolname = 'anon')
   ), '[]'::json)
 )::text
@@ -286,11 +287,20 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     const objectType = String(entry?.objectType ?? "");
     const privilege = String(entry?.privilege ?? "").toUpperCase();
     if ((grantee === "ANON" || grantee === "PUBLIC") && deniedDefaultPrivileges[objectType]?.has(privilege)) {
-      add(
-        "error",
-        "ANON_DEFAULT_PRIVILEGE",
-        `El privilegio por defecto ${privilege} para ${grantee} sigue configurado en el esquema public (tipo ${objectType}); los nuevos objetos no deben heredar acceso anónimo.`,
-      );
+      const owner = String(entry?.owner ?? "");
+      if (owner === "supabase_admin") {
+        add(
+          "warning",
+          "PLATFORM_MANAGED_DEFAULT_PRIVILEGE",
+          "El rol administrado supabase_admin conserva el privilegio por defecto " + privilege + " para " + grantee + " en public (tipo " + objectType + "); el rol postgres conectado no puede modificar esos defaults.",
+        );
+      } else {
+        add(
+          "error",
+          "ANON_DEFAULT_PRIVILEGE",
+          "El privilegio por defecto " + privilege + " para " + grantee + " sigue configurado por " + (owner || "un propietario desconocido") + " en el esquema public (tipo " + objectType + "); los nuevos objetos no deben heredar acceso anónimo.",
+        );
+      }
     }
   }
 
