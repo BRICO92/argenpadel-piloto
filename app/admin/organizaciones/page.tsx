@@ -94,6 +94,29 @@ export default function OrganizationInvitationsPage() {
     }
   };
 
+  const regenerateInvitation = async () => {
+    if (!supabase || !invite || saving) return;
+    setSaving(true);
+    setError("");
+    setCopied(false);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("superadmin-create-organization", {
+        body: {
+          organizationSlug: invite.organization.slug,
+          adminEmail: invite.invitedEmail,
+          resendInvitation: true,
+        },
+      });
+      if (invokeError) throw invokeError;
+      if (!data?.activationUrl) throw new Error(data?.error || "No se pudo regenerar el enlace.");
+      setInvite(data as CreatedInvite);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo regenerar el enlace.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const openEmailDraft = () => {
     if (!invite) return;
     const subject = encodeURIComponent("Tu acceso a ArgenPadel");
@@ -155,6 +178,7 @@ export default function OrganizationInvitationsPage() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             <button type="button" onClick={copyActivationLink}>{copied ? "Enlace copiado" : "Copiar enlace"}</button>
             <button type="button" onClick={openEmailDraft}>Preparar correo</button>
+            <button type="button" onClick={regenerateInvitation} disabled={saving}>{saving ? "Generando…" : "Generar enlace nuevo"}</button>
           </div>
           <small>El enlace es de un solo uso. Compartilo únicamente con la persona invitada. No lo publiques ni lo envíes a un grupo.</small>
         </section>
