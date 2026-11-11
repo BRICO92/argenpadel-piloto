@@ -282,3 +282,38 @@ test("audita grants de escritura en vistas sin tratarlas como tablas con RLS des
   assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE"));
   assert.equal(report.findings.some((item) => item.code === "PUBLIC_TABLE_WITHOUT_RLS"), false);
 });
+
+test("rechaza SELECT y UPDATE anónimos sobre secuencias, incluida auditoría", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [],
+    sequences: [
+      { sequence: "audit_logs_id_seq", privileges: { anon: { select: true, usage: true, update: true } } },
+      { sequence: "banner_clicks_id_seq", privileges: { anon: { select: true, usage: true, update: false } } },
+    ],
+  });
+  assert.equal(report.ok, false);
+  assert.equal(report.findings.filter((item) => item.code === "ANON_SEQUENCE_PRIVILEGE").length, 4);
+});
+
+test("permite sólo USAGE anónimo en las secuencias de métricas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [],
+    sequences: [
+      { sequence: "banner_clicks_id_seq", privileges: { anon: { select: false, usage: true, update: false } } },
+      { sequence: "banner_impressions_id_seq", privileges: { anon: { select: false, usage: true, update: false } } },
+    ],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "ANON_SEQUENCE_PRIVILEGE"), false);
+});
+
+test("rechaza UPDATE anónimo incluso en la secuencia pública de métricas", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [],
+    sequences: [
+      { sequence: "banner_impressions_id_seq", privileges: { anon: { select: false, usage: true, update: true } } },
+    ],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_SEQUENCE_PRIVILEGE"));
+});
