@@ -371,14 +371,44 @@ test("acepta un esquema público sin privilegios por defecto para anon/PUBLIC", 
   assert.equal(report.defaultPrivilegesChecked, 0);
 });
 
-test("rechaza vistas públicas que ejecutan con privilegios del propietario", () => {
+test("rechaza vistas con privilegios de propietario cuando anon o authenticated pueden leerlas", () => {
+  for (const role of ["anon", "authenticated"]) {
+    const privileges = {
+      anon: { select: false, insert: false, update: false, delete: false },
+      authenticated: { select: false, insert: false, update: false, delete: false },
+    };
+    privileges[role].select = true;
+    const report = evaluateSupabaseRlsAudit({
+      tables: [table({
+        table: `owner_rights_view_${role}`,
+        relationKind: "v",
+        securityInvoker: false,
+        privileges,
+      })],
+      sequences: [],
+      defaultPrivileges: [],
+    });
+    assert.equal(report.ok, false);
+    assert.ok(report.findings.some((item) => item.code === "PUBLIC_VIEW_SECURITY_DEFINER"));
+  }
+});
+
+test("acepta vistas SECURITY DEFINER deliberadamente cerradas a los roles de la API", () => {
   const report = evaluateSupabaseRlsAudit({
-    tables: [table({ table: "legacy_public_view", relationKind: "v", securityInvoker: false })],
+    tables: [table({
+      table: "closed_owner_rights_view",
+      relationKind: "v",
+      securityInvoker: false,
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: false, insert: false, update: false, delete: false },
+      },
+    })],
     sequences: [],
     defaultPrivileges: [],
   });
-  assert.equal(report.ok, false);
-  assert.ok(report.findings.some((item) => item.code === "PUBLIC_VIEW_SECURITY_DEFINER"));
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "PUBLIC_VIEW_SECURITY_DEFINER"), false);
 });
 
 test("acepta vistas públicas configuradas con security_invoker", () => {
