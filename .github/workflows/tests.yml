@@ -24,7 +24,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Instalar dependencias
         run: npm ci
@@ -86,14 +86,14 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Instalar cliente PostgreSQL
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
 
-      - name: Auditar permisos reales de la RPC PadelIQ
+      - name: Auditar contratos transaccionales, PadelIQ y permisos reales de RPC
         run: npm run audit:supabase-rpc
 
       - name: Auditar RLS, grants y políticas de tablas públicas
