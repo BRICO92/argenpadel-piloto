@@ -28,13 +28,13 @@ test("new organization and first club administrator are created together with co
   assert.match(edge, /from\("organization_members"\)[\s\S]*?\.insert\(/);
   assert.match(edge, /deleteUser\(userId\)/);
   assert.match(edge, /organizations"\)\.delete\(\)/);
-  assert.match(edge, /\.eq\("role",\s*"club_admin"\)/);
+  assert.match(edge, /role:\s*"club_admin"/);
 });
 
 test("activation waits for an explicit human click before consuming the one-time token", () => {
   assert.match(activation, /onClick=\{activate\}/);
   assert.match(activation, /verifyOtp\(\{\s*token_hash:\s*tokenHash,\s*type:\s*"invite"/);
-  const effect = activation.split("useEffect(")[1]?.split("}, \[\]\)")[0] || "";
+  const effect = activation.slice(activation.indexOf("useEffect("), activation.indexOf("const activate = async"));
   assert.doesNotMatch(effect, /verifyOtp/);
 });
 
