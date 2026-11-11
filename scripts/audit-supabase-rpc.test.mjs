@@ -321,3 +321,58 @@ test("falla si una RPC transaccional no comprueba membresía o clave compuesta p
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ORG_MEMBERSHIP_MISSING"));
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ORG_COMPOSITE_KEY_MISSING"));
 });
+
+test("allows only reviewed immutable pure functions for anon", () => {
+  const functions = [
+    "fixture_quality_score(numeric,numeric,numeric,numeric,numeric)",
+    "normalized_player_pair(uuid,uuid)",
+    "padeliq_confidence_multiplier(integer)",
+    "padeliq_expected_score(numeric,numeric)",
+    "padeliq_margin_multiplier(integer,integer)",
+    "padeliq_pair_balance_penalty(numeric,numeric)",
+    "padeliq_upset_multiplier(numeric,numeric)",
+  ].map((signature) => ({
+    signature,
+    securityDefiner: false,
+    volatility: "i",
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "select greatest(0, 1);",
+  }));
+  const report = evaluatePublicAnonRpcExposure(functions);
+  assert.equal(report.ok, true);
+  assert.equal(report.functionsChecked, 7);
+});
+
+test("rejects data-reading, trigger and unreviewed anonymous RPCs", () => {
+  const report = evaluatePublicAnonRpcExposure([
+    {
+      signature: "fixture_candidate_penalty(uuid,uuid,uuid,uuid,uuid)",
+      securityDefiner: false,
+      volatility: "s",
+      functionConfig: ["search_path=public, pg_temp"],
+      definition: "select penalty from tournament_player_rating;",
+    },
+    {
+      signature: "set_updated_at()",
+      securityDefiner: false,
+      volatility: "v",
+      functionConfig: ["search_path=public, pg_temp"],
+      definition: "new.updated_at := now();",
+    },
+  ]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "UNREVIEWED_ANON_RPC"));
+});
+
+test("rejects mutable or SECURITY DEFINER functions from the anonymous allowlist", () => {
+  const report = evaluatePublicAnonRpcExposure([{
+    signature: "padeliq_expected_score(numeric,numeric)",
+    securityDefiner: true,
+    volatility: "s",
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "select 1;",
+  }]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_RPC_SECURITY_DEFINER"));
+  assert.ok(report.findings.some((item) => item.code === "ANON_RPC_NOT_IMMUTABLE"));
+});
