@@ -6,16 +6,19 @@ const ALLOWED_ORIGINS = new Set([
   "https://argenpadel-piloto.vercel.app",
   "https://argenpadel-piloto-git-fix-stage7-org-93f2bf-briancoceresf-8009.vercel.app",
 ]);
-const corsHeaders = {
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-bootstrap-token",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Origin": "*",
-};
+function corsHeaders(origin: string) {
+  return {
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-bootstrap-token",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Origin": origin,
+    "Vary": "Origin",
+  };
+}
 
-function response(body: Record<string, unknown>, status: number) {
+function response(body: Record<string, unknown>, status: number, origin: string) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json" },
   });
 }
 
@@ -29,24 +32,26 @@ function safeEqual(left: string, right: string): boolean {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return response({ error: "Método no permitido." }, 405);
-
   const requestOrigin = req.headers.get("Origin") || "";
   if (!ALLOWED_ORIGINS.has(requestOrigin)) {
-    return response({ error: "Origen no autorizado." }, 403);
+    return new Response(JSON.stringify({ error: "Origen no autorizado." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json", "Vary": "Origin" },
+    });
   }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(requestOrigin) });
+  if (req.method !== "POST") return response({ error: "Método no permitido." }, 405, requestOrigin);
 
   const expectedToken = Deno.env.get("INITIAL_SUPERADMIN_SETUP_TOKEN") || "";
   const suppliedToken = req.headers.get("x-bootstrap-token") || "";
   if (expectedToken.length < 32 || !safeEqual(suppliedToken, expectedToken)) {
-    return response({ error: "Código de activación inicial incorrecto." }, 401);
+    return response({ error: "Código de activación inicial incorrecto." }, 401, requestOrigin);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
-    return response({ error: "La función no está configurada completamente." }, 500);
+    return response({ error: "La función no está configurada completamente." }, 500, requestOrigin);
   }
 
   const adminClient = createClient(supabaseUrl, serviceRoleKey, {
@@ -60,15 +65,15 @@ Deno.serve(async (req: Request) => {
   ]);
 
   if (usersError || organizationsError || membersError) {
-    return response({ error: "No se pudo verificar el estado inicial de la plataforma." }, 500);
+    return response({ error: "No se pudo verificar el estado inicial de la plataforma." }, 500, requestOrigin);
   }
   if ((organizationsCount || 0) > 0 || (membersCount || 0) > 0 || (usersPage.users.length > 1)) {
-    return response({ error: "El alta inicial ya no está disponible porque la plataforma dejó de estar vacía." }, 409);
+    return response({ error: "El alta inicial ya no está disponible porque la plataforma dejó de estar vacía." }, 409, requestOrigin);
   }
 
   const existingUser = usersPage.users[0];
   if (existingUser && existingUser.email?.toLowerCase() !== BOOTSTRAP_EMAIL) {
-    return response({ error: "La única cuenta existente no coincide con el correo autorizado para el bootstrap." }, 409);
+    return response({ error: "La única cuenta existente no coincide con el correo autorizado para el bootstrap." }, 409, requestOrigin);
   }
 
   const activationType: "invite" | "magiclink" = existingUser ? "magiclink" : "invite";
@@ -77,7 +82,7 @@ Deno.serve(async (req: Request) => {
     email: BOOTSTRAP_EMAIL,
   });
   if (error || !data?.properties?.hashed_token) {
-    return response({ error: "No se pudo generar el enlace de activación inicial. Intentá nuevamente." }, 409);
+    return response({ error: "No se pudo generar el enlace de activación inicial. Intentá nuevamente." }, 409, requestOrigin);
   }
 
   const siteUrl = requestOrigin;
