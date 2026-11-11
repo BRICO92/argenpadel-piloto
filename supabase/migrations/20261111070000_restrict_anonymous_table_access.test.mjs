@@ -35,7 +35,7 @@ test("revokes MAINTAIN and private-table SELECT from anon without removing analy
 });
 
 test("revokes default EXECUTE on future public functions from PUBLIC and anon", () => {
-  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\\s\\S]*REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon/i);
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\s\S]*REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon/i);
 });
 
 test("revokes anonymous EXECUTE from data-reading and trigger helpers while preserving authenticated/service", () => {
