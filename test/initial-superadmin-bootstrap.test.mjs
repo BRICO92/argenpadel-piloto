@@ -31,3 +31,8 @@ test("initial access UI sends the secret only in a request header and never stor
   assert.match(page, /mailto:/);
   assert.match(login, /href="\/admin\/primer-acceso"/);
 });
+
+
+test("successful bootstrap response includes the validated CORS origin", () => {
+  assert.match(edge, /delivery: "manual_link",[\s\S]*?\}, 200, requestOrigin\);/);
+});

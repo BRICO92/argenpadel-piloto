@@ -95,5 +95,5 @@ Deno.serve(async (req: Request) => {
     activationUrl: activationUrl.toString(),
     activationType,
     delivery: "manual_link",
-  }, 200);
+  }, 200, requestOrigin);
 });
