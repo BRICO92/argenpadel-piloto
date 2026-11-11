@@ -240,7 +240,7 @@ export function evaluatePublicAnonRpcExposure(functions) {
       if (fn.securityDefiner !== false) add("ANON_RPC_SECURITY_DEFINER", "La función pública segura " + signature + " no debe ser SECURITY DEFINER.");
       if (fn.volatility !== "i") add("ANON_RPC_NOT_IMMUTABLE", "La función pública " + signature + " debe ser IMMUTABLE y no depender de datos.");
       if (!configHasExpectedSearchPath(fn.functionConfig)) add("ANON_RPC_SEARCH_PATH_UNSAFE", "La función pública " + signature + " no tiene search_path fijo.");
-      if (/\\b(from|join|insert|update|delete|execute|perform)\\b/i.test(String(fn.definition ?? ""))) {
+      if (/\b(from|join|insert|update|delete|execute|perform)\b/i.test(String(fn.definition ?? ""))) {
         add("ANON_RPC_DATA_ACCESS", "La función pública " + signature + " contiene acceso a datos u operaciones y no puede permanecer abierta a anon.");
       }
     }
