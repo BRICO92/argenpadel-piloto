@@ -99,11 +99,15 @@ No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores
 - Las migraciones de aislamiento, RPC, vistas públicas y permisos anónimos siguen sin aplicarse.
 - No hay backfill pendiente con datos: el preflight aborta si aparecen filas legacy sin propietario verificable.
 
+## Corrección del contrato de auditoría de vistas
+
+Las migraciones crean algunas vistas `security_invoker=false` que se mantienen deliberadamente sin SELECT para `anon` y `authenticated` hasta que se habilite su API pública. La auditoría anterior las rechazaba por el atributo de vista sin considerar sus grants efectivos. Se corrigió el criterio: sólo se considera error si una vista con privilegios de propietario también es legible por `anon` o `authenticated`. Se agregaron pruebas para ambos casos de exposición y para vistas cerradas. La regla no permite que una vista SECURITY DEFINER quede accesible a los roles de API.
+
 ## Bloqueos y orden de liberación
 
-1. CI de código: la ejecución #912 (run ID 42982682378) no pudo recuperarse mediante la conexión de GitHub por timeout; no se declara aprobada ni fallida sin evidencia. Se corrigió el diseño del workflow para separar el control de código del estado de la base.
+1. CI de código: la ejecución #918 (run ID 43096319757) quedó `queued` y la API de jobs devolvió lista vacía; no se declara aprobada ni fallida. La ejecución #914 (run ID 42982848270) terminó `failure` en un commit previo. Se corrigió el workflow para separar el control de código del estado de la base.
 2. La auditoría live de Supabase compara la base ya migrada con el contrato final. Ejecutarla automáticamente antes de migrar produce fallos esperados por RPC y grants legacy todavía presentes; eso no es una prueba de la calidad del código. Se agregó `workflow_dispatch` y el job `live-supabase-audit` ahora sólo se ejecuta manualmente después de aplicar las migraciones. Sigue siendo estricto: no simula éxito ni oculta fallos.
-3. Vercel: el último Preview READY observado corresponde al SHA `1f71d601fa0004118834a9ab682141b459a2b6e0`, no al último commit de la rama. Vercel lo reporta con `target: null`; no se considera Producción. El proyecto está vinculado al repositorio correcto y usa Node 24.x. No se fuerza un nuevo build mientras esté vigente el límite del plan Hobby.
+3. Vercel: el último Preview READY corresponde al SHA `8e14412f3adcd614526d1892af1755a652f17dc7`, con 44 páginas generadas. Vercel lo reporta con `target: null`; no se considera Producción. El proyecto está vinculado al repositorio correcto y usa Node 24.x. El Preview está protegido por SSO.
 4. Supabase: la consulta live de historial confirma que la última migración aplicada es `20261025021850`; las migraciones tenant-aware y de endurecimiento fechadas 10/11 de noviembre aún no están aplicadas. La base sigue sin usuarios Auth, organizaciones, membresías, torneos ni filas financieras/estado (todos los conteos consultados dieron cero).
 5. Verificar el nuevo cliente en Preview del SHA exacto antes de cambiar claves únicas y grants de tablas.
 6. Aplicar migraciones en orden validado, con preflight y auditoría posterior. No usar la base live para pruebas destructivas.
