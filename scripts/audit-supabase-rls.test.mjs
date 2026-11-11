@@ -264,3 +264,21 @@ test("rechaza UPDATE anónimo incluso en las tablas públicas de métricas", () 
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE"));
 });
+
+
+test("audita grants de escritura en vistas sin tratarlas como tablas con RLS deshabilitado", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "public_player_ranking",
+      relationKind: "v",
+      rlsEnabled: false,
+      privileges: {
+        anon: { select: true, insert: true, update: false, delete: false, truncate: false, references: false, trigger: false },
+        authenticated: { select: true, insert: false, update: false, delete: false },
+      },
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE"));
+  assert.equal(report.findings.some((item) => item.code === "PUBLIC_TABLE_WITHOUT_RLS"), false);
+});
