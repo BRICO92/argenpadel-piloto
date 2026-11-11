@@ -26,3 +26,10 @@ test("anonymous sequence access is limited to USAGE on the two analytics sequenc
   assert.match(sql, /GRANT USAGE ON SEQUENCE[\s\S]*public\.banner_clicks_id_seq[\s\S]*public\.banner_impressions_id_seq TO anon/i);
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\s\S]*REVOKE ALL ON SEQUENCES FROM PUBLIC, anon/i);
 });
+
+test("revokes MAINTAIN and private-table SELECT from anon without removing analytics INSERT", () => {
+  assert.match(sql, /REVOKE MAINTAIN ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon/i);
+  assert.match(sql, /REVOKE SELECT ON TABLE[\\s\\S]*public\\.audit_logs[\\s\\S]*public\\.banner_clicks[\\s\\S]*public\\.invoices[\\s\\S]*FROM anon/i);
+  assert.match(sql, /GRANT INSERT ON TABLE public\\.banner_clicks, public\\.banner_impressions TO anon/i);
+  assert.match(sql, /REVOKE MAINTAIN ON TABLES FROM PUBLIC, anon/i);
+});
