@@ -33,7 +33,7 @@ test("new organization and first club administrator are created together with co
 
 test("activation waits for an explicit human click before consuming the one-time token", () => {
   assert.match(activation, /onClick=\{activate\}/);
-  assert.match(activation, /verifyOtp\(\{\s*token_hash:\s*tokenHash,\s*type:\s*"invite"/);
+  assert.match(activation, /verifyOtp\\(\\{\\s*token_hash:\\s*tokenHash,\\s*type:\\s*activationType/);
   const effect = activation.slice(activation.indexOf("useEffect("), activation.indexOf("const activate = async"));
   assert.doesNotMatch(effect, /verifyOtp/);
 });
