@@ -27,12 +27,13 @@ export default function AdminLogin() {
 
   useEffect(() => {
     let mounted = true;
-    if (!supabase) {
+    const client = supabase;
+    if (!client) {
       setChecking(false);
       return;
     }
 
-    supabase.auth.getUser().then(async ({ data, error: userError }) => {
+    client.auth.getUser().then(async ({ data, error: userError }) => {
       if (!mounted) return;
       if (!userError && data.user) {
         try {
@@ -48,7 +49,7 @@ export default function AdminLogin() {
             setEmail(data.user.email ?? INITIAL_SUPERADMIN_EMAIL);
             setError("La cuenta está autenticada. Falta crear la organización inicial.");
           } else {
-            await supabase.auth.signOut({ scope: "local" });
+            await client.auth.signOut({ scope: "local" });
             setError("Tu usuario no tiene una membresía administrativa activa.");
           }
         }
