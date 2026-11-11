@@ -345,3 +345,27 @@ test("rechaza SELECT anónimo sobre tablas privadas aunque RLS tenga políticas 
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_READ_PRIVILEGE"));
 });
+
+test("detecta privilegios por defecto anon/PUBLIC en tablas y secuencias futuras", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [],
+    sequences: [],
+    defaultPrivileges: [
+      { objectType: "r", grantee: "anon", privilege: "MAINTAIN" },
+      { objectType: "S", grantee: "anon", privilege: "UPDATE" },
+      { objectType: "r", grantee: "PUBLIC", privilege: "SELECT" },
+    ],
+  });
+  assert.equal(report.ok, false);
+  assert.equal(report.findings.filter((item) => item.code === "ANON_DEFAULT_PRIVILEGE").length, 3);
+});
+
+test("acepta un esquema público sin privilegios por defecto para anon/PUBLIC", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [],
+    sequences: [],
+    defaultPrivileges: [],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.defaultPrivilegesChecked, 0);
+});
