@@ -21,6 +21,7 @@ test("legacy registry and state views are renamed and inaccessible", () => {
 test("public tournament registry is tenant-aware and excludes configuration drafts", () => {
   const view = sql.split("CREATE VIEW public.public_tournament_registry")[1]?.split("CREATE VIEW public.public_tournament_state")[0] || "";
   assert.match(view, /registry\.organization_id/i);
+  assert.match(view, /organization\.slug AS organization_slug/i);
   assert.match(view, /JOIN public\.organizations/i);
   assert.match(view, /organization\.is_active IS TRUE/i);
   assert.match(view, /'EN CURSO', 'CLASIFICACION', 'CUADRO', 'FINALIZADO'/i);
@@ -30,6 +31,7 @@ test("public tournament registry is tenant-aware and excludes configuration draf
 test("public tournament state is tenant-aware and projects only public sports fields", () => {
   const view = sql.split("CREATE VIEW public.public_tournament_state")[1] || "";
   assert.match(view, /shared\.organization_id/i);
+  assert.match(view, /organization\.slug AS organization_slug/i);
   assert.match(view, /JOIN public\.organizations/i);
   assert.match(view, /organization\.is_active IS TRUE/i);
   assert.match(view, /'pairA'[\s\S]*?'pairB'[\s\S]*?'scoreA'[\s\S]*?'scoreB'/i);
@@ -51,7 +53,10 @@ test("public tournament route requires explicit tenant-bound links", () => {
   assert.match(publicRoute, /get\("tournamentId"\)/);
   assert.match(publicRoute, /setSelectionRequired\(true\)/);
   assert.doesNotMatch(publicRoute, /from\("public_active_tournament"\)/);
-  assert.match(publicRoute, /select\("organization_id,organization_name,id,name/);
+  assert.match(publicRoute, /select\("organization_id,organization_slug,organization_name,id,name/);
+  assert.match(publicRoute, /get\("organizationSlug"\)/);
+  assert.match(publicRoute, /eq\("organization_slug", selectedOrganizationSlug\)/);
+  assert.match(publicRoute, /searchParams\.set\("organizationSlug"/);
   assert.match(publicRoute, /stateQuery = stateQuery\.eq\("organization_id", selectedOrganizationId\)/);
   assert.match(publicRoute, /searchParams\.set\("organizationId", liveTournament\.organizationId\)/);
 });
