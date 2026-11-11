@@ -24,7 +24,8 @@ WITH table_rows AS (
         'delete', has_table_privilege('anon', c.oid, 'DELETE'),
         'truncate', has_table_privilege('anon', c.oid, 'TRUNCATE'),
         'references', has_table_privilege('anon', c.oid, 'REFERENCES'),
-        'trigger', has_table_privilege('anon', c.oid, 'TRIGGER')
+        'trigger', has_table_privilege('anon', c.oid, 'TRIGGER'),
+        'maintain', has_table_privilege('anon', c.oid, 'MAINTAIN')
       ),
       'authenticated', json_build_object(
         'select', has_table_privilege('authenticated', c.oid, 'SELECT'),
@@ -87,9 +88,32 @@ FROM table_rows;
 ROLLBACK;
 `;
 
-const WRITE_PRIVILEGES = ["select", "insert", "update", "delete"];
-const ANON_WRITE_PRIVILEGES = ["insert", "update", "delete", "truncate", "references", "trigger"];
+const WRITE_PRIVILEGES = ["select", "insert", "update", "delete", "maintain"];
+const ANON_WRITE_PRIVILEGES = ["insert", "update", "delete", "truncate", "references", "trigger", "maintain"];
 const ANON_INSERT_ALLOWLIST = new Set(["banner_clicks", "banner_impressions"]);
+const ANON_SELECT_DENYLIST = new Set([
+  "audit_logs",
+  "americano_configs",
+  "banner_clicks",
+  "banner_impressions",
+  "comment_votes",
+  "competition_notifications",
+  "fixture_generations",
+  "fixture_violations",
+  "invoices",
+  "league_configs",
+  "match_replacement_requests",
+  "match_reschedules",
+  "moderation_actions",
+  "moderation_queue",
+  "organization_members",
+  "player_availability",
+  "registrations",
+  "subscriptions",
+  "tournament_opponent_history",
+  "tournament_pair_history",
+  "tournament_seeds",
+]);
 const ANON_SEQUENCE_USAGE_ALLOWLIST = new Set(["banner_clicks_id_seq", "banner_impressions_id_seq"]);
 
 function hasPublicRolePrivileges(privileges) {
@@ -114,6 +138,14 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     const name = typeof table?.table === "string" ? table.table : "(tabla sin nombre)";
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
     const anonPrivileges = table?.privileges?.anon ?? {};
+    if (anonPrivileges.select === true && ANON_SELECT_DENYLIST.has(name)) {
+      add(
+        "error",
+        "ANON_TABLE_READ_PRIVILEGE",
+        `El rol anon conserva SELECT directo sobre la tabla privada public.${name}; la lectura debe quedar reservada a authenticated y sus políticas.`,
+        name,
+      );
+    }
     for (const privilege of ANON_WRITE_PRIVILEGES) {
       const intentionalAnalyticsInsert =
         privilege === "insert" && ANON_INSERT_ALLOWLIST.has(name);
