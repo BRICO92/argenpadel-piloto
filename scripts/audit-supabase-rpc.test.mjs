@@ -143,14 +143,14 @@ const healthyTransactionalRpcs = [
     authenticatedCanExecute: true,
     serviceRoleCanExecute: false,
   },
-}));
+];
 
 test("aprueba RPC transaccionales solo con SECURITY INVOKER y ACL mínimos", () => {
   const report = evaluateTransactionalRpcExposure(healthyTransactionalRpcs);
   assert.equal(report.ok, true);
   assert.equal(report.status, "passed");
   assert.equal(report.errors, 0);
-  assert.equal(report.functionsChecked, 2);
+  assert.equal(report.functionsChecked, 5);
 });
 
 test("falla si una RPC transaccional queda ejecutable por anon", () => {
