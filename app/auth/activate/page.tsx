@@ -39,7 +39,7 @@ export default function ActivateInvitationPage() {
       if (error) throw error;
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError || !data.user) throw userError ?? new Error("No se pudo validar la sesión.");
-      router.replace(activationType === "invite" ? "/admin/update-password" : "/admin/operacion-pro");
+      router.replace("/admin/update-password");
       router.refresh();
     } catch {
       setReady(false);
