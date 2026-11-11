@@ -82,6 +82,21 @@ SELECT json_build_object(
     FROM pg_class sequence_class
     JOIN pg_namespace sequence_schema ON sequence_schema.oid = sequence_class.relnamespace
     WHERE sequence_schema.nspname = 'public' AND sequence_class.relkind = 'S'
+  ), '[]'::json),
+  'defaultPrivileges',
+  COALESCE((
+    SELECT json_agg(json_build_object(
+      'objectType', default_acl.defaclobjtype,
+      'grantee', CASE WHEN acl_entry.grantee = 0 THEN 'PUBLIC' ELSE COALESCE(grantee_role.rolname, 'UNKNOWN') END,
+      'privilege', acl_entry.privilege_type
+    ) ORDER BY default_acl.defaclobjtype, grantee, acl_entry.privilege_type)
+    FROM pg_default_acl default_acl
+    JOIN pg_namespace default_schema ON default_schema.oid = default_acl.defaclnamespace
+    CROSS JOIN LATERAL aclexplode(default_acl.defaclacl) acl_entry
+    LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl_entry.grantee
+    WHERE default_acl.defaclrole = 'postgres'::regrole
+      AND default_schema.nspname = 'public'
+      AND (acl_entry.grantee = 0 OR grantee_role.rolname = 'anon')
   ), '[]'::json)
 )::text
 FROM table_rows;
@@ -131,7 +146,7 @@ export function evaluateSupabaseRlsAudit(snapshot) {
 
   if (!snapshot || !Array.isArray(snapshot.tables)) {
     add("error", "RLS_SNAPSHOT_MISSING", "No se pudo enumerar la superficie de tablas, permisos y políticas de public.");
-    return { status: "failed", ok: false, checked: "live-supabase-rls", tablesChecked: 0, sequencesChecked: 0, errors: 1, warnings: 0, findings };
+    return { status: "failed", ok: false, checked: "live-supabase-rls", tablesChecked: 0, sequencesChecked: 0, defaultPrivilegesChecked: 0, errors: 1, warnings: 0, findings };
   }
 
   for (const table of snapshot.tables) {
@@ -251,6 +266,24 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     }
   }
 
+  const defaultPrivileges = Array.isArray(snapshot.defaultPrivileges) ? snapshot.defaultPrivileges : [];
+  const deniedDefaultPrivileges = {
+    r: new Set(["SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER", "MAINTAIN"]),
+    S: new Set(["SELECT", "USAGE", "UPDATE"]),
+  };
+  for (const entry of defaultPrivileges) {
+    const grantee = String(entry?.grantee ?? "").toUpperCase();
+    const objectType = String(entry?.objectType ?? "");
+    const privilege = String(entry?.privilege ?? "").toUpperCase();
+    if ((grantee === "ANON" || grantee === "PUBLIC") && deniedDefaultPrivileges[objectType]?.has(privilege)) {
+      add(
+        "error",
+        "ANON_DEFAULT_PRIVILEGE",
+        `El privilegio por defecto ${privilege} para ${grantee} sigue configurado en el esquema public (tipo ${objectType}); los nuevos objetos no deben heredar acceso anónimo.`,
+      );
+    }
+  }
+
   const errors = findings.filter((item) => item.severity === "error").length;
   const warnings = findings.filter((item) => item.severity === "warning").length;
   const info = findings.filter((item) => item.severity === "info").length;
@@ -260,6 +293,7 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     checked: "live-supabase-rls",
     tablesChecked: snapshot.tables.length,
     sequencesChecked: sequences.length,
+    defaultPrivilegesChecked: defaultPrivileges.length,
     errors,
     warnings,
     info,
