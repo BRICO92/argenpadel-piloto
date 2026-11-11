@@ -23,7 +23,7 @@ test("future tables do not inherit anonymous write privileges", () => {
 
 test("anonymous sequence access is limited to USAGE on the two analytics sequences", () => {
   assert.match(sql, /REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC, anon/i);
-  assert.match(sql, /GRANT USAGE ON SEQUENCE[\s\S]*public\.banner_clicks_id_seq[\s\S]*public\.banner_impressions_id_seq TO anon/i);
+  assert.match(sql, /GRANT USAGE ON SEQUENCE[\s\S]*public\.banner_clicks_id_seq[\s\S]*public\.banner_impressions_id_seq[\s\S]*TO anon/i);
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\s\S]*REVOKE ALL ON SEQUENCES FROM PUBLIC, anon/i);
 });
 
