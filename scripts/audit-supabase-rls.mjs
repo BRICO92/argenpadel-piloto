@@ -13,6 +13,7 @@ WITH table_rows AS (
   SELECT
     n.nspname AS schema_name,
     c.relname AS table_name,
+    c.relkind AS relation_kind,
     c.relrowsecurity AS rls_enabled,
     c.relforcerowsecurity AS force_rls,
     json_build_object(
@@ -57,6 +58,7 @@ SELECT json_build_object(
   COALESCE(json_agg(json_build_object(
     'schema', schema_name,
     'table', table_name,
+    'relationKind', relation_kind,
     'rlsEnabled', rls_enabled,
     'forceRls', force_rls,
     'privileges', role_privileges,
@@ -106,13 +108,13 @@ export function evaluateSupabaseRlsAudit(snapshot) {
         );
       }
     }
-    if (table?.rlsEnabled !== true && hasPrivileges) {
+    if (table?.relationKind !== "v" && table?.rlsEnabled !== true && hasPrivileges) {
       add("error", "PUBLIC_TABLE_WITHOUT_RLS", `La tabla public.${name} concede permisos a anon/authenticated pero RLS no está habilitado.`, name);
-    } else if (table?.rlsEnabled !== true) {
+    } else if (table?.relationKind !== "v" && table?.rlsEnabled !== true) {
       add("warning", "RLS_DISABLED_NO_PUBLIC_GRANT", `La tabla public.${name} no tiene RLS; no se detectaron permisos directos de anon/authenticated, confirmar que sea intencional.`, name);
     }
 
-    if (table?.rlsEnabled === true && Number(table.policyCount) === 0) {
+    if (table?.relationKind !== "v" && table?.rlsEnabled === true && Number(table.policyCount) === 0) {
       if (hasPrivileges) {
         add("warning", "RLS_NO_POLICIES_WITH_GRANTS", `La tabla public.${name} tiene RLS pero ninguna política y permisos de tabla para anon/authenticated; las filas quedan denegadas por RLS, confirmar que sea intencional.`, name);
       } else {
@@ -120,7 +122,7 @@ export function evaluateSupabaseRlsAudit(snapshot) {
       }
     }
 
-    if (table?.rlsEnabled === true && Number(table.policyCount) > 0 && !Array.isArray(table.policies)) {
+    if (table?.relationKind !== "v" && table?.rlsEnabled === true && Number(table.policyCount) > 0 && !Array.isArray(table.policies)) {
       add("error", "RLS_POLICY_DETAILS_MISSING", `No se pudieron verificar los detalles de las políticas de public.${name}.`, name);
     }
 
