@@ -11,6 +11,7 @@ type CreatedInvite = {
   invitedEmail: string;
   activationUrl: string;
   delivery: "manual_link";
+  activationType: "invite" | "magiclink";
 };
 
 export default function OrganizationInvitationsPage() {
@@ -97,7 +98,7 @@ export default function OrganizationInvitationsPage() {
     if (!invite) return;
     const subject = encodeURIComponent("Tu acceso a ArgenPadel");
     const body = encodeURIComponent(
-      `Hola, te compartimos el acceso de administrador a ${invite.organization.name} en ArgenPadel.\n\nAbrí este enlace y presioná “Activar cuenta” para confirmar tu acceso y crear tu contraseña:\n${invite.activationUrl}\n\nSi no esperabas esta invitación, podés ignorar este mensaje.`
+      `Hola, te compartimos el acceso de administrador a ${invite.organization.name} en ArgenPadel.\n\nAbrí este enlace y presioná “Activar cuenta” para ingresar a ArgenPadel:\n${invite.activationUrl}\n\nSi no esperabas esta invitación, podés ignorar este mensaje.`
     );
     window.location.href = `mailto:${encodeURIComponent(invite.invitedEmail)}?subject=${subject}&body=${body}`;
   };
@@ -146,7 +147,7 @@ export default function OrganizationInvitationsPage() {
         <section aria-live="polite" style={{ display: "grid", gap: 12, padding: 20, border: "1px solid #8aa5c8", borderRadius: 14 }}>
           <h2>Invitación preparada</h2>
           <p><strong>{invite.organization.name}</strong> quedó creado y <strong>{invite.invitedEmail}</strong> quedó asignado como administrador.</p>
-          <p>Para evitar que un sistema automático del correo consuma el enlace antes que la persona, la invitación se entrega como enlace de activación. La persona debe abrirlo y presionar “Activar cuenta”.</p>
+          <p>Para evitar que un sistema automático del correo consuma el enlace antes que la persona, la invitación se entrega como enlace de activación. La persona debe abrirlo y presionar “Activar cuenta”. Si es una cuenta nueva, después podrá crear su contraseña; si ya tenía cuenta, ingresará con ella.</p>
           <label style={{ display: "grid", gap: 6 }}>
             Enlace personal de activación
             <textarea readOnly rows={4} value={invite.activationUrl} />
