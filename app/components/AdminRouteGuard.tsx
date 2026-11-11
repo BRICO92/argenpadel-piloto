@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { hasAdminRole } from "../../lib/admin-auth.mjs";
+import { resolveManagedOrganizationContext } from "../../lib/organization-context";
 import { supabase } from "../../lib/supabase";
 
 type AdminRouteGuardProps = { children: ReactNode };
@@ -13,8 +13,7 @@ export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
   const [checking, setChecking] = useState(supabase !== null);
 
   useEffect(() => {
-    const client = supabase;
-    if (!client) {
+    if (!supabase) {
       setAuthorized(true);
       setChecking(false);
       return;
@@ -24,16 +23,10 @@ export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
 
     const verifyAdmin = async () => {
       try {
-        const { data, error } = await client.auth.getUser();
-        if (!mounted) return;
-
-        if (error || !hasAdminRole(data.user)) {
-          setAuthorized(false);
-          router.replace("/admin/login?error=forbidden");
-          return;
-        }
-
-        setAuthorized(true);
+        // Use the same database-backed membership boundary as login and data
+        // access. A JWT app_metadata role alone is not tenant authorization.
+        await resolveManagedOrganizationContext();
+        if (mounted) setAuthorized(true);
       } catch {
         if (!mounted) return;
         setAuthorized(false);
