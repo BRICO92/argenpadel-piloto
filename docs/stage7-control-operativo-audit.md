@@ -1,0 +1,102 @@
+# Auditoría de control operativo — Etapa 7
+
+Última revisión: 2026-11-11. Esta auditoría describe el estado observado; no autoriza aplicar migraciones ni modificar Producción.
+
+## Objetivo inmediato
+
+Recuperar control técnico verificable de Supabase, GitHub y Vercel antes del primer acceso inicial. El primer acceso del superadministrador queda pausado hasta cerrar este bloque.
+
+## Accesos y plataforma
+
+| Servicio | Estado observado | Observación |
+|---|---|---|
+| GitHub | Administración confirmada | Repositorio privado `BRICO92/argenpadel-piloto`, usuario conectado con permiso `admin`, rama principal `main`. La consulta de reglas de protección/rulesets no estuvo disponible desde la conexión actual. |
+| Vercel | Propietario confirmado | Proyecto `argenpadel-piloto`, vinculado al repositorio correcto. Equipo Hobby con un único integrante OWNER. El último intento de build informó límite diario; no se repitieron intentos manuales. |
+| Supabase | Acceso operativo confirmado | Proyecto `ARGENPADEL PILOTO`, estado `ACTIVE_HEALTHY`, región `us-east-1`, PostgreSQL 17, organización en plan Free. |
+| GitHub Actions | Secreto de auditoría disponible | El paso que exige `SUPABASE_DB_URL` pasó en la ejecución revisada. El valor no se lee ni se imprime. |
+
+### Configuración de Vercel
+
+Variables visibles por nombre, sin descifrar valores:
+- `NEXT_PUBLIC_SUPABASE_URL`: Production, Preview y Development.
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: Production, Preview y Development.
+- `NEXT_PUBLIC_SUPABASE_ENABLED`: sólo Preview de `fix/stage7-org-scope-foundation`.
+
+No se observó una variable `service_role` en el inventario de Vercel. La integración de Supabase en Producción/Development sigue deshabilitada deliberadamente. Vercel usa Node 24.x y CI quedó alineado a Node 24.x.
+
+## Contratos legacy y compatibilidad
+
+### RPC transaccionales
+
+Firmas actualmente desplegadas en Supabase:
+- `persist_app_shared_state_batch(p_entries jsonb)`
+- `create_tournament_transaction(p_tournament_id text, p_entries jsonb)`
+
+Firmas tenant-aware preparadas:
+- `persist_app_shared_state_batch(p_organization_id uuid, p_entries jsonb)`
+- `create_tournament_transaction(p_organization_id uuid, p_tournament_id text, p_entries jsonb)`
+
+La migración mantiene temporalmente las dos firmas antiguas como adaptadores `SECURITY INVOKER`. El resolvedor `private.current_legacy_org_id()` consulta la membresía de la sesión y exige exactamente una organización administrable. Sin sesión, sin membresía o con más de una organización, rechaza la operación. No usa metadata editable ni elige una organización por defecto. Cada adaptador delega en la RPC tenant-aware y conserva los permisos mínimos: sólo `authenticated`, nunca `anon` ni `service_role`.
+
+La auditoría RPC ahora verifica las firmas nuevas, los adaptadores antiguos, el resolvedor, el `search_path`, los permisos y la delegación.
+
+### Acceso directo a tablas
+
+No es seguro conservar los contratos globales antiguos de PostgREST después del aislamiento:
+- `app_shared_state` pasa de clave global `state_key` a clave compuesta `(organization_id, state_key)`.
+- `financial_transactions` pasa de `source_key` global a `(organization_id, source_key)`.
+- `club_financial_config` pasa de `singleton_key` global a `(organization_id, singleton_key)`.
+- Las finanzas y cierres pasan a requerir `organization_id`.
+
+Mantener los índices únicos globales para aceptar `onConflict: "state_key"` o `onConflict: "source_key"` impediría que dos clubes usaran claves iguales y rompería el aislamiento. Por eso el cliente nuevo se actualiza antes de migrar el esquema; las RPC antiguas sí se pueden conservar de forma segura mediante adaptadores.
+
+Se revisaron 13 rutas principales de la aplicación: no se detectaron operaciones directas de `app_shared_state` sin filtro/tenant ni claves de conflicto globales antiguas. Se agregó `test/organization-data-access-contract.test.mjs` para vigilar este contrato y las llamadas RPC tenant-aware.
+
+## Índices: inventario y disposición
+
+Estado observado en la base actual:
+- 216 índices en `public`.
+- 214 con `idx_scan = 0` en las estadísticas disponibles.
+- 94 índices sin escaneos respaldan constraints.
+- Performance Advisor: 117 avisos de índice no usado.
+- De esos 117, 109 también cubren una columna que participa en una FK.
+- Los 8 candidatos restantes no muestran esa cobertura FK.
+- No se encontraron índices duplicados exactos.
+- El tamaño total de índices ronda 1.8 MB.
+
+El campo `pg_stat_database.stats_reset` está en `NULL` y la aplicación todavía no tiene carga multi-club real. Por eso `idx_scan = 0` no demuestra obsolescencia. No se deben eliminar índices de PK/UNIQUE/FK ni índices operativos sólo para bajar el contador del Advisor.
+
+### Ocho candidatos sin cobertura FK detectada
+
+| Índice | Disposición |
+|---|---|
+| `idx_banners_active` | Conservar hasta medir la consulta pública de banners. |
+| `cash_closings_date_idx` | Reemplazar por `(organization_id, closing_date DESC)`; la migración ya crea el compuesto y retira el global. |
+| `financial_transactions_payment_method_idx` | Conservar por ahora; no hay workload suficiente para justificar su retiro. |
+| `financial_transactions_source_type_idx` | Reemplazar por `(organization_id, source_type, source_id)`; la migración ya crea el compuesto y retira el global. |
+| `financial_transactions_transaction_date_idx` | Reemplazar por `(organization_id, transaction_date DESC)`; la migración ya crea el compuesto y retira el global. |
+| `idx_matches_status_time` | Conservar para el ciclo de partidos y programación hasta medir carga real. |
+| `idx_points_expiry` | Conservar para el ciclo de vencimiento de puntos. |
+| `idx_tournaments_dates` | Conservar hasta validar consultas de calendario por organización. |
+
+No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores están escritos en la migración de aislamiento financiero y sólo ocurrirán cuando esa migración se apruebe y aplique en su ventana segura.
+
+## Estado live de seguridad y datos
+
+- Security Advisor: 0 lints.
+- La auditoría propia todavía detecta permisos directos de escritura de `anon` y RPC transaccionales aún no migradas.
+- La migración de permisos anónimos conserva únicamente INSERT público para `banner_clicks` y `banner_impressions`; las demás escrituras públicas se revocan.
+- Base sin usuarios Auth, organizaciones de aplicación, membresías, torneos ni filas de estado/finanzas.
+- Las migraciones de aislamiento, RPC, vistas públicas y permisos anónimos siguen sin aplicarse.
+- No hay backfill pendiente con datos: el preflight aborta si aparecen filas legacy sin propietario verificable.
+
+## Bloqueos y orden de liberación
+
+1. Obtener CI completo del SHA actual. La ejecución previa falló por un error TypeScript en el parámetro `organizationSlug`; se corrigió con un chequeo explícito de tipo. No hay una nueva ejecución completa confirmada para el último SHA.
+2. Obtener Preview READY del SHA exacto. El último Preview READY observado corresponde a un commit anterior; el plan Hobby informó límite diario de builds.
+3. Verificar el nuevo cliente antes de cambiar claves únicas y grants de tablas.
+4. Aplicar migraciones en orden validado, con preflight y auditoría posterior. No usar la base live para pruebas destructivas.
+5. Completar pruebas E2E multi-organización y auditoría live verde.
+6. Recién después reanudar el primer acceso, crear la organización inicial, probar invitaciones e integrar PR.
+
+**No mergear PR #190 ni modificar Producción mientras alguno de estos controles siga pendiente.**
