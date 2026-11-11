@@ -92,7 +92,7 @@ No se aplica ningún `DROP INDEX` en la base actual. Los tres retiros anteriores
 
 ## Bloqueos y orden de liberación
 
-1. Obtener CI completo del SHA actual. La ejecución previa falló por un error TypeScript en el parámetro `organizationSlug`; se corrigió con un chequeo explícito de tipo. No hay una nueva ejecución completa confirmada para el último SHA.
+1. Obtener CI completo del SHA actual. TypeScript pasó en la ejecución #829; lint detectó un `prefer-const` en `organizationSlug`, corregido en el último SHA. Esa ejecución quedó fallida antes de unit tests/build y aún no hay una nueva ejecución completa confirmada.
 2. Obtener Preview READY del SHA exacto. El último Preview READY observado corresponde a un commit anterior; el plan Hobby informó límite diario de builds.
 3. Verificar el nuevo cliente antes de cambiar claves únicas y grants de tablas.
 4. Aplicar migraciones en orden validado, con preflight y auditoría posterior. No usar la base live para pruebas destructivas.
