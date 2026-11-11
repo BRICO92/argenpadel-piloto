@@ -64,7 +64,24 @@ SELECT json_build_object(
     'privileges', role_privileges,
     'policyCount', policy_count,
     'policies', policies
-  ) ORDER BY table_name), '[]'::json)
+  ) ORDER BY table_name), '[]'::json),
+  'sequences',
+  COALESCE((
+    SELECT json_agg(json_build_object(
+      'schema', sequence_schema.nspname,
+      'sequence', sequence_class.relname,
+      'privileges', json_build_object(
+        'anon', json_build_object(
+          'select', has_sequence_privilege('anon', sequence_class.oid, 'SELECT'),
+          'usage', has_sequence_privilege('anon', sequence_class.oid, 'USAGE'),
+          'update', has_sequence_privilege('anon', sequence_class.oid, 'UPDATE')
+        )
+      )
+    ) ORDER BY sequence_class.relname)
+    FROM pg_class sequence_class
+    JOIN pg_namespace sequence_schema ON sequence_schema.oid = sequence_class.relnamespace
+    WHERE sequence_schema.nspname = 'public' AND sequence_class.relkind = 'S'
+  ), '[]'::json)
 )::text
 FROM table_rows;
 ROLLBACK;
@@ -73,6 +90,7 @@ ROLLBACK;
 const WRITE_PRIVILEGES = ["select", "insert", "update", "delete"];
 const ANON_WRITE_PRIVILEGES = ["insert", "update", "delete", "truncate", "references", "trigger"];
 const ANON_INSERT_ALLOWLIST = new Set(["banner_clicks", "banner_impressions"]);
+const ANON_SEQUENCE_USAGE_ALLOWLIST = new Set(["banner_clicks_id_seq", "banner_impressions_id_seq"]);
 
 function hasPublicRolePrivileges(privileges) {
   return ["anon", "authenticated"].some((role) =>
@@ -89,7 +107,7 @@ export function evaluateSupabaseRlsAudit(snapshot) {
 
   if (!snapshot || !Array.isArray(snapshot.tables)) {
     add("error", "RLS_SNAPSHOT_MISSING", "No se pudo enumerar la superficie de tablas, permisos y políticas de public.");
-    return { status: "failed", ok: false, checked: "live-supabase-rls", tablesChecked: 0, errors: 1, warnings: 0, findings };
+    return { status: "failed", ok: false, checked: "live-supabase-rls", tablesChecked: 0, sequencesChecked: 0, errors: 1, warnings: 0, findings };
   }
 
   for (const table of snapshot.tables) {
@@ -183,6 +201,24 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     }
   }
 
+  const sequences = Array.isArray(snapshot.sequences) ? snapshot.sequences : [];
+  for (const sequence of sequences) {
+    const name = typeof sequence?.sequence === "string" ? sequence.sequence : "(secuencia sin nombre)";
+    const anonPrivileges = sequence?.privileges?.anon ?? {};
+    for (const privilege of ["select", "usage", "update"]) {
+      const intentionalAnalyticsUsage =
+        privilege === "usage" && ANON_SEQUENCE_USAGE_ALLOWLIST.has(name);
+      if (anonPrivileges[privilege] === true && !intentionalAnalyticsUsage) {
+        add(
+          "error",
+          "ANON_SEQUENCE_PRIVILEGE",
+          `El rol anon conserva el permiso directo ${privilege.toUpperCase()} sobre la secuencia public.${name}; sólo se permite USAGE en las dos secuencias de métricas públicas.`,
+          name,
+        );
+      }
+    }
+  }
+
   const errors = findings.filter((item) => item.severity === "error").length;
   const warnings = findings.filter((item) => item.severity === "warning").length;
   const info = findings.filter((item) => item.severity === "info").length;
@@ -191,6 +227,7 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     ok: errors === 0,
     checked: "live-supabase-rls",
     tablesChecked: snapshot.tables.length,
+    sequencesChecked: sequences.length,
     errors,
     warnings,
     info,
