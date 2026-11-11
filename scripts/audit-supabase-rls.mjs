@@ -114,7 +114,6 @@ const ANON_SELECT_DENYLIST = new Set([
   "americano_configs",
   "banner_clicks",
   "banner_impressions",
-  "comment_votes",
   "competition_notifications",
   "fixture_generations",
   "fixture_violations",
