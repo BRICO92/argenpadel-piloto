@@ -369,3 +369,23 @@ test("acepta un esquema público sin privilegios por defecto para anon/PUBLIC", 
   assert.equal(report.ok, true);
   assert.equal(report.defaultPrivilegesChecked, 0);
 });
+
+test("rechaza vistas públicas que ejecutan con privilegios del propietario", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({ table: "legacy_public_view", relationKind: "v", securityInvoker: false })],
+    sequences: [],
+    defaultPrivileges: [],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "PUBLIC_VIEW_SECURITY_DEFINER"));
+});
+
+test("acepta vistas públicas configuradas con security_invoker", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({ table: "safe_public_view", relationKind: "v", securityInvoker: true })],
+    sequences: [],
+    defaultPrivileges: [],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "PUBLIC_VIEW_SECURITY_DEFINER"), false);
+});
