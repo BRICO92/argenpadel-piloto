@@ -14,7 +14,7 @@ test("organization provisioning is restricted to a verified platform superadmin"
   assert.match(edge, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(edge, /"Access-Control-Allow-Origin": origin/);
   assert.doesNotMatch(edge, /"Access-Control-Allow-Origin": "\*"/);
-  assert.ok(edge.includes(String.raw`8009\.vercel\.app`));
+  assert.ok(edge.includes(String.raw\`8009\.vercel\.app\`));
   assert.match(edge, /isAllowedOrigin\(requestOrigin, configuredSiteOrigin\)/);
   assert.doesNotMatch(page, /SUPABASE_SERVICE_ROLE_KEY/);
 });
