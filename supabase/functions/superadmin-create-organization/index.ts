@@ -39,10 +39,10 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: { ...corsHeaders, "Access-Control-Allow-Origin": origin || allowedOrigins[0] } });
   }
   if (req.method !== "POST") {
-    return response({ error: "Método no permitido." }, 405, origin, allowedOriginss);
+    return response({ error: "Método no permitido." }, 405, origin, allowedOrigins);
   }
   if (origin && !allowedOrigins.includes(origin)) {
-    return response({ error: "Origen no autorizado." }, 403, origin, allowedOriginss);
+    return response({ error: "Origen no autorizado." }, 403, origin, allowedOrigins);
   }
 
   const authorization = req.headers.get("Authorization");
