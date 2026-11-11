@@ -20,6 +20,8 @@ test("organization invitation uses a generated hashed token instead of the scann
   assert.match(edge, /properties\?\.hashed_token/);
   assert.match(edge, /token_hash/);
   assert.match(edge, /delivery:\s*"manual_link"/);
+  assert.match(edge, /type:\s*"magiclink"/);
+  assert.match(edge, /\.in\("role",\s*\["club_admin",\s*"superadmin"\]\)/);
   assert.doesNotMatch(edge, /inviteUserByEmail/);
 });
 
@@ -33,7 +35,7 @@ test("new organization and first club administrator are created together with co
 
 test("activation waits for an explicit human click before consuming the one-time token", () => {
   assert.match(activation, /onClick=\{activate\}/);
-  assert.match(activation, /verifyOtp\\(\\{\\s*token_hash:\\s*tokenHash,\\s*type:\\s*activationType/);
+  assert.match(activation, /verifyOtp\(\{\s*token_hash:\s*tokenHash,\s*type:\s*activationType/);
   const effect = activation.slice(activation.indexOf("useEffect("), activation.indexOf("const activate = async"));
   assert.doesNotMatch(effect, /verifyOtp/);
 });
