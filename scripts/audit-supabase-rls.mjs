@@ -14,6 +14,7 @@ WITH table_rows AS (
     n.nspname AS schema_name,
     c.relname AS table_name,
     c.relkind AS relation_kind,
+    COALESCE(c.reloptions @> ARRAY['security_invoker=true'], false) AS security_invoker,
     c.relrowsecurity AS rls_enabled,
     c.relforcerowsecurity AS force_rls,
     json_build_object(
@@ -60,6 +61,7 @@ SELECT json_build_object(
     'schema', schema_name,
     'table', table_name,
     'relationKind', relation_kind,
+    'securityInvoker', security_invoker,
     'rlsEnabled', rls_enabled,
     'forceRls', force_rls,
     'privileges', role_privileges,
@@ -153,6 +155,14 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     const name = typeof table?.table === "string" ? table.table : "(tabla sin nombre)";
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
     const anonPrivileges = table?.privileges?.anon ?? {};
+    if (table?.relationKind === "v" && table?.securityInvoker !== true) {
+      add(
+        "error",
+        "PUBLIC_VIEW_SECURITY_DEFINER",
+        `La vista public.${name} no está configurada con security_invoker=true y podría ejecutar con privilegios de su propietario.`,
+        name,
+      );
+    }
     if (anonPrivileges.select === true && ANON_SELECT_DENYLIST.has(name)) {
       add(
         "error",
