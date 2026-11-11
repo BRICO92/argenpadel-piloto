@@ -13,7 +13,7 @@ test("tenant foundation refuses to guess ownership of legacy rows", () => {
   for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings"]) {
     assert.match(
       preflight,
-      new RegExp(`EXISTS \\(SELECT 1 FROM public\\.${table}\\)`, "i"),
+      new RegExp(`EXISTS \\(SELECT 1 FROM public\.${table}\\)`, "i"),
       `preflight must refuse to proceed when legacy rows exist in ${table}`,
     );
   }
@@ -30,8 +30,8 @@ test("shared state is keyed by organization and state key", () => {
 
 test("financial tables enforce tenant ownership and tournament consistency", () => {
   for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
-    assert.match(sql, new RegExp(`ALTER TABLE public\\.${table}[\\s\\S]*ADD COLUMN organization_id uuid NOT NULL`, "i"));
-    assert.match(sql, new RegExp(`${table}_org_manage[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
+    assert.match(sql, new RegExp(`ALTER TABLE public\.${table}[\s\S]*ADD COLUMN organization_id uuid NOT NULL`, "i"));
+    assert.match(sql, new RegExp(`${table}_org_manage[\s\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
   }
   assert.match(sql, /FOREIGN KEY \(tournament_id, organization_id\)[\s\S]*REFERENCES public\.tournaments\(id, organization_id\)/i);
   assert.match(sql, /UNIQUE \(organization_id, singleton_key\)/i);
@@ -59,12 +59,12 @@ test("organization policies remove all historical permissive cross-tenant reads"
   ]) {
     assert.match(
       sql,
-      new RegExp(`DROP POLICY IF EXISTS ${policy} ON public\\.`, "i"),
+      new RegExp(`DROP POLICY IF EXISTS ${policy} ON public\.`, "i"),
       `legacy policy ${policy} must be removed before tenant policies are installed`,
     );
   }
   for (const table of ["financial_transactions", "club_financial_config", "cash_closings"]) {
-    assert.match(sql, new RegExp(`CREATE POLICY ${table}_org_manage[\\s\\S]*FOR ALL TO authenticated[\\s\\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
+    assert.match(sql, new RegExp(`CREATE POLICY ${table}_org_manage[\s\S]*FOR ALL TO authenticated[\s\S]*private\\.can_manage_org\\(organization_id\\)`, "i"));
   }
 });
 
@@ -74,10 +74,10 @@ test("organization managers can read their own draft tournaments", () => {
 
 
 test("tenant-scoped indexes replace obsolete global financial lookup indexes", () => {
-  assert.match(sql, /financial_transactions_organization_date_idx[\\s\\S]*organization_id, transaction_date DESC/i);
-  assert.match(sql, /financial_transactions_org_source_lookup_idx[\\s\\S]*organization_id, source_type, source_id/i);
-  assert.match(sql, /cash_closings_organization_date_idx[\\s\\S]*organization_id, closing_date DESC/i);
-  assert.match(sql, /DROP INDEX IF EXISTS public\\.financial_transactions_transaction_date_idx/i);
-  assert.match(sql, /DROP INDEX IF EXISTS public\\.financial_transactions_source_type_idx/i);
-  assert.match(sql, /DROP INDEX IF EXISTS public\\.cash_closings_date_idx/i);
+  assert.match(sql, /financial_transactions_organization_date_idx[\s\S]*organization_id, transaction_date DESC/i);
+  assert.match(sql, /financial_transactions_org_source_lookup_idx[\s\S]*organization_id, source_type, source_id/i);
+  assert.match(sql, /cash_closings_organization_date_idx[\s\S]*organization_id, closing_date DESC/i);
+  assert.match(sql, /DROP INDEX IF EXISTS public\.financial_transactions_transaction_date_idx/i);
+  assert.match(sql, /DROP INDEX IF EXISTS public\.financial_transactions_source_type_idx/i);
+  assert.match(sql, /DROP INDEX IF EXISTS public\.cash_closings_date_idx/i);
 });
