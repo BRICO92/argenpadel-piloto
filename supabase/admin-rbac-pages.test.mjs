@@ -32,3 +32,15 @@ test("shared admin route guard uses the same tenant membership boundary as login
   assert.equal(source.includes("hasAdminRole"), false);
   assert.equal(source.includes("app_metadata.role"), false);
 });
+
+
+test("initial superadmin bootstrap is exposed only through the verified account and database RPC", async () => {
+  const source = await readFile("app/admin/login/page.tsx", "utf8");
+  assert.ok(source.includes("briancoceresf@gmail.com"));
+  assert.ok(source.includes('supabase.rpc("bootstrap_initial_superadmin"'));
+  assert.ok(source.includes("resolveManagedOrganizationContext()"));
+  assert.ok(source.includes("organizationName"));
+  assert.ok(source.includes("organizationSlug"));
+  assert.equal(source.includes("hasAdminRole("), false);
+  assert.equal(source.includes("user_metadata"), false);
+});
