@@ -12,7 +12,8 @@ test("admin routes authorize through database-backed organization membership", a
     const source = await readFile(file, "utf8");
     assert.ok(source.includes("resolveManagedOrganizationContext()"), file);
     assert.ok(source.includes("/admin/login?error=forbidden"), file);
-    assert.doesNotMatch(source, /hasAdminRole\\(user\\)|app_metadata\\.role/, file);
+    assert.equal(source.includes("hasAdminRole("), false, file);
+    assert.equal(source.includes("app_metadata.role"), false, file);
   }
 });
 
@@ -21,12 +22,13 @@ test("admin login accepts only an active database-backed manager membership", as
   assert.ok(source.includes("resolveManagedOrganizationContext()"));
   assert.ok(source.includes('supabase.auth.signOut({ scope: "local" })'));
   assert.ok(source.includes("membresía administrativa activa"));
-  assert.doesNotMatch(source, /hasAdminRole\\(/);
+  assert.equal(source.includes("hasAdminRole("), false);
 });
 
 test("shared admin route guard uses the same tenant membership boundary as login", async () => {
   const source = await readFile("app/components/AdminRouteGuard.tsx", "utf8");
   assert.ok(source.includes("resolveManagedOrganizationContext()"));
-  assert.ok(source.includes('/admin/login?error=forbidden'));
-  assert.doesNotMatch(source, /hasAdminRole|app_metadata\\.role/);
+  assert.ok(source.includes("/admin/login?error=forbidden"));
+  assert.equal(source.includes("hasAdminRole"), false);
+  assert.equal(source.includes("app_metadata.role"), false);
 });
