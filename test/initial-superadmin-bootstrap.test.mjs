@@ -12,6 +12,9 @@ test("first-superadmin invitation requires a high-entropy server secret and exac
   assert.match(edge, /BOOTSTRAP_EMAIL = "briancoceresf@gmail\.com"/);
   assert.match(edge, /auth\.admin\.generateLink/);
   assert.match(edge, /properties\?\.hashed_token/);
+  assert.match(edge, /ALLOWED_ORIGINS\.has\(requestOrigin\)/);
+  assert.match(edge, /"Access-Control-Allow-Origin": origin/);
+  assert.doesNotMatch(edge, /Access-Control-Allow-Origin": "\*"/);
 });
 
 test("initial bootstrap link can only be generated while Auth and tenant tables are pristine", () => {
