@@ -33,3 +33,7 @@ test("revokes MAINTAIN and private-table SELECT from anon without removing analy
   assert.match(sql, /GRANT INSERT ON TABLE public\.banner_clicks, public\.banner_impressions TO anon/i);
   assert.match(sql, /REVOKE MAINTAIN ON TABLES FROM PUBLIC, anon/i);
 });
+
+test("revokes default EXECUTE on future public functions from PUBLIC and anon", () => {
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public[\\s\\S]*REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon/i);
+});
