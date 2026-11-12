@@ -69,7 +69,7 @@ jobs:
     if: ${{ needs.apply-stage7-migrations.result == 'success' }}
     runs-on: ubuntu-latest
     env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Exigir conexión de auditoría
         shell: bash
