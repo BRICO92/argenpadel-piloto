@@ -11,6 +11,23 @@ import { resolveActiveTournamentId, tournamentLocalKey } from "../../lib/tournam
 type Player={id:string;name:string;category:string;elo:number;pj:number;pg:number;dg:number;winRate:number;strength:string[];pairId:number;memberIndex:number};
 type Pair={id:number;a:Player;b:Player;elo:number;pj:number;pg:number;dg:number};
 type RegisteredPlayer={id:number;name:string;level?:string;hand?:string;age?:number;phone?:string;email?:string};
+type TournamentPairData={id:number|string;name:string;a:number|string;b:number|string};
+type TournamentResultData={pairA:number|string;pairB:number|string;scoreA:number|string;scoreB:number|string;tbA?:number|string;tbB?:number|string;status?:string;date?:string};
+type TournamentStateData={tournamentId?:string;phase?:string;tournament?:{category?:string};fixture?:{pairs?:TournamentPairData[]};results?:TournamentResultData[];schedule?:unknown[];knockout?:unknown};
+const isTournamentPair=(value:unknown):value is TournamentPairData=>{
+ if(!value||typeof value!=="object")return false;
+ const pair=value as Record<string,unknown>;
+ return (typeof pair.id==="number"||typeof pair.id==="string")&&typeof pair.name==="string"&&
+  (typeof pair.a==="number"||typeof pair.a==="string")&&(typeof pair.b==="number"||typeof pair.b==="string");
+};
+const isTournamentResult=(value:unknown):value is TournamentResultData=>{
+ if(!value||typeof value!=="object")return false;
+ const result=value as Record<string,unknown>;
+ return (typeof result.pairA==="number"||typeof result.pairA==="string")&&
+  (typeof result.pairB==="number"||typeof result.pairB==="string")&&
+  (typeof result.scoreA==="number"||typeof result.scoreA==="string")&&
+  (typeof result.scoreB==="number"||typeof result.scoreB==="string");
+};
 
 function splitMembers(name:string){return String(name||"").split("/").map(x=>x.trim()).filter(Boolean).slice(0,2);}
 
@@ -49,7 +66,7 @@ export default function Jugadores(){
   (async()=>{
    try{
     let activeTournamentId="";
-    let state:any=null;
+    let state: TournamentStateData|null=null;
     if(supabase){
       const params=new URLSearchParams(window.location.search);
       activeTournamentId=params.get("tournamentId")?.trim()||"";
@@ -65,23 +82,23 @@ export default function Jugadores(){
     }else{
       activeTournamentId=await resolveActiveTournamentId();
       const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
-      state=raw?JSON.parse(raw):null;
+      state=raw?JSON.parse(raw) as TournamentStateData:null;
     }
     if(!activeTournamentId||!state){
       if(active){setPairs([]);setPlayers([]);setLoading(false);}
       return;
     }
-    const rawPairs=Array.isArray(state?.fixture?.pairs)?state.fixture.pairs:[];
-    const results=Array.isArray(state?.results)?state.results.filter((r:any)=>r.status==="FINALIZADO"):[];
-    const ids=rawPairs.map((p:any)=>Number(p.id)).filter(Number.isFinite);
-    const ranking=buildTournamentRanking(rawPairs.map((p:any)=>({id:Number(p.id),name:String(p.name||"Pareja")})),results.map((r:any)=>({
+    const rawPairs=Array.isArray(state?.fixture?.pairs)?state.fixture.pairs.filter(isTournamentPair):[];
+    const results=Array.isArray(state?.results)?state.results.filter(isTournamentResult).filter(r=>r.status==="FINALIZADO"):[];
+    const ids=rawPairs.map((p: TournamentPairData)=>Number(p.id)).filter(Number.isFinite);
+    const ranking=buildTournamentRanking(rawPairs.map((p: TournamentPairData)=>({id:Number(p.id),name:String(p.name||"Pareja")})),results.map((r: TournamentResultData)=>({
       pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status
     })));
-    const normalizedResults=results.map((r:any)=>({
+    const normalizedResults=results.map((r: TournamentResultData)=>({
       pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status,date:r.date
     }));
     const iq=buildPadelIQState(ids,normalizedResults);
-    const individualPairs:{id:number;playerIds:number[]}[]=rawPairs.map((p:any)=>({
+    const individualPairs:{id:number;playerIds:number[]}[]=rawPairs.map((p: TournamentPairData)=>({
       id:Number(p.id),playerIds:[Number(p.a),Number(p.b)].filter((id:number)=>Number.isFinite(id))
     }));
     const individualIds:number[]=[];
@@ -89,10 +106,10 @@ export default function Jugadores(){
     const individualIQ=buildIndividualPadelIQState(individualIds,individualPairs,normalizedResults);
     const builtPairs:Pair[]=[];
     const builtPlayers:Player[]=[];
-    rawPairs.forEach((p:any)=>{
+    rawPairs.forEach((p: TournamentPairData)=>{
       const id=Number(p.id);const members=splitMembers(p.name);
       if(!Number.isFinite(id)||members.length<2)return;
-      const row=ranking.find((x:any)=>x.id===id);const iqRow=iq[String(id)];
+      const row=ranking.find((x: {id:number})=>x.id===id);const iqRow=iq[String(id)];
       const pj=Number(row?.pj??0),pg=Number(row?.w??0),dg=Number(row?.dg??0),elo=Number(iqRow?.rating??1500);
       const base={category:state?.tournament?.category||"Sin categoría",pj,pg,dg,winRate:pj?Math.round(pg/pj*100):0,strength:[] as string[]};
       const playerAId=Number(p.a);const a:Player={...base,id:String(playerAId),name:members[0],elo:Number(individualIQ[String(playerAId)]?.rating??elo),pairId:id,memberIndex:0};
