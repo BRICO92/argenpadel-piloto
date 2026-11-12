@@ -63,6 +63,7 @@ export default function TorneoCentral() {
         if (!activeTournamentId) activeTournamentId = await resolveActiveTournamentId();
         if (!activeTournamentId) return;
         let config:TournamentMeta|null = null;
+        let publicStateRow: Record<string, any> | null = null;
         if (!supabase) {
           try {
             const rawConfig = localStorage.getItem("argenpadel-pilot-config");
@@ -72,30 +73,28 @@ export default function TorneoCentral() {
           } catch {}
         }
         if (supabase) {
-          let registryQuery = supabase
-            .from("public_tournament_registry")
-            .select("organization_id,organization_slug,organization_name,id,name,type,category,gender,phase,created_at,courts,config")
-            .eq("id", activeTournamentId);
-          if (selectedOrganizationId) registryQuery = registryQuery.eq("organization_id", selectedOrganizationId);
-          if (selectedOrganizationSlug) registryQuery = registryQuery.eq("organization_slug", selectedOrganizationSlug);
-          const { data: registryRow, error: registryError } = await registryQuery.maybeSingle();
-          if (registryError) throw registryError;
+          const { data, error } = await supabase.functions.invoke("public-read-models", {
+            body: { kind: "tournament", tournamentId: activeTournamentId, organizationSlug: selectedOrganizationSlug || undefined },
+          });
+          if (error) throw error;
+          const registryRow = data?.registry;
+          publicStateRow = data?.state || null;
           if (!registryRow) return;
           selectedOrganizationId = String(registryRow.organization_id || "");
-            const safeConfig = registryRow.config && typeof registryRow.config === "object" ? registryRow.config : {};
-            config = {
-              ...safeConfig,
-              organizationId: selectedOrganizationId,
-              organizationSlug: registryRow.organization_slug,
-              id: registryRow.id,
-              name: registryRow.name,
-              tournamentName: safeConfig.tournamentName || registryRow.name,
-              clubName: safeConfig.clubName,
-              type: registryRow.type,
-              category: registryRow.category,
-              gender: registryRow.gender,
-              courts: registryRow.courts,
-            };
+          const safeConfig = registryRow.config && typeof registryRow.config === "object" ? registryRow.config : {};
+          config = {
+            ...safeConfig,
+            organizationId: selectedOrganizationId,
+            organizationSlug: registryRow.organization_slug,
+            id: registryRow.id,
+            name: registryRow.name,
+            tournamentName: safeConfig.tournamentName || registryRow.name,
+            clubName: safeConfig.clubName,
+            type: registryRow.type,
+            category: registryRow.category,
+            gender: registryRow.gender,
+            courts: registryRow.courts,
+          };
         }
         if (!supabase && requestedTournamentId && !config) {
           try {
@@ -108,22 +107,15 @@ export default function TorneoCentral() {
           } catch {}
         }
         let state:TournamentState|null = null;
-        if (supabase) {
-          let stateQuery = supabase
-            .from("public_tournament_state")
-            .select("organization_id,organization_name,tournament_id,phase,tournament,fixture,results,schedule,knockout")
-            .eq("tournament_id", activeTournamentId);
-          if (selectedOrganizationId) stateQuery = stateQuery.eq("organization_id", selectedOrganizationId);
-          const { data, error } = await stateQuery.maybeSingle();
-          if (error) throw error;
-          if (data) state = {
-            tournamentId: data.tournament_id,
-            phase: data.phase,
-            tournament: data.tournament,
-            fixture: data.fixture,
-            results: data.results,
-            schedule: data.schedule,
-            knockout: data.knockout,
+        if (supabase && publicStateRow) {
+          state = {
+            tournamentId: publicStateRow.tournament_id,
+            phase: publicStateRow.phase,
+            tournament: publicStateRow.tournament,
+            fixture: publicStateRow.fixture,
+            results: publicStateRow.results,
+            schedule: publicStateRow.schedule,
+            knockout: publicStateRow.knockout,
           };
         }
         if (!state && !supabase) {
