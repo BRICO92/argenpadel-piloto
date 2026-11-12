@@ -16,9 +16,9 @@ type Archive = {
   id: string;
   name?: string;
   finalizedAt?: string;
-  champion?: { name?: string };
+  champion?: PlayerHistoryArchive["champion"];
   config?: { tournamentName?: string; category?: string; gender?: string; type?: string };
-  results?: unknown[];
+  results?: PlayerHistoryArchive["results"];
   knockoutMatchCount?: number;
   knockout?: { rounds?: unknown[][] };
 };
@@ -51,8 +51,8 @@ export default function HistorialTorneos() {
           });
           if(error)throw error;
           setItems(((response?.data||[]) as Array<{
-            id:string|number;name:string;finalized_at?:string;champion?:Archive["champion"];
-            config?:Archive["config"];results?:unknown[];knockout_match_count?:number;
+            id:string|number;name:string;finalized_at?:string;champion?:PlayerHistoryArchive["champion"];
+            config?:Archive["config"];results?:PlayerHistoryArchive["results"];knockout_match_count?:number;
           }>).map((archive)=>({
             id:String(archive.id),name:archive.name||"Torneo",finalizedAt:archive.finalized_at||undefined,
             champion:archive.champion,config:archive.config,results:Array.isArray(archive.results)?archive.results:[],
