@@ -63,6 +63,6 @@ test("superadmin UI creates a club and prepares an email draft without exposing 
 
 test("failed provisioning never deletes an existing Auth account", () => {
   assert.match(edge, /const createdAuthUser = activationType === "invite"/);
-  assert.equal((edge.match(/if \(createdAuthUser\) await adminClient\.auth\.admin\.deleteUser\(userId\)/g) || []).length, 2);
+  assert.equal((edge.match(/if \(createdAuthUser\) await adminClient\.auth\.admin\.deleteUser\(userId\)/g) || []).length, 3);
   assert.doesNotMatch(edge, /(?<!if \(createdAuthUser\) )await adminClient\.auth\.admin\.deleteUser\(userId\)/);
 });
