@@ -1,5 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.118.0";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.118.0";
 
 const ALLOWED_ORIGINS = new Set([
   "https://argenpadel-piloto.vercel.app",
@@ -46,7 +46,9 @@ function validId(value: unknown): value is string {
     && /^[a-zA-Z0-9_-]+$/.test(String(value));
 }
 
-async function resolveOrganization(admin: ReturnType<typeof createClient>, slug: unknown) {
+type PublicReadAdmin = SupabaseClient<any, "public", "public", any, any>;
+
+async function resolveOrganization(admin: PublicReadAdmin, slug: unknown) {
   let query = admin.from("organizations").select("id,slug,name,is_active").eq("is_active", true);
   if (slug !== undefined && slug !== null && slug !== "") {
     if (!validSlug(slug)) throw new Error("INVALID_ORGANIZATION_SLUG");
