@@ -200,3 +200,9 @@ WHERE left(archive.state_key, length('pilot_tournament_archive_')) = 'pilot_tour
 REVOKE ALL ON public.public_court_availability FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.public_open_matches FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.public_tournament_archives FROM PUBLIC, anon, authenticated;
+
+-- Only the server-side public-read Edge Function may query these sanitized projections.
+GRANT SELECT ON public.public_court_availability,
+  public.public_open_matches,
+  public.public_tournament_archives
+TO service_role;
