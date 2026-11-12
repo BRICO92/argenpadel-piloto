@@ -26,7 +26,8 @@ test("public tournament, pair and player pages use the allowlisted public read e
   const tournament = await app("app/torneo/page.tsx");
   const pair = await app("app/parejas/[id]/page.tsx");
   const player = await app("app/jugadores/[id]/page.tsx");
-  for (const source of [tournament, pair, player]) {
+  const roster = await app("app/jugadores/page.tsx");
+  for (const source of [tournament, pair, player, roster]) {
     assert.match(source, /functions\.invoke\("public-read-models"/);
     assert.doesNotMatch(source, /from\(["']public_tournament_state["']\)|from\(["']public_active_tournament["']\)/);
   }
