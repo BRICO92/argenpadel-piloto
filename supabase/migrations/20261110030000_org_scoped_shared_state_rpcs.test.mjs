@@ -80,3 +80,15 @@ test("finalization guard serializes against concurrent updates of the tournament
   assert.match(creation, /FROM public\.app_shared_state AS shared[\s\S]*?FOR UPDATE/i);
   assert.match(creation, /RAISE EXCEPTION 'Finalized tournaments are immutable'[\s\S]*?ERRCODE = '55000'/i);
 });
+
+test("generic shared-state RPC allows finalization once but blocks all later tournament writes", () => {
+  const persist = sql.split("CREATE OR REPLACE FUNCTION public.persist_app_shared_state_batch(")[1]
+    ?.split("CREATE OR REPLACE FUNCTION public.create_tournament_transaction(")[0] || "";
+  assert.match(persist, /shared\.state_key = 'pilot_tournament_state_' \|\| v_tournament_id/i);
+  assert.match(persist, /shared\.organization_id = p_organization_id[\s\S]*?FOR UPDATE/i);
+  assert.match(persist, /IN \('FINALIZADO', 'FINISHED', 'COMPLETED'\)/i);
+  assert.match(persist, /archive\.state_key = 'pilot_tournament_archive_' \|\| v_tournament_id/i);
+  assert.match(persist, /Finalized tournaments are immutable/i);
+  assert.match(persist, /Archived tournaments are immutable/i);
+  assert.match(persist, /ERRCODE = '55000'/i);
+});
