@@ -160,6 +160,7 @@ DECLARE
   v_state jsonb;
   v_state_exists boolean := false;
   v_state_final boolean := false;
+  v_tournament_status text;
   v_archive_exists boolean := false;
   v_new_state_final boolean := false;
 BEGIN
@@ -858,6 +859,19 @@ GRANT EXECUTE ON FUNCTION public.create_tournament_transaction(uuid, text, jsonb
 
   IF v_state_final THEN
     RAISE EXCEPTION 'Finalized tournaments are immutable'
+      USING ERRCODE = '55000';
+  END IF;
+
+  -- Also honor the canonical status when a client or future workflow marks
+  -- the tournament FINISHED/CANCELLED before its legacy state snapshot changes.
+  SELECT tournament.status::text
+    INTO v_tournament_status
+  FROM public.tournaments AS tournament
+  WHERE tournament.id = v_tournament_id::uuid
+    AND tournament.organization_id = NEW.organization_id;
+
+  IF v_tournament_status IN ('FINISHED', 'CANCELLED') THEN
+    RAISE EXCEPTION 'Finished or cancelled tournaments are immutable'
       USING ERRCODE = '55000';
   END IF;
 
