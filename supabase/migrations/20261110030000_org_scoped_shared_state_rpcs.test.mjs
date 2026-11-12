@@ -38,3 +38,25 @@ test("legacy RPC signatures remain as authenticated, tenant-resolving compatibil
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.create_tournament_transaction\(text, jsonb\) FROM PUBLIC, anon, service_role/i);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.create_tournament_transaction\(text, jsonb\) TO authenticated/i);
 });
+
+test("tournament creation retries can update only DRAFT tournaments", () => {
+  const creation = sql.split("CREATE OR REPLACE FUNCTION public.create_tournament_transaction(")[1]
+    ?.split("-- Compatibility bridge")[0] || "";
+  assert.match(
+    creation,
+    /ON CONFLICT \(id\) DO UPDATE[\s\S]*?WHERE public\.tournaments\.organization_id = p_organization_id\s+AND public\.tournaments\.status = 'DRAFT'[\s\S]*?RETURNING id INTO v_persisted_tournament_id/i,
+  );
+  assert.match(creation, /SELECT tournament\.organization_id, tournament\.status[\s\S]*?FOR UPDATE/i);
+  assert.match(creation, /v_existing_status IS DISTINCT FROM 'DRAFT'/i);
+  assert.match(creation, /Only DRAFT tournaments can be updated through the creation transaction/i);
+  assert.match(creation, /ERRCODE = '55000'/i);
+});
+
+test("tournament update guard is concurrency-safe and fails closed on inaccessible conflicts", () => {
+  const creation = sql.split("CREATE OR REPLACE FUNCTION public.create_tournament_transaction(")[1]
+    ?.split("-- Compatibility bridge")[0] || "";
+  assert.match(creation, /AND public\.tournaments\.status = 'DRAFT'/i);
+  assert.match(creation, /IF NOT FOUND OR v_existing_organization_id IS DISTINCT FROM p_organization_id/i);
+  assert.match(creation, /ERRCODE = '42501'/i);
+  assert.match(creation, /ERRCODE = '40001'/i);
+});
