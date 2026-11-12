@@ -60,3 +60,23 @@ test("tournament update guard is concurrency-safe and fails closed on inaccessib
   assert.match(creation, /ERRCODE = '42501'/i);
   assert.match(creation, /ERRCODE = '40001'/i);
 });
+
+test("tournament creation rejects legacy-finalized and archived state even when canonical status is stale", () => {
+  const creation = sql.split("CREATE OR REPLACE FUNCTION public.create_tournament_transaction(")[1]
+    ?.split("-- Compatibility bridge")[0] || "";
+  assert.match(creation, /shared\.state_key = 'pilot_tournament_state_' \|\| p_tournament_id/i);
+  assert.match(creation, /shared\.organization_id = p_organization_id[\s\S]*?FOR UPDATE/i);
+  assert.match(creation, /v_existing_tournament_state ->> 'phase'/i);
+  assert.match(creation, /v_existing_tournament_state ->> 'status'/i);
+  assert.match(creation, /IN \('FINALIZADO', 'FINISHED', 'COMPLETED'\)/i);
+  assert.match(creation, /archive\.state_key = 'pilot_tournament_archive_' \|\| p_tournament_id/i);
+  assert.match(creation, /Finalized tournaments are immutable/i);
+  assert.match(creation, /Archived tournaments are immutable/i);
+});
+
+test("finalization guard serializes against concurrent updates of the tournament state row", () => {
+  const creation = sql.split("CREATE OR REPLACE FUNCTION public.create_tournament_transaction(")[1]
+    ?.split("-- Compatibility bridge")[0] || "";
+  assert.match(creation, /FROM public\.app_shared_state AS shared[\s\S]*?FOR UPDATE/i);
+  assert.match(creation, /RAISE EXCEPTION 'Finalized tournaments are immutable'[\s\S]*?ERRCODE = '55000'/i);
+});
