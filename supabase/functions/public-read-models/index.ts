@@ -106,6 +106,16 @@ Deno.serve(async (req: Request) => {
         if (error) throw new Error("PUBLIC_READ_FAILED");
         return reply({ data: (data || []).filter((item) => validSlug(item.slug)) }, 200, origin);
       }
+      case "court_availability": {
+        const { data, error } = await admin.from("public_court_availability")
+          .select("id,date,time,court,duration,status,organization_name")
+          .order("date", { ascending: true }).order("time", { ascending: true }).limit(100);
+        if (error) throw new Error("PUBLIC_READ_FAILED");
+        return reply({ data: (data || []).map((slot) => ({
+          id: slot.id, date: slot.date, time: slot.time, court: slot.court,
+          duration: slot.duration, status: slot.status, organization_name: slot.organization_name,
+        })) }, 200, origin);
+      }
       case "open_matches": {
         const { data, error } = await admin.from("public_open_matches")
           .select("id,date,time,court,level,club,organization_name,player_count,spots,status,duration")
