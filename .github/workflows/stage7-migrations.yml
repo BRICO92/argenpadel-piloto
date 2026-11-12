@@ -47,9 +47,13 @@ jobs:
           set -euo pipefail
           output="$(supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
           printf '%s\n' "$output"
-          for version in 20261110010000 20261110020000 20261110030000 20261110040000 20261110050000 20261110060000 20261111070000 20261111080000; do
-            grep -q "$version" <<< "$output" || { echo "::error::Falta $version en dry-run; no se aplicó nada."; exit 1; }
-          done
+          expected="$(printf '%s\\n' 20261110010000 20261110020000 20261110030000 20261110040000 20261110050000 20261110060000 20261111070000 20261111080000 | sort)"
+          actual="$(grep -Eo '20[0-9]{12}' <<< "$output" | sort -u || true)"
+          printf 'Versiones esperadas:\\n%s\\nVersiones detectadas:\\n%s\\n' "$expected" "$actual"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::El dry-run no contiene exactamente las ocho migraciones autorizadas. No se aplicó nada."
+            exit 1
+          fi
       - name: Aplicar migraciones versionadas
         run: supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --yes
       - name: Verificar historial remoto exacto
