@@ -63,7 +63,7 @@ export default function TorneoCentral() {
         if (!activeTournamentId) activeTournamentId = await resolveActiveTournamentId();
         if (!activeTournamentId) return;
         let config:TournamentMeta|null = null;
-        let publicStateRow: Record<string, any> | null = null;
+        let publicStateRow: { tournament_id: string; phase: string; tournament: TournamentMeta; fixture: TournamentState["fixture"]; results: TournamentResult[]; schedule: TournamentSchedule[]; knockout: TournamentState["knockout"] } | null = null;
         if (!supabase) {
           try {
             const rawConfig = localStorage.getItem("argenpadel-pilot-config");
