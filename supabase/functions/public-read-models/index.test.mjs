@@ -28,7 +28,7 @@ test("gallery and archives are scoped to one active organization and return allo
   assert.match(source, /resolveOrganization\(admin, body\.organizationSlug\)/);
   assert.match(source, /eq\("organization_id", organization\.id\)/);
   assert.match(source, /select\("id,category,title,public_url,created_at"\)/);
-  assert.match(source, /select\("id,name,finalized_at,config,champion,fixture,results"\)/);
+  assert.match(source, /select\("id,name,finalized_at,config,champion,fixture,results,knockout_match_count"\)/);
   assert.match(source, /new URL\(url\)\.protocol !== "https:"/);
 });
 
