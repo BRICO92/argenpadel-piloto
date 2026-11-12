@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
       case "archives": {
         const organization = await resolveOrganization(admin, body.organizationSlug);
         const { data, error } = await admin.from("public_tournament_archives")
-          .select("id,name,finalized_at,config,champion,fixture,results")
+          .select("id,name,finalized_at,config,champion,fixture,results,knockout_match_count")
           .eq("organization_id", organization.id)
           .order("finalized_at", { ascending: true }).limit(100);
         if (error) throw new Error("PUBLIC_READ_FAILED");
