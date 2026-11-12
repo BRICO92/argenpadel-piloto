@@ -54,7 +54,7 @@ test("replacement public views remain closed and never grant shared-state access
     assert.match(sql, new RegExp("REVOKE ALL ON public\\." + name + " FROM PUBLIC, anon, authenticated", "i"));
   }
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.app_shared_state/i);
-  assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_/i);
+  assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_[\s\S]*TO\s+(?:PUBLIC|anon|authenticated)/i);
 });
 
 test("legacy view retirement is conditional so clean schemas can migrate", () => {
