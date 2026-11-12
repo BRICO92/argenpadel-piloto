@@ -15,7 +15,7 @@ test("public read endpoint has strict origin, method, payload and operation allo
   assert.match(source, /isAllowedOrigin\(origin\)/);
   assert.match(source, /req\.method !== "POST"/);
   assert.match(source, /raw\.length > 8192/);
-  assert.match(source, /case "organizations"/);\n  assert.match(source, /case "open_matches"/);
+  assert.match(source, /case "organizations"/);\n  assert.match(source, /case "court_availability"/);\n  assert.match(source, /case "open_matches"/);
   assert.match(source, /case "gallery"/);
   assert.match(source, /case "tournament"/);
   assert.match(source, /case "archives"/);
