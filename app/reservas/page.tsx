@@ -53,11 +53,11 @@ export default function Reservas() {
       try {
         setLoadError("");
         if (supabase) {
-          const { data, error } = await supabase
-            .from("public_court_availability")
-            .select("id,date,time,court,duration,status");
+          const { data, error } = await supabase.functions.invoke("public-read-models", {
+            body: { kind: "court_availability" },
+          });
           if (error) throw error;
-          setSlots(sanitizeSlots(data));
+          setSlots(sanitizeSlots(data?.data));
         } else {
           const raw = localStorage.getItem("argenpadel-court-slots");
           if (raw) setSlots(sanitizeSlots(JSON.parse(raw)));
@@ -104,7 +104,7 @@ export default function Reservas() {
         <div className={styles.sectionTitle}><h2>Disponibilidad</h2><span>LIBRE · RESERVADA</span></div>
         {slots.map((slot) => (
           <article key={slot.id} className={slot.status === "LIBRE" ? styles.slot : styles.slotReserved}>
-            <div><strong>{slot.court}</strong><span>{slot.date} · {slot.time} · {slot.duration || 60} min</span></div>
+            <div><strong>{slot.court}</strong>{slot.club&&<small>{slot.club}</small>}<span>{slot.date} · {slot.time} · {slot.duration || 60} min</span></div>
             <div className={styles.state}>
               {slot.status === "LIBRE" ? (
                 <><b>LIBRE</b><a href={link(slot)} target="_blank" rel="noreferrer"><MessageCircle size={16} /> Consultar / reservar</a></>
