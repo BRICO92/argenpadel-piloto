@@ -11,6 +11,7 @@ import {
 } from "../../lib/player-history-sources";
 
 type ClubChoice={slug:string;name:string;city?:string};
+const isRecord=(value:unknown):value is Record<string,unknown>=>typeof value==="object"&&value!==null&&!Array.isArray(value);
 type Archive = {
   id: string;
   name?: string;
@@ -19,6 +20,7 @@ type Archive = {
   config?: { tournamentName?: string; category?: string; gender?: string; type?: string };
   results?: unknown[];
   knockoutMatchCount?: number;
+  knockout?: { rounds?: unknown[][] };
 };
 
 export default function HistorialTorneos() {
@@ -80,7 +82,7 @@ export default function HistorialTorneos() {
           config: archive.config,
           results: archive.results,
           knockoutMatchCount: Array.isArray(archive.knockout?.rounds)
-            ? archive.knockout.rounds.flat().filter((match: any) => match?.winner !== null && match?.winner !== undefined).length
+            ? archive.knockout.rounds.flat().filter((match: unknown) => isRecord(match) && match.winner !== null && match.winner !== undefined).length
             : 0,
         })));
       } catch (error) {
