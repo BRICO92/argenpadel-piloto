@@ -30,6 +30,11 @@ const isTournamentResult=(value:unknown):value is TournamentResultData=>{
 };
 
 function splitMembers(name:string){return String(name||"").split("/").map(x=>x.trim()).filter(Boolean).slice(0,2);}
+function toOptionalFiniteNumber(value:number|string|undefined):number|undefined{
+ if(value===undefined||value===null||value==="")return undefined;
+ const parsed=typeof value==="number"?value:Number(value);
+ return Number.isFinite(parsed)?parsed:undefined;
+}
 
 export default function Jugadores(){
  const [tab,setTab]=useState<"parejas"|"ranking"|"plantel">("parejas");
