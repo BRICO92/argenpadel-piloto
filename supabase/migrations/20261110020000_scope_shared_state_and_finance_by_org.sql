@@ -67,16 +67,7 @@ CREATE INDEX gallery_photos_organization_active_created_idx
   ON public.gallery_photos (organization_id, created_at DESC)
   WHERE active IS TRUE;
 DROP POLICY IF EXISTS gallery_public_read ON public.gallery_photos;
-CREATE POLICY gallery_public_read_org
-  ON public.gallery_photos FOR SELECT TO anon, authenticated
-  USING (
-    active IS TRUE
-    AND EXISTS (
-      SELECT 1 FROM public.organizations AS organization
-      WHERE organization.id = gallery_photos.organization_id
-        AND organization.is_active IS TRUE
-    )
-  );
+DROP POLICY IF EXISTS gallery_public_read_org ON public.gallery_photos;
 REVOKE SELECT ON public.gallery_photos FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.gallery_photos TO service_role;
 
