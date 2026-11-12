@@ -9,12 +9,15 @@ type AdminRouteGuardProps = { children: ReactNode };
 
 export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
   const router = useRouter();
-  const [authorized, setAuthorized] = useState(supabase === null);
+  // Local-only administration is a development convenience, never a
+  // production authentication mode. Preview has Supabase enabled explicitly.
+  const localAdminModeAllowed = process.env.NODE_ENV !== "production";
+  const [authorized, setAuthorized] = useState(supabase === null && localAdminModeAllowed);
   const [checking, setChecking] = useState(supabase !== null);
 
   useEffect(() => {
     if (!supabase) {
-      setAuthorized(true);
+      setAuthorized(localAdminModeAllowed);
       setChecking(false);
       return;
     }
@@ -53,7 +56,9 @@ export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
   if (!authorized) {
     return (
       <main role="status" aria-live="polite" style={{ minHeight: "40vh", display: "grid", placeItems: "center" }}>
-        Acceso restringido. Redirigiendo al inicio de sesión…
+        {!supabase && !localAdminModeAllowed
+          ? "Panel administrativo bloqueado: la autenticación segura no está habilitada en este entorno."
+          : "Acceso restringido. Redirigiendo al inicio de sesión…" }
       </main>
     );
   }
