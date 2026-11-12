@@ -77,7 +77,7 @@ CREATE POLICY gallery_public_read_org
         AND organization.is_active IS TRUE
     )
   );
-REVOKE ALL ON public.gallery_photos FROM PUBLIC, anon, authenticated;
+REVOKE SELECT ON public.gallery_photos FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.gallery_photos TO service_role;
 
 CREATE INDEX app_shared_state_org_updated_idx
