@@ -1,5 +1,3 @@
-const MANAGER_ROLES = new Set(["club_admin", "superadmin"]);
-
 /**
  * Resolve a single organization the signed-in user is allowed to manage.
  * Never infer an organization from local storage, tournament metadata, or a
