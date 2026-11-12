@@ -9,6 +9,7 @@ import { ArrowLeft, Trophy, UserPlus, Users, Check, ChevronRight, Share2, Extern
 import styles from "./vinculacion.module.css";
 import TournamentFlow from "../components/TournamentFlow";
 
+type TournamentConfig={suma?:number|string;type?:string;pairCount?:number|string};
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA"; type Player={id:number,name:string,level:string,hand:string,age:number,phone:string,email:string,instagram:string,facebook:string}; type KitColor="BLANCO"|"NEGRO"|"AZUL"|"ROJO"; const kitColors:KitColor[]=["BLANCO","NEGRO","AZUL","ROJO"];
 
 export default function Vinculacion(){
@@ -20,9 +21,9 @@ export default function Vinculacion(){
  const [expanded,setExpanded]=useState<number|null>(null);
  const [query,setQuery]=useState(""); const [playerSearchMode,setPlayerSearchMode]=useState<"list"|"search">("list");
  const [paid,setPaid]=useState<number[]>([]); const [pairsLoaded,setPairsLoaded]=useState(false); const [paymentMethod,setPaymentMethod]=useState<PaymentMethod>("EFECTIVO"); const [pairColors,setPairColors]=useState<Record<number,{local:KitColor;visitante:KitColor}>>({});
- const [config,setConfig]=useState<Record<string,any>>({});
+ const [config,setConfig]=useState<TournamentConfig>({});
  const [tournamentId,setTournamentId]=useState("");
- useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-pilot-config");setConfig(raw?JSON.parse(raw):{})}catch{setConfig({})} void resolveActiveTournamentId().then(setTournamentId)},[]);
+ useEffect(()=>{try{const raw=localStorage.getItem("argenpadel-pilot-config");setConfig(raw?JSON.parse(raw) as TournamentConfig:{})}catch{setConfig({})} void resolveActiveTournamentId().then(setTournamentId)},[]);
  const pairsStateKey=tournamentId?tournamentSharedKey("pilot_pairs",tournamentId):""; const pairsLocalKey=tournamentId?tournamentLocalKey("argenpadel-piloto-pairs",tournamentId):"";
  const syncState=async(key:string,data:unknown)=>{if(supabase){const {organizationId}=await resolveManagedOrganizationContext();const {error}=await supabase.from("app_shared_state").upsert({organization_id:organizationId,state_key:key,data,updated_at:new Date().toISOString()},{onConflict:"organization_id,state_key"});if(error)throw error;}}; const sumaTarget=Number(config.suma)||null; const isSuma=config.type==="SUMA"; const [pairCount,setPairCount]=useState(8); useEffect(()=>{const n=Number(config.pairCount);setPairCount([4,8,16].includes(n)?n:8)},[config.pairCount]);
  const playerCapacity=pairCount*2;
