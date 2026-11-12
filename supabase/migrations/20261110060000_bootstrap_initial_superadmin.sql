@@ -64,6 +64,19 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
+  -- organization_members.user_id references profiles(id). No auth.users
+  -- trigger creates this row in the current project, so bootstrap it explicitly.
+  INSERT INTO public.profiles (id, display_name)
+  SELECT v_user_id,
+         COALESCE(
+           NULLIF(btrim(u.raw_user_meta_data ->> 'full_name'), ''),
+           NULLIF(btrim(u.raw_user_meta_data ->> 'name'), ''),
+           split_part(u.email, '@', 1)
+         )
+  FROM auth.users AS u
+  WHERE u.id = v_user_id
+  ON CONFLICT (id) DO NOTHING;
+
   INSERT INTO public.organizations (name, slug)
   VALUES (btrim(p_organization_name), p_organization_slug)
   RETURNING id INTO v_organization_id;
