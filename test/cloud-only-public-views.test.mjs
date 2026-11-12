@@ -13,15 +13,18 @@ test("player roster and ranking never expose master contacts or fall back to loc
   const source = await readFile("app/jugadores/page.tsx", "utf8");
   assert.match(source, /El plantel maestro puede contener teléfono y correo/);
   assert.match(source, /roster=\[\]/);
-  assert.match(source, /public_active_tournament/);
-  assert.match(source, /public_tournament_state/);
+  assert.match(source, /functions\.invoke\("public-read-models"/);
+  assert.match(source, /kind:\s*"tournament"/);
+  assert.doesNotMatch(source, /from\(["']public_active_tournament["']\)|from\(["']public_tournament_state["']\)/);
   assert.doesNotMatch(source, /from\(["']app_shared_state["']\)/);
 });
 
 test("court reservations use the sanitized public availability view in Supabase mode", async () => {
   const source = await readFile("app/reservas/page.tsx", "utf8");
   assert.match(source, /useState<Slot\[]>\(supabase\s*\?\s*\[\]\s*:\s*base\)/);
-  assert.match(source, /if\s*\(supabase\)[\s\S]*?public_court_availability[\s\S]*?\}\s*else\s*\{/);
+  assert.match(source, /functions\.invoke\("public-read-models"/);
+  assert.match(source, /kind:\s*"court_availability"/);
+  assert.doesNotMatch(source, /from\(["']public_court_availability["']\)/);
   assert.doesNotMatch(source, /from\("app_shared_state"\)/);
   assert.doesNotMatch(source, /if\(!loaded\)/);
 });
@@ -29,13 +32,18 @@ test("court reservations use the sanitized public availability view in Supabase 
 test("gallery does not display demo or local photos when Supabase is enabled", async () => {
   const source = await readFile("app/galeria/page.tsx", "utf8");
   assert.match(source, /useState<Photo\[]>\(supabase\?\[\]:defaults\)/);
-  assert.match(source, /if\(supabase\)\{[\s\S]*?setPhotos\(livePhotos\);[\s\S]*?return;/);
+  assert.match(source, /kind:\s*"organizations"/);
+  assert.match(source, /kind:\s*"gallery"/);
+  assert.match(source, /setPhotos\(livePhotos\)/);
+  assert.doesNotMatch(source, /from\(["']gallery_photos["']\)|from\(["']public_club_info["']\)/);
 });
 
 test("open matches use a sanitized projection and do not update local cache in cloud mode", async () => {
   const source = await readFile("app/partidos-abiertos/page.tsx", "utf8");
   assert.match(source, /useState<OpenMatch\[]>\(supabase\s*\?\s*\[\]\s*:\s*demo\)/);
-  assert.match(source, /from\("public_open_matches"\)/);
+  assert.match(source, /functions\.invoke\("public-read-models"/);
+  assert.match(source, /kind:\s*"open_matches"/);
+  assert.doesNotMatch(source, /from\(["']public_open_matches["']\)/);
   assert.doesNotMatch(source, /from\("app_shared_state"\)/);
   assert.match(source, /disabled=\{Boolean\(supabase\)\}/);
   assert.match(source, /La inscripción online está temporalmente deshabilitada/);
@@ -56,20 +64,25 @@ test("Americano never loads local pairs over cloud pairs and saves duration to t
 test("public tournament pages use sanitized views and never query shared JSON directly", async () => {
   for (const path of ["app/torneo/page.tsx","app/mesa-cuadro-final/page.tsx","app/parejas/[id]/page.tsx","app/jugadores/[id]/page.tsx"]) {
     const source = await readFile(path, "utf8");
-    assert.match(source, /public_active_tournament|public_tournament_state/);
+    assert.match(source, /functions\.invoke\("public-read-models"/);
+    assert.match(source, /kind:\s*"tournament"/);
     assert.doesNotMatch(source, /from\(["']app_shared_state["']\)/, path);
   }
 });
 
 test("player history uses sanitized finalized archives in cloud mode", async () => {
   const source = await readFile("app/jugadores/[id]/page.tsx", "utf8");
-  assert.match(source, /public_tournament_archives/);
+  assert.match(source, /functions\.invoke\("public-read-models"/);
+  assert.match(source, /kind:\s*"archives"/);
+  assert.doesNotMatch(source, /from\(["']public_tournament_archives["']\)/);
   assert.doesNotMatch(source, /from\(["']app_shared_state["']\)/);
 });
 
 test("gallery uses a public club display projection", async () => {
   const source = await readFile("app/galeria/page.tsx", "utf8");
-  assert.match(source, /public_club_info/);
+  assert.match(source, /kind:\s*"gallery"/);
+  assert.match(source, /kind:\s*"organizations"/);
+  assert.doesNotMatch(source, /from\(["']public_club_info["']\)|from\(["']gallery_photos["']\)/);
   assert.doesNotMatch(source, /readSharedState|from\(["']app_shared_state["']\)/);
 });
 
