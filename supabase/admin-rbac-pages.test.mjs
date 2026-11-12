@@ -44,3 +44,12 @@ test("initial superadmin bootstrap is exposed only through the verified account 
   assert.equal(source.includes("hasAdminRole("), false);
   assert.equal(source.includes("user_metadata"), false);
 });
+
+test("production admin routes fail closed when Supabase authentication is not enabled", async () => {
+  const source = await readFile("app/components/AdminRouteGuard.tsx", "utf8");
+  assert.ok(source.includes('process.env.NODE_ENV !== "production"'));
+  assert.ok(source.includes("supabase === null && localAdminModeAllowed"));
+  assert.ok(source.includes("setAuthorized(localAdminModeAllowed)"));
+  assert.ok(source.includes("Panel administrativo bloqueado"));
+  assert.equal(source.includes("setAuthorized(true);\n      setChecking(false);"), false);
+});
