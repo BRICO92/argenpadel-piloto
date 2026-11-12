@@ -10,7 +10,7 @@ import {
   type PlayerHistoryArchive,
 } from "../../lib/player-history-sources";
 
-type Archive = {
+type ClubChoice={slug:string;name:string;city?:string};\ntype Archive = {
   id: string;
   name?: string;
   finalizedAt?: string;
@@ -23,26 +23,36 @@ type Archive = {
 export default function HistorialTorneos() {
   const [items, setItems] = useState<Archive[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState("");\n  const [clubs,setClubs]=useState<ClubChoice[]>([]);
 
   useEffect(() => {
     (async () => {
       try {
         setLoadError("");
         if (supabase) {
-          const { data, error } = await supabase
-            .from("public_tournament_archives")
-            .select("id,name,finalized_at,champion,config,results,knockout_match_count")
-            .order("finalized_at", { ascending: true });
-          if (error) throw error;
-          setItems((data || []).map((archive) => ({
-            id: String(archive.id),
-            name: archive.name || "Torneo",
-            finalizedAt: archive.finalized_at || undefined,
-            champion: archive.champion as Archive["champion"],
-            config: archive.config as Archive["config"],
-            results: Array.isArray(archive.results) ? archive.results : [],
-            knockoutMatchCount: Number(archive.knockout_match_count) || 0,
+          let organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||"";
+          if(!organizationSlug){
+            const {data:directory,error:directoryError}=await supabase.functions.invoke("public-read-models",{body:{kind:"organizations"}});
+            if(directoryError)throw directoryError;
+            const activeClubs=(directory?.data||[]) as ClubChoice[];
+            if(activeClubs.length!==1){
+              setClubs(activeClubs);
+              if(activeClubs.length===0)setLoadError("Todavía no hay clubes activos para consultar.");
+              return;
+            }
+            organizationSlug=activeClubs[0].slug;
+          }
+          const {data:response,error}=await supabase.functions.invoke("public-read-models",{
+            body:{kind:"archives",organizationSlug},
+          });
+          if(error)throw error;
+          setItems(((response?.data||[]) as Array<{
+            id:string|number;name:string;finalized_at?:string;champion?:Archive["champion"];
+            config?:Archive["config"];results?:unknown[];knockout_match_count?:number;
+          }>).map((archive)=>({
+            id:String(archive.id),name:archive.name||"Torneo",finalizedAt:archive.finalized_at||undefined,
+            champion:archive.champion,config:archive.config,results:Array.isArray(archive.results)?archive.results:[],
+            knockoutMatchCount:Number(archive.knockout_match_count)||0,
           })));
           return;
         }
@@ -92,6 +102,7 @@ export default function HistorialTorneos() {
         <h1 style={{ fontSize: "clamp(32px,5vw,54px)", margin: "10px 0" }}>Torneos <i style={{ fontFamily: "Georgia", fontWeight: 400 }}>finalizados</i></h1>
         <p style={{ color: "#91a4ab", maxWidth: 700, lineHeight: 1.6 }}>Cada ficha conserva el campeón y la información guardada al cierre. Este apartado es de consulta: no permite reabrir ni editar competencias finalizadas.</p>
         {loadError && <p role="alert" style={{ color: "#ffb4b4" }}>{loadError}</p>}
+        {clubs.length>1&&<section style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:18}}><strong>Elegí el club:</strong>{clubs.map(club=><Link key={club.slug} href={`/historial-torneos?organizationSlug=${encodeURIComponent(club.slug)}`} style={{color:"#d8e7e3"}}>{club.name}{club.city?` · ${club.city}`:""} →</Link>)}</section>}
         {loading ? <p>Cargando historial…</p> : items.length === 0 ? (
           <div style={{ padding: 24, border: "1px dashed #30434b", borderRadius: 14, color: "#91a4ab" }}>Todavía no hay torneos finalizados archivados.</div>
         ) : (
