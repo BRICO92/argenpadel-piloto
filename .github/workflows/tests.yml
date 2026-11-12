@@ -44,6 +44,12 @@ jobs:
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
 
+      - name: Configurar Deno para funciones Edge
+        uses: denoland/setup-deno@v2
+
+      - name: Verificar tipos de la función pública Supabase
+        run: deno check --no-lock supabase/functions/public-read-models/index.ts
+
       - name: Ejecutar bot de auditoría de seguridad estática
         run: npm run audit:security
 
