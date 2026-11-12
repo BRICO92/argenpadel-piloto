@@ -26,7 +26,10 @@ const isTournamentResult=(value:unknown):value is TournamentResultData & {status
  return (typeof result.pairA==="number"||typeof result.pairA==="string")&&
   (typeof result.pairB==="number"||typeof result.pairB==="string")&&
   (typeof result.scoreA==="number"||typeof result.scoreA==="string")&&
-  (typeof result.scoreB==="number"||typeof result.scoreB==="string")&&result.status==="FINALIZADO"&&\n  [result.pairA,result.pairB,result.scoreA,result.scoreB].every(item=>Number.isFinite(Number(item)))&&\n  (result.tbA===undefined||Number.isFinite(Number(result.tbA)))&&\n  (result.tbB===undefined||Number.isFinite(Number(result.tbB)));
+  (typeof result.scoreB==="number"||typeof result.scoreB==="string")&&result.status==="FINALIZADO"&&
+  [result.pairA,result.pairB,result.scoreA,result.scoreB].every(item=>Number.isFinite(Number(item)))&&
+  (result.tbA===undefined||Number.isFinite(Number(result.tbA)))&&
+  (result.tbB===undefined||Number.isFinite(Number(result.tbB)));
 };
 
 function splitMembers(name:string){return String(name||"").split("/").map(x=>x.trim()).filter(Boolean).slice(0,2);}
@@ -96,11 +99,11 @@ export default function Jugadores(){
     const rawPairs=Array.isArray(state?.fixture?.pairs)?state.fixture.pairs.filter(isTournamentPair):[];
     const results=Array.isArray(state?.results)?state.results.filter(isTournamentResult).filter(r=>r.status==="FINALIZADO"):[];
     const ids=rawPairs.map((p: TournamentPairData)=>Number(p.id)).filter(Number.isFinite);
-    const ranking=buildTournamentRanking(rawPairs.map((p: TournamentPairData)=>({id:Number(p.id),name:String(p.name||"Pareja")})),results.map((r: TournamentResultData)=>({
+    const ranking=buildTournamentRanking(rawPairs.map((p: TournamentPairData)=>({id:Number(p.id),name:String(p.name||"Pareja")})),results.map((r: TournamentResultData & {status:"FINALIZADO"})=>({
       pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:toOptionalFiniteNumber(r.tbA),tbB:toOptionalFiniteNumber(r.tbB),status:r.status
     })));
     const normalizedResults=results.map((r: TournamentResultData)=>({
-      pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status,date:r.date
+      pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:toOptionalFiniteNumber(r.tbA),tbB:toOptionalFiniteNumber(r.tbB),status:r.status,date:r.date
     }));
     const iq=buildPadelIQState(ids,normalizedResults);
     const individualPairs:{id:number;playerIds:number[]}[]=rawPairs.map((p: TournamentPairData)=>({
