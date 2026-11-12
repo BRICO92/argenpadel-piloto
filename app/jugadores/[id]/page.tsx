@@ -101,7 +101,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
     supabaseRows.push(...((archiveResponse?.data||[]) as Array<Record<string,unknown>>).map((row)=>({
       state_key:"pilot_tournament_archive_"+String(row.id),
       data:{id:row.id,name:row.name,finalizedAt:row.finalized_at,phase:"FINALIZADO",config:row.config,champion:row.champion,fixture:row.fixture,results:row.results}
-    })));
+    } as SupabaseArchiveRow)));
    }catch(error){console.error("No se pudo cargar el historial público del club",error);}}
    const uniqueArchives=mergePlayerHistoryArchives(localArchives,supabaseRows);
    const historical=buildPlayerHistory(memberPlayerId,uniqueArchives);
