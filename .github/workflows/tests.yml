@@ -110,7 +110,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_MIGRATION_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
     steps:
       - name: Descargar código del PR autorizado
         uses: actions/checkout@v7
@@ -134,24 +134,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
-            echo "::error::Falta SUPABASE_DB_URL; no se aplicará ninguna migración."
+          if [[ -z "${SUPABASE_MIGRATION_DB_URL:-}" ]]; then
+            echo "::error::Falta SUPABASE_MIGRATION_DB_URL; no se aplicará ninguna migración."
             exit 1
           fi
-          identity="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_table_privilege(current_user, (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'supabase_migrations' AND c.relname = 'schema_migrations'), 'SELECT');")"
+          identity="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), r.rolsuper, has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_schema_privilege(current_user, 'public', 'CREATE') FROM pg_roles r WHERE r.rolname = current_user;")"
           echo "Identidad y permisos de la conexión (sin credenciales): $identity"
-          IFS='|' read -r db_user db_session db_version schema_usage history_select <<< "$identity"
-          if [[ "$schema_usage" != "t" || "$history_select" != "t" ]]; then
-            echo "::error::La conexión SUPABASE_DB_URL no puede leer el historial de migraciones. Se detiene sin aplicar cambios; usar una conexión postgres/supabase_admin."
+          IFS='|' read -r db_user db_session db_version is_superuser schema_usage public_create <<< "$identity"
+          if [[ "$is_superuser" != "t" || "$schema_usage" != "t" || "$public_create" != "t" ]]; then
+            echo "::error::SUPABASE_MIGRATION_DB_URL debe usar el rol postgres/supabase_admin con acceso al historial y permiso de creación en public. No se aplicó nada."
             exit 1
           fi
-          current="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
+          current="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
           echo "Última versión remota antes de aplicar: $current"
           if [[ "$current" != "20261025021850" ]]; then
             echo "::error::Baseline inesperado ($current). Se esperaba 20261025021850; se detiene sin cambios."
             exit 1
           fi
-          pending="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000');")"
+          pending="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000');")"
           if [[ "$pending" != "0" ]]; then
             echo "::error::Hay versiones objetivo ya registradas. Se detiene para reconciliar el historial."
             exit 1
@@ -162,7 +162,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          output="$(supabase db push --remote="$SUPABASE_DB_URL" --dry-run 2>&1)"
+          output="$(supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
           printf '%s\n' "$output"
           for version in 20261110010000 20261110020000 20261110030000 20261110040000 20261110050000 20261110060000 20261111070000 20261111080000; do
             if ! grep -q "$version" <<< "$output"; then
@@ -172,21 +172,21 @@ jobs:
           done
 
       - name: Aplicar las migraciones desde el repositorio, respetando sus timestamps
-        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+        run: supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --yes
 
       - name: Verificar historial remoto exacto
         shell: bash
         run: |
           set -euo pipefail
-          applied="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000');")"
-          latest="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
+          applied="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000');")"
+          latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
           echo "Versiones de Etapa 7 aplicadas: $applied / 8"
           echo "Última versión remota: $latest"
           if [[ "$applied" != "8" || "$latest" != "20261111080000" ]]; then
             echo "::error::El historial remoto no coincide con los ocho archivos versionados."
             exit 1
           fi
-          supabase migration list --remote="$SUPABASE_DB_URL"
+          supabase migration list --remote="$SUPABASE_MIGRATION_DB_URL"
 
       - name: Publicar resumen de aplicación
         if: always()
