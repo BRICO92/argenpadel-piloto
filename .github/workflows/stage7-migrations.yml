@@ -11,11 +11,11 @@ permissions:
   contents: read
 jobs:
   apply-stage7-migrations:
-    if: \${{ github.ref == 'refs/heads/fix/stage7-org-scope-foundation' && inputs.confirm_apply }}
+    if: ${{ github.ref == 'refs/heads/fix/stage7-org-scope-foundation' && inputs.confirm_apply }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      SUPABASE_MIGRATION_DB_URL: \${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+      SUPABASE_MIGRATION_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -62,10 +62,10 @@ jobs:
           supabase migration list --remote="$SUPABASE_MIGRATION_DB_URL"
   live-supabase-audit:
     needs: apply-stage7-migrations
-    if: \${{ needs.apply-stage7-migrations.result == 'success' }}
+    if: ${{ needs.apply-stage7-migrations.result == 'success' }}
     runs-on: ubuntu-latest
     env:
-      SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - name: Exigir conexión de auditoría
         shell: bash
