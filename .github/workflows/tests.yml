@@ -138,7 +138,7 @@ jobs:
             echo "::error::Falta SUPABASE_DB_URL; no se aplicará ninguna migración."
             exit 1
           fi
-          identity="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_table_privilege(current_user, 'supabase_migrations.schema_migrations', 'SELECT');")"
+          identity="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_table_privilege(current_user, (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'supabase_migrations' AND c.relname = 'schema_migrations'), 'SELECT');")"
           echo "Identidad y permisos de la conexión (sin credenciales): $identity"
           IFS='|' read -r db_user db_session db_version schema_usage history_select <<< "$identity"
           if [[ "$schema_usage" != "t" || "$history_select" != "t" ]]; then
