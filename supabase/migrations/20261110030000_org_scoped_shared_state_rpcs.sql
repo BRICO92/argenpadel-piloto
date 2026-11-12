@@ -13,6 +13,8 @@ SET row_security = on
 AS $function$
 DECLARE
   v_tournament_id text;
+  v_existing_tournament_state jsonb;
+  v_has_tournament_archive boolean := false;
 BEGIN
   IF p_organization_id IS NULL OR NOT private.can_manage_org(p_organization_id) THEN
     RAISE EXCEPTION 'Organization management permission is required'
@@ -95,6 +97,38 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Shared-state payload tournamentId does not match its key'
       USING ERRCODE = '22023';
+  END IF;
+
+  -- Finalization may be written through this generic state RPC. Permit the
+  -- transition into FINALIZADO once, then reject every later write. Locking
+  -- the state row serializes edits against a concurrent finalization.
+  SELECT shared.data
+    INTO v_existing_tournament_state
+  FROM public.app_shared_state AS shared
+  WHERE shared.organization_id = p_organization_id
+    AND shared.state_key = 'pilot_tournament_state_' || v_tournament_id
+  FOR UPDATE;
+
+  IF FOUND AND upper(COALESCE(
+    NULLIF(v_existing_tournament_state ->> 'phase', ''),
+    NULLIF(v_existing_tournament_state ->> 'status', ''),
+    NULLIF(v_existing_tournament_state -> 'tournament' ->> 'status', ''),
+    ''
+  )) IN ('FINALIZADO', 'FINISHED', 'COMPLETED') THEN
+    RAISE EXCEPTION 'Finalized tournaments are immutable'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.app_shared_state AS archive
+    WHERE archive.organization_id = p_organization_id
+      AND archive.state_key = 'pilot_tournament_archive_' || v_tournament_id
+  ) INTO v_has_tournament_archive;
+
+  IF v_has_tournament_archive THEN
+    RAISE EXCEPTION 'Archived tournaments are immutable'
+      USING ERRCODE = '55000';
   END IF;
 
   INSERT INTO public.app_shared_state (organization_id, state_key, data, updated_at)
