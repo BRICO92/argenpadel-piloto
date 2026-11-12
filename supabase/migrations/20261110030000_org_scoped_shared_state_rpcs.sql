@@ -207,13 +207,15 @@ BEGIN
 
   -- Archive rows are append-only. A first, well-formed finalization archive is
   -- accepted; ON CONFLICT updates and later edits are rejected.
-  IF NEW.state_key LIKE 'pilot_tournament_archive_%' THEN
-    v_tournament_id := substring(
-      NEW.state_key FROM '^pilot_tournament_archive_([0-9a-fA-F-]{36})$'
-    );
-
-    IF v_tournament_id IS NULL
-       OR NEW.data ->> 'id' IS DISTINCT FROM v_tournament_id
+  v_tournament_id := substring(
+    NEW.state_key FROM '^pilot_tournament_archive_([0-9a-fA-F-]{36})$'
+  );
+  IF v_tournament_id IS NOT NULL THEN
+    IF TG_OP = 'UPDATE' THEN
+      RAISE EXCEPTION 'Tournament archives are immutable'
+        USING ERRCODE = '55000';
+    END IF;
+    IF COALESCE(NEW.data ->> 'id', NEW.data ->> 'tournamentId') IS DISTINCT FROM v_tournament_id
        OR NOT (
          upper(COALESCE(NEW.data ->> 'phase', '')) IN ('FINALIZADO', 'FINISHED', 'COMPLETED')
          OR NULLIF(NEW.data ->> 'finalizedAt', '') IS NOT NULL
@@ -221,70 +223,74 @@ BEGIN
       RAISE EXCEPTION 'Tournament archive payload is invalid'
         USING ERRCODE = '22023';
     END IF;
-
-    IF TG_OP = 'UPDATE' THEN
-      RAISE EXCEPTION 'Tournament archives are immutable'
-        USING ERRCODE = '55000';
-    END IF;
     RETURN NEW;
   END IF;
 
+  -- Every tournament-scoped state key is protected, not only the summary row.
   v_tournament_id := substring(
-    NEW.state_key FROM '^pilot_tournament_state_([0-9a-fA-F-]{36})$'
+    NEW.state_key FROM '^pilot_(?:fixture|results|schedule|tournament_state|knockout|padeliq|pairs)_([0-9a-fA-F-]{36})$'
   );
   IF v_tournament_id IS NULL THEN
     RETURN NEW;
   END IF;
-  v_organization_id := NEW.organization_id;
 
-  SELECT EXISTS (
-    SELECT 1
-    FROM public.app_shared_state AS archive
-    WHERE archive.organization_id = v_organization_id
-      AND archive.state_key = 'pilot_tournament_archive_' || v_tournament_id
-  ) INTO v_archive_exists;
+  SELECT shared.data
+    INTO v_state
+  FROM public.app_shared_state AS shared
+  WHERE shared.organization_id = NEW.organization_id
+    AND shared.state_key = 'pilot_tournament_state_' || v_tournament_id
+  FOR UPDATE;
+  v_state_exists := FOUND;
+  v_state_final := v_state_exists AND upper(COALESCE(
+    NULLIF(v_state ->> 'phase', ''),
+    NULLIF(v_state ->> 'status', ''),
+    NULLIF(v_state -> 'tournament' ->> 'status', ''),
+    ''
+  )) IN ('FINALIZADO', 'FINISHED', 'COMPLETED');
 
+  IF v_state_final THEN
+    RAISE EXCEPTION 'Finalized tournaments are immutable'
+      USING ERRCODE = '55000';
+  END IF;
+
+  -- Also honor the canonical status when a client or future workflow marks
+  -- the tournament FINISHED/CANCELLED before its legacy state snapshot changes.
   SELECT tournament.status::text
     INTO v_tournament_status
   FROM public.tournaments AS tournament
   WHERE tournament.id = v_tournament_id::uuid
-    AND tournament.organization_id = v_organization_id;
+    AND tournament.organization_id = NEW.organization_id;
 
   IF v_tournament_status IN ('FINISHED', 'CANCELLED') THEN
     RAISE EXCEPTION 'Finished or cancelled tournaments are immutable'
       USING ERRCODE = '55000';
   END IF;
 
-  v_new_state_final := upper(COALESCE(
-    NULLIF(NEW.data ->> 'phase', ''),
-    NULLIF(NEW.data ->> 'status', ''),
-    NULLIF(NEW.data -> 'tournament' ->> 'status', ''),
-    ''
-  )) IN ('FINALIZADO', 'FINISHED', 'COMPLETED');
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.app_shared_state AS archive
+    WHERE archive.organization_id = NEW.organization_id
+      AND archive.state_key = 'pilot_tournament_archive_' || v_tournament_id
+  ) INTO v_archive_exists;
 
-  IF TG_OP = 'UPDATE'
-     AND NEW.state_key = 'pilot_tournament_state_' || v_tournament_id THEN
-    v_state_final := upper(COALESCE(
-      NULLIF(OLD.data ->> 'phase', ''),
-      NULLIF(OLD.data ->> 'status', ''),
-      NULLIF(OLD.data -> 'tournament' ->> 'status', ''),
+  IF v_archive_exists THEN
+    v_new_state_final := upper(COALESCE(
+      NULLIF(NEW.data ->> 'phase', ''),
+      NULLIF(NEW.data ->> 'status', ''),
+      NULLIF(NEW.data -> 'tournament' ->> 'status', ''),
       ''
     )) IN ('FINALIZADO', 'FINISHED', 'COMPLETED');
 
-    IF v_state_final THEN
-      RAISE EXCEPTION 'Finalized tournaments are immutable'
-        USING ERRCODE = '55000';
-    END IF;
-
-    -- The normal finalization batch writes the archive before the state row.
-    -- Permit that one-way transition, but never a later edit to finalized state.
-    IF v_archive_exists AND NOT v_new_state_final THEN
+    -- The normal finalization batch writes the schedule, then the immutable
+    -- archive, then the state row. Permit only that one-way transition.
+    IF NOT (
+      TG_OP = 'UPDATE'
+      AND NEW.state_key = 'pilot_tournament_state_' || v_tournament_id
+      AND v_new_state_final
+    ) THEN
       RAISE EXCEPTION 'Archived tournaments are immutable'
         USING ERRCODE = '55000';
     END IF;
-  ELSIF v_archive_exists AND NOT v_new_state_final THEN
-    RAISE EXCEPTION 'Archived tournaments are immutable'
-      USING ERRCODE = '55000';
   END IF;
 
   RETURN NEW;
