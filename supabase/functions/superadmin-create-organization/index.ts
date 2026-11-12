@@ -227,12 +227,30 @@ Deno.serve(async (req: Request) => {
     return response({ error: "No se pudo crear el club. No quedó activa la invitación." }, 500);
   }
 
+  // organization_members.user_id references public.profiles(id), not auth.users(id).
+  // Provision the profile explicitly because this project has no auth.users profile trigger.
+  const { data: profileRows, error: profileError } = await adminClient
+    .from("profiles")
+    .upsert(
+      { id: userId, display_name: adminEmail.split("@")[0] },
+      { onConflict: "id", ignoreDuplicates: true },
+    )
+    .select("id");
+
+  const createdProfile = Boolean(profileRows?.length);
+  if (profileError) {
+    await adminClient.from("organizations").delete().eq("id", organization.id);
+    if (createdAuthUser) await adminClient.auth.admin.deleteUser(userId);
+    return response({ error: "No se pudo preparar el perfil del administrador. Se revirtió el alta del club." }, 500);
+  }
+
   const { error: memberError } = await adminClient
     .from("organization_members")
     .insert({ organization_id: organization.id, user_id: userId, role: "club_admin" });
 
   if (memberError) {
     await adminClient.from("organizations").delete().eq("id", organization.id);
+    if (createdProfile) await adminClient.from("profiles").delete().eq("id", userId);
     if (createdAuthUser) await adminClient.auth.admin.deleteUser(userId);
     return response({ error: "No se pudo asignar el administrador. Se revirtió el alta del club." }, 500);
   }
