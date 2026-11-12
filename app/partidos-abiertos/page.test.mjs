@@ -5,7 +5,9 @@ import { readFile } from "node:fs/promises";
 const page = await readFile(new URL("./page.tsx", import.meta.url), "utf8");
 
 test("public open matches read the sanitized projection rather than shared JSON", () => {
-  assert.match(page, /functions\.invoke\("public-read-models"/);\n  assert.match(page, /kind:\s*"open_matches"/);\n  assert.doesNotMatch(page, /from\("public_open_matches"\)/);
+  assert.match(page, /functions\.invoke\("public-read-models"/);
+  assert.match(page, /kind:\s*"open_matches"/);
+  assert.doesNotMatch(page, /from\("public_open_matches"\)/);
   assert.doesNotMatch(page, /from\("app_shared_state"\)/);
   assert.match(page, /player_count/);
 });
