@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const edge = await readFile("supabase/functions/initial-superadmin-bootstrap-link/index.ts", "utf8");
 const page = await readFile("app/admin/primer-acceso/page.tsx", "utf8");
 const login = await readFile("app/admin/login/page.tsx", "utf8");
+const bootstrapSql = await readFile("supabase/migrations/20261110060000_bootstrap_initial_superadmin.sql", "utf8");
 
 test("first-superadmin invitation requires a high-entropy server secret and exact allowlisted email", () => {
   assert.match(edge, /INITIAL_SUPERADMIN_SETUP_TOKEN/);
@@ -35,4 +36,12 @@ test("initial access UI sends the secret only in a request header and never stor
 
 test("successful bootstrap response includes the validated CORS origin", () => {
   assert.match(edge, /delivery: "manual_link",[\s\S]*?\}, 200, requestOrigin\);/);
+});
+
+test("initial superadmin bootstrap creates the required profile before organization membership", () => {
+  const profileInsert = bootstrapSql.indexOf("INSERT INTO public.profiles");
+  const membershipInsert = bootstrapSql.indexOf("INSERT INTO public.organization_members");
+  assert.ok(profileInsert >= 0, "bootstrap must provision public.profiles");
+  assert.ok(membershipInsert > profileInsert, "profile must exist before the membership FK is checked");
+  assert.match(bootstrapSql, /ON CONFLICT \(id\) DO NOTHING/);
 });
