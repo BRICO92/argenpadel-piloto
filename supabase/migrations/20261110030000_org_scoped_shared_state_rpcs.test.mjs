@@ -99,6 +99,8 @@ test("table triggers prevent direct PostgREST writes from changing finalized tou
   assert.match(sql, /BEFORE UPDATE OR DELETE ON public\.tournaments[\s\S]*?EXECUTE FUNCTION private\.prevent_finalized_tournament_mutation\(\)/i);
   assert.match(sql, /NEW\.state_key = 'pilot_tournament_state_' \|\| v_tournament_id[\s\S]*?v_new_state_final/i);
   assert.match(sql, /Tournament archives are immutable/i);
+  assert.match(sql, /SELECT tournament\.status::text[\s\S]*?INTO v_tournament_status/i);
+  assert.match(sql, /v_tournament_status IN \('FINISHED', 'CANCELLED'\)/i);
   assert.match(sql, /Finished or cancelled tournaments are immutable/i);
   assert.match(sql, /REVOKE ALL ON FUNCTION private\.prevent_finalized_tournament_mutation\(\) FROM PUBLIC, anon, authenticated, service_role/i);
 });
