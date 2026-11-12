@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - fix/aislar-datos-por-torneo
-      - fix/stage7-org-scope-foundation
   pull_request:
     branches:
       - main
@@ -17,7 +16,7 @@ permissions:
 
 # Un único flujo de CI por rama evita duplicar jobs de push y pull_request.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
