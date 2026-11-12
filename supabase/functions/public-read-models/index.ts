@@ -99,6 +99,13 @@ Deno.serve(async (req: Request) => {
 
   try {
     switch (body.kind) {
+      case "organizations": {
+        const { data, error } = await admin.from("organizations")
+          .select("slug,name,logo_url,city,province")
+          .eq("is_active", true).order("name", { ascending: true }).limit(100);
+        if (error) throw new Error("PUBLIC_READ_FAILED");
+        return reply({ data: (data || []).filter((item) => validSlug(item.slug)) }, 200, origin);
+      }
       case "open_matches": {
         const { data, error } = await admin.from("public_open_matches")
           .select("id,date,time,court,level,club,organization_name,player_count,spots,status,duration")
