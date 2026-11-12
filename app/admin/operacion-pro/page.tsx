@@ -23,6 +23,7 @@ export default function OperacionPro(){
  const [monthExpense,setMonthExpense]=useState(0);
  const [activePlayers,setActivePlayers]=useState(0);
  const [loadError,setLoadError]=useState("");
+ const [recurringState,setRecurringState]=useState<Recurring[]>(recurring);
  useEffect(()=>{(async()=>{
    if(!supabase){router.replace("/admin/login");return;}
    let organizationId: string;
@@ -56,7 +57,6 @@ export default function OperacionPro(){
      setSlots([]);setRecurringState([]);setOpenMatches([]);
    }
  })()},[router]);
- const [recurringState,setRecurringState]=useState<Recurring[]>(recurring);
  const reserved=useMemo(()=>slots.filter(s=>s.status==="RESERVADA").length,[slots]);
  const free=slots.length-reserved;
  const occupancy=slots.length?Math.round(reserved/slots.length*100):0;
