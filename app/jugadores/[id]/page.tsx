@@ -98,7 +98,7 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
      body:{kind:"archives",organizationSlug},
     });
     if(archiveError)throw archiveError;
-    supabaseRows.push(...((archiveResponse?.data||[]) as Array<Record<string,any>>).map((row)=>({
+    supabaseRows.push(...((archiveResponse?.data||[]) as Array<Record<string,unknown>>).map((row)=>({
       state_key:"pilot_tournament_archive_"+String(row.id),
       data:{id:row.id,name:row.name,finalizedAt:row.finalized_at,phase:"FINALIZADO",config:row.config,champion:row.champion,fixture:row.fixture,results:row.results}
     })));
