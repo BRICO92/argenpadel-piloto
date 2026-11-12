@@ -6,7 +6,8 @@ import { supabase } from "../../lib/supabase";
 import styles from "./galeria.module.css";
 
 type GalleryCategory="TORNEO"|"JUGADORES"|"PREDIO"|"PUBLICO"|"PATROCINADORES";
-type Photo={id:string;src:string;category:GalleryCategory;title:string};\ntype ClubChoice={slug:string;name:string;city?:string;province?:string};
+type Photo={id:string;src:string;category:GalleryCategory;title:string};
+type ClubChoice={slug:string;name:string;city?:string;province?:string};
 const labels:Record<GalleryCategory,string>={TORNEO:"Fotos de torneo",JUGADORES:"Jugadores",PREDIO:"Predio",PUBLICO:"Público",PATROCINADORES:"Patrocinadores"};
 const defaults:Photo[]=[
  {id:"t1",src:"https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=1400&q=88",category:"TORNEO",title:"Acción en cancha"},
