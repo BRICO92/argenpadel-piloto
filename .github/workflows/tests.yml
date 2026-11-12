@@ -53,7 +53,10 @@ jobs:
       - name: Ejecutar bot de auditoría de seguridad estática
         run: npm run audit:security
 
-      - name: Construir aplicación
+      - name: Construir aplicación para E2E aislado
+        env:
+          NEXT_PUBLIC_SUPABASE_ENABLED: "false"
+          NEXT_PUBLIC_ARGENPADEL_E2E_LOCAL_AUTH: "true"
         run: npm run build
 
       - name: Instalar dependencias del navegador E2E
