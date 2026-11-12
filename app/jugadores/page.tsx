@@ -20,13 +20,13 @@ const isTournamentPair=(value:unknown):value is TournamentPairData=>{
  return (typeof pair.id==="number"||typeof pair.id==="string")&&typeof pair.name==="string"&&
   (typeof pair.a==="number"||typeof pair.a==="string")&&(typeof pair.b==="number"||typeof pair.b==="string");
 };
-const isTournamentResult=(value:unknown):value is TournamentResultData=>{
+const isTournamentResult=(value:unknown):value is TournamentResultData & {status:"FINALIZADO"}=>{
  if(!value||typeof value!=="object")return false;
  const result=value as Record<string,unknown>;
  return (typeof result.pairA==="number"||typeof result.pairA==="string")&&
   (typeof result.pairB==="number"||typeof result.pairB==="string")&&
   (typeof result.scoreA==="number"||typeof result.scoreA==="string")&&
-  (typeof result.scoreB==="number"||typeof result.scoreB==="string");
+  (typeof result.scoreB==="number"||typeof result.scoreB==="string")&&result.status==="FINALIZADO"&&\n  [result.pairA,result.pairB,result.scoreA,result.scoreB].every(item=>Number.isFinite(Number(item)))&&\n  (result.tbA===undefined||Number.isFinite(Number(result.tbA)))&&\n  (result.tbB===undefined||Number.isFinite(Number(result.tbB)));
 };
 
 function splitMembers(name:string){return String(name||"").split("/").map(x=>x.trim()).filter(Boolean).slice(0,2);}
@@ -97,7 +97,7 @@ export default function Jugadores(){
     const results=Array.isArray(state?.results)?state.results.filter(isTournamentResult).filter(r=>r.status==="FINALIZADO"):[];
     const ids=rawPairs.map((p: TournamentPairData)=>Number(p.id)).filter(Number.isFinite);
     const ranking=buildTournamentRanking(rawPairs.map((p: TournamentPairData)=>({id:Number(p.id),name:String(p.name||"Pareja")})),results.map((r: TournamentResultData)=>({
-      pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status
+      pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:toOptionalFiniteNumber(r.tbA),tbB:toOptionalFiniteNumber(r.tbB),status:r.status
     })));
     const normalizedResults=results.map((r: TournamentResultData)=>({
       pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:r.tbA,tbB:r.tbB,status:r.status,date:r.date
