@@ -138,11 +138,11 @@ jobs:
             echo "::error::Falta SUPABASE_MIGRATION_DB_URL; no se aplicará ninguna migración."
             exit 1
           fi
-          identity="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), r.rolsuper, has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_schema_privilege(current_user, 'public', 'CREATE') FROM pg_roles r WHERE r.rolname = current_user;")"
+          identity="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_table_privilege(current_user, (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'supabase_migrations' AND c.relname = 'schema_migrations'), 'SELECT'), has_schema_privilege(current_user, 'public', 'CREATE') FROM pg_roles r WHERE r.rolname = current_user;")"
           echo "Identidad y permisos de la conexión (sin credenciales): $identity"
-          IFS='|' read -r db_user db_session db_version is_superuser schema_usage public_create <<< "$identity"
-          if [[ "$is_superuser" != "t" || "$schema_usage" != "t" || "$public_create" != "t" ]]; then
-            echo "::error::SUPABASE_MIGRATION_DB_URL debe usar el rol postgres/supabase_admin con acceso al historial y permiso de creación en public. No se aplicó nada."
+          IFS='|' read -r db_user db_session db_version schema_usage history_select public_create <<< "$identity"
+          if [[ "$schema_usage" != "t" || "$history_select" != "t" || "$public_create" != "t" ]]; then
+            echo "::error::SUPABASE_MIGRATION_DB_URL debe usar postgres/supabase_admin con acceso al historial y CREATE en public. No se aplicó nada."
             exit 1
           fi
           current="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
