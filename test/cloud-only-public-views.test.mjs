@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 test("tournament history reads sanitized public archives in cloud mode", async () => {
   const source = await readFile("app/historial-torneos/page.tsx", "utf8");
-  assert.match(source, /from\("public_tournament_archives"\)/);
+  assert.match(source, /functions\.invoke\("public-read-models"/);\n  assert.match(source, /kind:\s*"archives"/);\n  assert.doesNotMatch(source, /from\(["']public_tournament_archives["']\)/);
   assert.doesNotMatch(source, /from\("app_shared_state"\)/);
   assert.doesNotMatch(source, /from\\(["']app_shared_state["']\\)/);
 });
@@ -62,7 +62,7 @@ test("Americano never loads local pairs over cloud pairs and saves duration to t
 
 
 test("public tournament pages use sanitized views and never query shared JSON directly", async () => {
-  for (const path of ["app/torneo/page.tsx","app/mesa-cuadro-final/page.tsx","app/parejas/[id]/page.tsx","app/jugadores/[id]/page.tsx"]) {
+  for (const path of ["app/torneo/page.tsx","app/mesa-cuadro-final/page.tsx","app/parejas/[id]/page.tsx","app/jugadores/[id]/page.tsx","app/jugadores/page.tsx"]) {
     const source = await readFile(path, "utf8");
     assert.match(source, /functions\.invoke\("public-read-models"/);
     assert.match(source, /kind:\s*"tournament"/);
@@ -100,5 +100,5 @@ test("public profiles preserve the tournament selected in the public tournament 
 test("cloud player history never merges browser-local archives into shared history", async () => {
   const source = await readFile("app/jugadores/[id]/page.tsx", "utf8");
   assert.match(source, /if\(!supabase\)\{[\s\S]*?localArchives\.push/);
-  assert.match(source, /public_tournament_archives/);
+  assert.match(source, /functions\.invoke\("public-read-models"/);\n  assert.match(source, /kind:\s*"archives"/);
 });
