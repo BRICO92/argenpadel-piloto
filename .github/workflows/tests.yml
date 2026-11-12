@@ -138,6 +138,13 @@ jobs:
             echo "::error::Falta SUPABASE_DB_URL; no se aplicará ninguna migración."
             exit 1
           fi
+          identity="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, session_user, current_setting('server_version'), has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_table_privilege(current_user, 'supabase_migrations.schema_migrations', 'SELECT');")"
+          echo "Identidad y permisos de la conexión (sin credenciales): $identity"
+          IFS='|' read -r db_user db_session db_version schema_usage history_select <<< "$identity"
+          if [[ "$schema_usage" != "t" || "$history_select" != "t" ]]; then
+            echo "::error::La conexión SUPABASE_DB_URL no puede leer el historial de migraciones. Se detiene sin aplicar cambios; usar una conexión postgres/supabase_admin."
+            exit 1
+          fi
           current="$(psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
           echo "Última versión remota antes de aplicar: $current"
           if [[ "$current" != "20261025021850" ]]; then
