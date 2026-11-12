@@ -107,6 +107,6 @@ test("normal finalization batch remains possible as a one-way transition", () =>
   const trigger = sql.split("CREATE OR REPLACE FUNCTION private.prevent_finalized_tournament_mutation()")[1]
     ?.split("REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation")[0] || "";
   assert.match(trigger, /TG_OP = 'UPDATE'[\s\S]*?NEW\.state_key = 'pilot_tournament_state_' \|\| v_tournament_id[\s\S]*?v_new_state_final/i);
-  assert.match(trigger, /The normal finalization batch writes the schedule, then the immutable archive, then the state row/i);
+  assert.match(trigger, /The normal finalization batch writes the schedule, then the immutable\\s+archive, then the state row/i);
   assert.match(sql, /ORDER BY entry\.value ->> 'state_key'/i);
 });
