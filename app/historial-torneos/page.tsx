@@ -10,7 +10,8 @@ import {
   type PlayerHistoryArchive,
 } from "../../lib/player-history-sources";
 
-type ClubChoice={slug:string;name:string;city?:string};\ntype Archive = {
+type ClubChoice={slug:string;name:string;city?:string};
+type Archive = {
   id: string;
   name?: string;
   finalizedAt?: string;
@@ -23,7 +24,8 @@ type ClubChoice={slug:string;name:string;city?:string};\ntype Archive = {
 export default function HistorialTorneos() {
   const [items, setItems] = useState<Archive[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");\n  const [clubs,setClubs]=useState<ClubChoice[]>([]);
+  const [loadError, setLoadError] = useState("");
+  const [clubs,setClubs]=useState<ClubChoice[]>([]);
 
   useEffect(() => {
     (async () => {
