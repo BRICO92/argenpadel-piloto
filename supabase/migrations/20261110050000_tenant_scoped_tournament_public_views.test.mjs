@@ -53,7 +53,8 @@ test("public tournament route requires explicit tenant-bound links", () => {
   assert.match(publicRoute, /get\("tournamentId"\)/);
   assert.match(publicRoute, /setSelectionRequired\(true\)/);
   assert.doesNotMatch(publicRoute, /from\("public_active_tournament"\)/);
-  assert.match(publicRoute, /functions\.invoke\("public-read-models"/);\n  assert.match(publicRoute, /kind:\s*"tournament"/);
+  assert.match(publicRoute, /functions\.invoke\("public-read-models"/);
+  assert.match(publicRoute, /kind:\s*"tournament"/);
   assert.match(publicRoute, /get\("organizationSlug"\)/);
   assert.match(publicRoute, /organizationSlug:\s*selectedOrganizationSlug/);
   assert.match(publicRoute, /searchParams\.set\("organizationSlug"/);
