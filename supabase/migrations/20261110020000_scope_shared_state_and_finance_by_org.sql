@@ -6,7 +6,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.app_shared_state)
      OR EXISTS (SELECT 1 FROM public.financial_transactions)
      OR EXISTS (SELECT 1 FROM public.club_financial_config)
-     OR EXISTS (SELECT 1 FROM public.cash_closings) THEN
+     OR EXISTS (SELECT 1 FROM public.cash_closings)
+     OR EXISTS (SELECT 1 FROM public.gallery_photos) THEN
     RAISE EXCEPTION
       'Organization scoping migration requires an explicit, audited backfill; legacy rows were found';
   END IF;
@@ -56,6 +57,28 @@ ALTER TABLE public.club_financial_config
 ALTER TABLE public.cash_closings
   ADD COLUMN organization_id uuid NOT NULL
   REFERENCES public.organizations(id) ON DELETE RESTRICT;
+
+-- Gallery records are tenant-owned too. The preflight above refuses to guess
+-- which club owns any legacy photo; the current live table was verified empty.
+ALTER TABLE public.gallery_photos
+  ADD COLUMN organization_id uuid NOT NULL
+  REFERENCES public.organizations(id) ON DELETE RESTRICT;
+CREATE INDEX gallery_photos_organization_active_created_idx
+  ON public.gallery_photos (organization_id, created_at DESC)
+  WHERE active IS TRUE;
+DROP POLICY IF EXISTS gallery_public_read ON public.gallery_photos;
+CREATE POLICY gallery_public_read_org
+  ON public.gallery_photos FOR SELECT TO anon, authenticated
+  USING (
+    active IS TRUE
+    AND EXISTS (
+      SELECT 1 FROM public.organizations AS organization
+      WHERE organization.id = gallery_photos.organization_id
+        AND organization.is_active IS TRUE
+    )
+  );
+REVOKE ALL ON public.gallery_photos FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.gallery_photos TO service_role;
 
 CREATE INDEX app_shared_state_org_updated_idx
   ON public.app_shared_state (organization_id, updated_at DESC);
