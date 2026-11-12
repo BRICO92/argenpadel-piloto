@@ -140,3 +140,23 @@ Este corte **reemplaza los estados de CI y Preview históricos** descritos en la
 4. Ejecutar auditoría RPC/RLS live después de migrar.
 5. Resolver E2E cloud multi-organización sin crear cuentas reales ni saltar confirmación de correo; si hace falta una fixture temporal, solicitar autorización antes.
 6. Recién entonces habilitar primer acceso, integrar PR y promover a Producción.
+
+
+## Corte operativo actualizado — 2026-11-12, revisión de migraciones
+
+- PR #190 sigue abierto, en borrador y sin merge. HEAD actual: `f1ae112273306847e82ff27caf9c10106ed74b77`.
+- CI #1122 detectó una falla real en la migración RPC: el trigger de inmutabilidad estaba incompleto. La definición fue reconstruida, se añadieron los dos triggers (estado compartido y torneos) y se eliminaron definiciones RPC duplicadas. La prueba también detectó una aserción demasiado estricta sobre el salto de línea de un REVOKE; se normalizó el SQL.
+- Se encontró que el auditor RPC no contemplaba el bootstrap SECURITY DEFINER inicial y que su `search_path` incluía innecesariamente el esquema `auth`. El bootstrap usa ahora `public, pg_temp` y el auditor comprueba expresamente que sólo `authenticated` pueda ejecutarlo.
+- La ejecución #1125 falló antes de estos últimos cambios por la aserción del REVOKE. El nuevo SHA aún requiere CI completo; no se declara verde hasta verlo finalizado.
+- Vercel: Preview READY confirmado en SHA `d0ab9d1b57add3555ca07faaa4d0a75ec5683e9d`, con el mismo código de aplicación; los commits posteriores sólo modifican migraciones/auditorías. Vercel rechaza builds nuevos por límite diario del plan Hobby. Producción continúa READY en `41aff8f60ea38412465e8fe3fd2087ec10bca30d`; no se modificó.
+- Supabase sigue en la última migración aplicada `20261025021850`. No se aplicó ninguna de las ocho migraciones. Los conteos de Auth, organizaciones, membresías, torneos, estado y finanzas siguen en cero. PostgreSQL live es 17.6.
+- El preflight confirmó que existen las políticas e índices que las migraciones esperan modificar. Las tablas que reciben claves compuestas están vacías; no hay backfill ni asignación automática de datos legacy.
+
+### Puertas aún cerradas
+
+1. CI completo sobre el SHA actual, incluyendo las pruebas SQL estáticas y auditorías.
+2. Validación transaccional en seco de las ocho migraciones en su orden exacto.
+3. Aplicación real, una por una, con verificación de historial, funciones, triggers, permisos, políticas y vistas tras cada bloque.
+4. Auditorías RPC/RLS live; no considerar suficiente el CI porque el job live permanece manual y omitido en PR.
+5. Pruebas cloud de aislamiento entre dos organizaciones antes de cerrar Etapa 7.
+6. No mergear, no promover a Producción y no habilitar primer acceso hasta completar esos controles.
