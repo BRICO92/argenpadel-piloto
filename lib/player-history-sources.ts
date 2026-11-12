@@ -1,11 +1,33 @@
+export type PlayerHistoryResult = {
+  pairA: number;
+  pairB: number;
+  scoreA: number;
+  scoreB: number;
+  tbA?: number;
+  tbB?: number;
+  status: string;
+  date?: string;
+};
+
+export type PlayerHistoryFixture = {
+  pairs?: Array<{
+    id: number;
+    a?: number;
+    b?: number;
+    playerIds?: number[];
+    name?: string;
+  }>;
+};
+
 export type PlayerHistoryArchive = {
   id?: string | number;
   name?: string;
   finalizedAt?: string;
   config?: { tournamentName?: string };
   phase?: string;
-  results?: unknown[];
-  fixture?: unknown;
+  champion?: { name?: string };
+  results?: PlayerHistoryResult[];
+  fixture?: PlayerHistoryFixture;
   knockout?: { rounds?: unknown[][] };
   [key: string]: unknown;
 };
