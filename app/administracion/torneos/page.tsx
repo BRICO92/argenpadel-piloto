@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useState} from "react";
 import {ArrowLeft,Trophy,Plus,PlayCircle,RefreshCw,CheckCircle2} from "lucide-react";
 import {supabase} from "../../../lib/supabase";
@@ -22,6 +23,7 @@ const local=(k:string):JsonValue|null=>{try{const s=localStorage.getItem(k);retu
 const tournamentIdOf=(value:unknown)=>{const c=configFrom(value);return String(c.id||c.createdAt||"")};
 const nameOf=(value:unknown)=>{const c=configFrom(value);return c.tournamentName||c.name||[c.clubName||"Torneo",c.type,c.category||(c.suma?"SUMA "+c.suma:"")].filter(Boolean).join(" · ")};
 export default function TorneosAdmin(){
+ const router=useRouter();
  const [items,setItems]=useState<T[]>([]);const [registry,setRegistry]=useState<T[]>([]);const [active,setActive]=useState("");const [loading,setLoading]=useState(true);const [busy,setBusy]=useState("");const [loadError,setLoadError]=useState("");
  const persist=(list:T[])=>{setRegistry(list);setItems(list.filter(t=>!isFinalized(t)));localStorage.setItem("argenpadel-tournament-registry",JSON.stringify(list));};
  const load=useCallback(async()=>{
@@ -77,7 +79,7 @@ export default function TorneosAdmin(){
      list=list.filter(item=>item.id!==activeId).concat({
       ...(prior||{}),id:activeId,name:nameOf(cfg),type:cfg.type||prior?.type||"TORNEO",
       category:cfg.category??prior?.category,gender:cfg.gender||prior?.gender,
-      phase:(snapshot.pilot_tournament_state as any)?.phase||prior?.phase||"EN CURSO",
+      phase:(isJsonObject(snapshot.pilot_tournament_state)&&typeof snapshot.pilot_tournament_state.phase==="string"?snapshot.pilot_tournament_state.phase:undefined)||prior?.phase||"EN CURSO",
       createdAt:cfg.createdAt||prior?.createdAt||activeId,courts:cfg.courts||prior?.courts,
       config:cfg,snapshot:{...(prior?.snapshot||{}),...snapshot}
      } as T);
@@ -117,13 +119,13 @@ export default function TorneosAdmin(){
   const prior=list.find(x=>x.id===id);const combinedSnapshot:TournamentSnapshot={...(prior?.snapshot||{})};
   Object.keys(snap).forEach(k=>{if(snap[k]!==null&&snap[k]!==undefined)combinedSnapshot[k]=snap[k];});
   const entry:T={id,name:nameOf(cfg),type:cfg.type||"TORNEO",category:cfg.category,gender:cfg.gender,
-   phase:(snap.pilot_tournament_state as any)?.phase||prior?.phase||"EN CURSO",
+   phase:(isJsonObject(snap.pilot_tournament_state)&&typeof snap.pilot_tournament_state.phase==="string"?snap.pilot_tournament_state.phase:undefined)||prior?.phase||"EN CURSO",
    createdAt:cfg.createdAt||id,courts:cfg.courts,config:cfg,snapshot:combinedSnapshot};
   return list.filter(x=>x.id!==id).concat(entry);
  };
  const activate=async(t:T,destination="/administracion")=>{
   if(isFinalized(t)){window.alert("Este torneo ya está finalizado. Consultalo en Historial de finalizados; no se puede reabrir.");return;}
-  if(t.id===active){window.location.href=destination;return;}
+  if(t.id===active){router.push(destination);return;}
   setBusy(t.id);
   try{
    if(supabase&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t.id))throw new Error("Este torneo usa un identificador legado. Antes de activarlo en la nube debemos migrar su identidad y sus datos sin perder el historial.");
@@ -168,7 +170,7 @@ export default function TorneosAdmin(){
     localStorage.setItem(localScoped(k,t.id),JSON.stringify(scopedState[k]));
    }
    localStorage.setItem(tournamentLocalKey("argenpadel-piloto-pairs",t.id),JSON.stringify(pairState));
-   persist(nextList);setActive(t.id);window.location.href=destination;
+   persist(nextList);setActive(t.id);router.push(destination);
   }catch(error){
    console.error("Error al activar torneo",error);
    window.alert("No se pudo cambiar de torneo. La activación compartida se ejecuta en una única transacción y no se confirmó ningún cambio parcial. "+(error instanceof Error?error.message:String(error)));
