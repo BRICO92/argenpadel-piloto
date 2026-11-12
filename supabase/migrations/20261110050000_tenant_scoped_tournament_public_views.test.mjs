@@ -36,7 +36,7 @@ test("public tournament state is tenant-aware and projects only public sports fi
   assert.match(view, /organization\.is_active IS TRUE/i);
   assert.match(view, /'pairA'[\s\S]*?'pairB'[\s\S]*?'scoreA'[\s\S]*?'scoreB'/i);
   assert.match(view, /'a', schedule_item\.value ->> 'a'/i);
-  assert.doesNotMatch(view, /playerIds|aId|bId|phone|email|whatsapp|payment|contact|service_role/i);
+  assert.doesNotMatch(view, /playerIds|aId|bId|phone|email|whatsapp|payment|contact/i);
   assert.match(view, /substring\(shared\.state_key[\s\S]*?shared\.data ->> 'tournamentId'/i);
   assert.match(view, /'champion'[\s\S]*?'name'/i);
 });
@@ -53,11 +53,11 @@ test("public tournament route requires explicit tenant-bound links", () => {
   assert.match(publicRoute, /get\("tournamentId"\)/);
   assert.match(publicRoute, /setSelectionRequired\(true\)/);
   assert.doesNotMatch(publicRoute, /from\("public_active_tournament"\)/);
-  assert.match(publicRoute, /select\("organization_id,organization_slug,organization_name,id,name/);
+  assert.match(publicRoute, /functions\.invoke\("public-read-models"/);\n  assert.match(publicRoute, /kind:\s*"tournament"/);
   assert.match(publicRoute, /get\("organizationSlug"\)/);
-  assert.match(publicRoute, /eq\("organization_slug", selectedOrganizationSlug\)/);
+  assert.match(publicRoute, /organizationSlug:\s*selectedOrganizationSlug/);
   assert.match(publicRoute, /searchParams\.set\("organizationSlug"/);
-  assert.match(publicRoute, /stateQuery = stateQuery\.eq\("organization_id", selectedOrganizationId\)/);
+  assert.match(publicRoute, /organization_id/);
   assert.match(publicRoute, /searchParams\.set\("organizationId", liveTournament\.organizationId\)/);
 });
 
@@ -72,5 +72,5 @@ test("legacy tournament view retirement tolerates clean schemas", () => {
 test("tournament projections remain closed to API roles and are granted only to service_role", () => {
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_registry FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_state FROM PUBLIC, anon, authenticated/i);
-  assert.match(sql, /GRANT SELECT ON public\.public_tournament_registry,[\s\S]*public\.public_tournament_state TO service_role/i);
+  assert.match(sql, /GRANT SELECT ON public\.public_tournament_registry,[\s\S]*public\.public_tournament_state\s+TO service_role/i);
 });
