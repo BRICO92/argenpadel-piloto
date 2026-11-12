@@ -35,6 +35,8 @@ test("organization invitation uses a generated hashed token instead of the scann
 
 test("new organization and first club administrator are created together with compensating cleanup", () => {
   assert.match(edge, /from\("organizations"\)[\s\S]*?\.insert\(/);
+  assert.match(edge, /from\("profiles"\)[\s\S]*?\.upsert\(/);
+  assert.match(edge, /createdProfile/);
   assert.match(edge, /from\("organization_members"\)[\s\S]*?\.insert\(/);
   assert.match(edge, /deleteUser\(userId\)/);
   assert.match(edge, /organizations"\)\.delete\(\)/);
