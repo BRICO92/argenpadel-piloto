@@ -44,12 +44,13 @@ export default function Galeria(){
   try{
    setLoadError("");
    if(supabase){
-     const {data:club,error:clubError}=await supabase.from("public_club_info").select("name").maybeSingle();
-     if(clubError)throw clubError;
-     if(club?.name&&active)setClubName(String(club.name));
-     const {data,error}=await supabase.from("gallery_photos").select("id,category,title,public_url").eq("active",true).order("created_at",{ascending:false});
+     const organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||undefined;
+     const {data,error}=await supabase.functions.invoke("public-read-models",{
+       body:{kind:"gallery",organizationSlug},
+     });
      if(error)throw error;
-     const livePhotos:Photo[]=(data||[]).map(item=>({id:item.id,src:item.public_url,category:item.category as GalleryCategory,title:item.title}));
+     if(data?.organization?.name&&active)setClubName(String(data.organization.name));
+     const livePhotos:Photo[]=(data?.photos||[]).map((item:{id:string;category:GalleryCategory;title:string;public_url:string})=>({id:item.id,src:item.public_url,category:item.category,title:item.title}));
      if(active)setPhotos(livePhotos);
      return;
    }
