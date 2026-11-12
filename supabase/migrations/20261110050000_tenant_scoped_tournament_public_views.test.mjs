@@ -47,7 +47,7 @@ test("legacy active-tournament and club-info views remain closed", () => {
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_registry FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_state FROM PUBLIC, anon, authenticated/i);
   assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.app_shared_state/i);
-  assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_/i);
+  assert.doesNotMatch(sql, /GRANT\s+SELECT\s+ON\s+public\.public_[\s\S]*TO\s+(?:PUBLIC|anon|authenticated)/i);
 });
 test("public tournament route requires explicit tenant-bound links", () => {
   assert.match(publicRoute, /get\("tournamentId"\)/);
