@@ -25,15 +25,14 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const requestedTournamentId=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("tournamentId")?.trim()||"": "";
    if(supabase){
     activeTournamentId=requestedTournamentId;
-    if(!activeTournamentId){
-     const {data:activeRow,error:activeError}=await supabase.from("public_active_tournament").select("tournament_id").maybeSingle();
-     if(activeError)throw activeError;
-     activeTournamentId=String(activeRow?.tournament_id||"");
-    }
     if(activeTournamentId){
-     const {data,error}=await supabase.from("public_tournament_state").select("tournament_id,phase,tournament,fixture,results,schedule,knockout").eq("tournament_id",activeTournamentId).maybeSingle();
+     const organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||undefined;
+     const {data,error}=await supabase.functions.invoke("public-read-models",{
+      body:{kind:"tournament",tournamentId:activeTournamentId,organizationSlug},
+     });
      if(error)throw error;
-     if(data)state={tournamentId:data.tournament_id,phase:data.phase,tournament:data.tournament,fixture:data.fixture,results:data.results,schedule:data.schedule,knockout:data.knockout} as ProfileState;
+     const row=data?.state;
+     if(row)state={tournamentId:row.tournament_id,phase:row.phase,tournament:row.tournament,fixture:row.fixture,results:row.results,schedule:row.schedule,knockout:row.knockout} as ProfileState;
     }
    }else{
     activeTournamentId=requestedTournamentId||await resolveActiveTournamentId();
