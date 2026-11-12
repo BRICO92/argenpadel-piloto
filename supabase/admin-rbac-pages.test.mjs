@@ -48,6 +48,7 @@ test("initial superadmin bootstrap is exposed only through the verified account 
 test("production admin routes fail closed when Supabase authentication is not enabled", async () => {
   const source = await readFile("app/components/AdminRouteGuard.tsx", "utf8");
   assert.ok(source.includes('process.env.NODE_ENV !== "production"'));
+  assert.ok(source.includes('process.env.NEXT_PUBLIC_ARGENPADEL_E2E_LOCAL_AUTH === "true"'));
   assert.ok(source.includes("supabase === null && localAdminModeAllowed"));
   assert.ok(source.includes("setAuthorized(localAdminModeAllowed)"));
   assert.ok(source.includes("Panel administrativo bloqueado"));
