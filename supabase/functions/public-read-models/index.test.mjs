@@ -32,8 +32,8 @@ test("gallery and archives are scoped to one active organization and return allo
 });
 
 test("tournament reads require the exact organization slug and matching tenant IDs", () => {
-  assert.match(source, /validSlug\(body\.organizationSlug\)/);
-  assert.match(source, /eq\("organization_slug", body\.organizationSlug\)/);
+  assert.match(source, /resolveOrganization\(admin, body\.organizationSlug\)/);
+  assert.match(source, /eq\("organization_id", organization\.id\)/);
   assert.match(source, /registryResult\.data\.organization_id !== stateResult\.data\.organization_id/);
   assert.match(source, /!registryResult\.data \|\| !stateResult\.data/);
 });
