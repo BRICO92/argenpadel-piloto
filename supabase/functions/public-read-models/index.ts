@@ -131,14 +131,14 @@ Deno.serve(async (req: Request) => {
       }
       case "tournament": {
         if (!validId(body.tournamentId)) return reply({ error: "Torneo inválido." }, 400, origin);
-        if (!validSlug(body.organizationSlug)) return reply({ error: "Falta el club del torneo." }, 400, origin);
+        const organization = await resolveOrganization(admin, body.organizationSlug);
         const [registryResult, stateResult] = await Promise.all([
           admin.from("public_tournament_registry")
             .select("organization_id,organization_slug,organization_name,id,name,type,category,gender,phase,created_at,courts,config")
-            .eq("organization_slug", body.organizationSlug).eq("id", String(body.tournamentId)).maybeSingle(),
+            .eq("organization_id", organization.id).eq("id", String(body.tournamentId)).maybeSingle(),
           admin.from("public_tournament_state")
             .select("organization_id,organization_slug,organization_name,tournament_id,phase,tournament,fixture,results,schedule,knockout")
-            .eq("organization_slug", body.organizationSlug).eq("tournament_id", String(body.tournamentId)).maybeSingle(),
+            .eq("organization_id", organization.id).eq("tournament_id", String(body.tournamentId)).maybeSingle(),
         ]);
         if (registryResult.error || stateResult.error) throw new Error("PUBLIC_READ_FAILED");
         if (!registryResult.data || !stateResult.data) return reply({ error: "El torneo no está publicado o no existe." }, 404, origin);
