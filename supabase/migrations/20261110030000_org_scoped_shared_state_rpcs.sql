@@ -291,9 +291,22 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation()
+  FROM PUBLIC, anon, authenticated, service_role;
+
+DROP TRIGGER IF EXISTS prevent_finalized_tournament_state_mutation ON public.app_shared_state;
+CREATE TRIGGER prevent_finalized_tournament_state_mutation
+  BEFORE INSERT OR UPDATE ON public.app_shared_state
+  FOR EACH ROW
+  EXECUTE FUNCTION private.prevent_finalized_tournament_mutation();
+
+DROP TRIGGER IF EXISTS prevent_finalized_tournament_row_mutation ON public.tournaments;
+CREATE TRIGGER prevent_finalized_tournament_row_mutation
+  BEFORE UPDATE OR DELETE ON public.tournaments
+  FOR EACH ROW
+  EXECUTE FUNCTION private.prevent_finalized_tournament_mutation();
 
 
--- Compatibility bridge for clients deployed before the tenant-aware RPC contract.
 
 CREATE OR REPLACE FUNCTION public.create_tournament_transaction(
   p_organization_id uuid,
@@ -516,6 +529,8 @@ $function$;
 -- Compatibility bridge for clients deployed before the tenant-aware RPC
 -- contract. It never guesses between organizations: a legacy call is accepted
 -- only when the signed-in user has exactly one organization they can manage.
+-- Compatibility bridge for clients deployed before the tenant-aware RPC contract.
+
 CREATE OR REPLACE FUNCTION private.current_legacy_org_id()
 RETURNS uuid
 LANGUAGE plpgsql
