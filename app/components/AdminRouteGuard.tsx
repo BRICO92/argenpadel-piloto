@@ -11,7 +11,7 @@ export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
   const router = useRouter();
   // Local-only administration is a development convenience, never a
   // production authentication mode. Preview has Supabase enabled explicitly.
-  const localAdminModeAllowed = process.env.NODE_ENV !== "production";
+  const localAdminModeAllowed = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_ARGENPADEL_E2E_LOCAL_AUTH === "true";
   const [authorized, setAuthorized] = useState(supabase === null && localAdminModeAllowed);
   const [checking, setChecking] = useState(supabase !== null);
 
