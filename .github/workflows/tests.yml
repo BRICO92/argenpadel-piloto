@@ -48,7 +48,7 @@ jobs:
         uses: denoland/setup-deno@v2
 
       - name: Verificar tipos de la función pública Supabase
-        run: deno check --no-lock supabase/functions/public-read-models/index.ts
+        run: deno check --config supabase/functions/deno.json --no-lock supabase/functions/public-read-models/index.ts
 
       - name: Ejecutar bot de auditoría de seguridad estática
         run: npm run audit:security
