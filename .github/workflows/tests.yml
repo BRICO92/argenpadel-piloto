@@ -92,6 +92,10 @@ jobs:
       ${{
         (
           github.event_name == 'pull_request' &&
+          github.event.action == 'synchronize' &&
+          github.event.pull_request.head.ref == 'fix/stage7-org-scope-foundation' &&
+          contains(github.event.pull_request.title, '[APPLY-STAGE7-MIGRATIONS]')
+          ||
           github.event.action == 'edited' &&
           github.event.pull_request.head.ref == 'fix/stage7-org-scope-foundation' &&
           contains(github.event.pull_request.title, '[APPLY-STAGE7-MIGRATIONS]')
@@ -199,6 +203,9 @@ jobs:
         (
           (
             github.event_name == 'pull_request' &&
+            github.event.action == 'synchronize' &&
+            contains(github.event.pull_request.title, '[APPLY-STAGE7-MIGRATIONS]')
+            ||
             github.event.action == 'edited' &&
             contains(github.event.pull_request.title, '[APPLY-STAGE7-MIGRATIONS]')
           ) ||
