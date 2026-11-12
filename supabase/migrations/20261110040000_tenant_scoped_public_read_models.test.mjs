@@ -67,5 +67,5 @@ test("sanitized public read projections are accessible only to the server-side s
   assert.match(sql, /REVOKE ALL ON public\.public_court_availability FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /REVOKE ALL ON public\.public_open_matches FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /REVOKE ALL ON public\.public_tournament_archives FROM PUBLIC, anon, authenticated/i);
-  assert.match(sql, /GRANT SELECT ON public\.public_court_availability,[\s\S]*public\.public_open_matches,[\s\S]*public\.public_tournament_archives TO service_role/i);
+  assert.match(sql, /GRANT SELECT ON public\.public_court_availability,[\s\S]*public\.public_open_matches,[\s\S]*public\.public_tournament_archives\s+TO service_role/i);
 });
