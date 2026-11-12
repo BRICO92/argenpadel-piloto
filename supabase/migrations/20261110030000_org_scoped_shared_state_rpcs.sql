@@ -131,6 +131,8 @@ DECLARE
   v_persisted_tournament_id uuid;
   v_existing_organization_id uuid;
   v_existing_status text;
+  v_existing_tournament_state jsonb;
+  v_has_tournament_archive boolean := false;
 BEGIN
   IF p_organization_id IS NULL OR NOT private.can_manage_org(p_organization_id) THEN
     RAISE EXCEPTION 'Organization management permission is required'
@@ -278,6 +280,39 @@ BEGIN
 
     RAISE EXCEPTION 'Tournament could not be updated; retry the operation'
       USING ERRCODE = '40001';
+  END IF;
+
+  -- The legacy application records finalization in tenant-scoped shared state
+  -- and an archive row; it does not reliably update tournaments.status.
+  -- Lock the current state row so a concurrent finalization cannot race this
+  -- update. The archive check covers older records whose state snapshot differs.
+  SELECT shared.data
+    INTO v_existing_tournament_state
+  FROM public.app_shared_state AS shared
+  WHERE shared.organization_id = p_organization_id
+    AND shared.state_key = 'pilot_tournament_state_' || p_tournament_id
+  FOR UPDATE;
+
+  IF FOUND AND upper(COALESCE(
+    NULLIF(v_existing_tournament_state ->> 'phase', ''),
+    NULLIF(v_existing_tournament_state ->> 'status', ''),
+    NULLIF(v_existing_tournament_state -> 'tournament' ->> 'status', ''),
+    ''
+  )) IN ('FINALIZADO', 'FINISHED', 'COMPLETED') THEN
+    RAISE EXCEPTION 'Finalized tournaments are immutable'
+      USING ERRCODE = '55000';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.app_shared_state AS archive
+    WHERE archive.organization_id = p_organization_id
+      AND archive.state_key = 'pilot_tournament_archive_' || p_tournament_id
+  ) INTO v_has_tournament_archive;
+
+  IF v_has_tournament_archive THEN
+    RAISE EXCEPTION 'Archived tournaments are immutable'
+      USING ERRCODE = '55000';
   END IF;
 
   INSERT INTO public.app_shared_state (organization_id, state_key, data, updated_at)
