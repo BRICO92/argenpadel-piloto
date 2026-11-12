@@ -12,7 +12,7 @@ test("tenant foundation refuses to guess ownership of legacy rows", () => {
   const preflight = sql.match(/DO \$preflight\$([\s\S]*?)\$preflight\$;/i)?.[1];
   assert.ok(preflight, "migration must include an explicit legacy-data preflight");
   const compact = preflight.replace(/\s+/g, " ").toLowerCase();
-  for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings"]) {
+  for (const table of ["app_shared_state", "financial_transactions", "club_financial_config", "cash_closings", "gallery_photos"]) {
     assert.ok(compact.includes(`exists (select 1 from public.${table})`), `preflight must refuse to proceed when legacy rows exist in ${table}`);
   }
   assert.match(preflight, /RAISE EXCEPTION/i);
@@ -79,4 +79,14 @@ test("tenant-scoped indexes replace obsolete global financial lookup indexes", (
   assert.match(sql, /DROP INDEX IF EXISTS public\.financial_transactions_transaction_date_idx/i);
   assert.match(sql, /DROP INDEX IF EXISTS public\.financial_transactions_source_type_idx/i);
   assert.match(sql, /DROP INDEX IF EXISTS public\.cash_closings_date_idx/i);
+});
+
+
+test("gallery photos are tenant-owned and are only readable through the trusted public read service", () => {
+  assert.match(sql, /ALTER TABLE public\\.gallery_photos[\\s\\S]*ADD COLUMN organization_id uuid NOT NULL[\\s\\S]*REFERENCES public\\.organizations\\(id\\)/i);
+  assert.match(sql, /DROP POLICY IF EXISTS gallery_public_read ON public\\.gallery_photos/i);
+  assert.match(sql, /CREATE POLICY gallery_public_read_org[\\s\\S]*organization\\.id = gallery_photos\\.organization_id[\\s\\S]*organization\\.is_active IS TRUE/i);
+  assert.match(sql, /REVOKE ALL ON public\\.gallery_photos FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /GRANT SELECT ON public\\.gallery_photos TO service_role/i);
+  assert.match(sql, /gallery_photos_organization_active_created_idx[\\s\\S]*organization_id, created_at DESC/i);
 });
