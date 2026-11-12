@@ -11,6 +11,7 @@ type Slot = {
   date: string;
   time: string;
   court: string;
+  club?: string;
   duration?: 60 | 90;
   status: "LIBRE" | "RESERVADA";
 };
@@ -37,6 +38,7 @@ function sanitizeSlots(value: unknown): Slot[] {
       date: String(slot.date ?? ""),
       time: String(slot.time ?? ""),
       court: String(slot.court ?? ""),
+      club: String(slot.organization_name ?? ""),
       duration: slot.duration === 90 ? 90 : 60,
       status: slot.status,
     }];
