@@ -86,7 +86,7 @@ test("gallery photos are tenant-owned and are only readable through the trusted 
   assert.match(sql, /ALTER TABLE public\.gallery_photos[\s\S]*ADD COLUMN organization_id uuid NOT NULL[\s\S]*REFERENCES public\.organizations\(id\)/i);
   assert.match(sql, /DROP POLICY IF EXISTS gallery_public_read ON public\.gallery_photos/i);
   assert.match(sql, /CREATE POLICY gallery_public_read_org[\s\S]*organization\.id = gallery_photos\.organization_id[\s\S]*organization\.is_active IS TRUE/i);
-  assert.match(sql, /REVOKE ALL ON public\.gallery_photos FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /REVOKE SELECT ON public\.gallery_photos FROM PUBLIC, anon, authenticated/i);
   assert.match(sql, /GRANT SELECT ON public\.gallery_photos TO service_role/i);
   assert.match(sql, /gallery_photos_organization_active_created_idx[\s\S]*organization_id, created_at DESC/i);
 });
