@@ -224,3 +224,8 @@ REVOKE ALL ON public.public_club_info FROM PUBLIC, anon, authenticated;
 
 REVOKE ALL ON public.public_tournament_registry FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON public.public_tournament_state FROM PUBLIC, anon, authenticated;
+
+-- The public-read Edge Function is the sole API path to these owner-rights projections.
+GRANT SELECT ON public.public_tournament_registry,
+  public.public_tournament_state
+TO service_role;
