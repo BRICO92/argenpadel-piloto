@@ -93,13 +93,16 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    }
    const supabaseRows:SupabaseArchiveRow[]=[];
    if(supabase){try{
-    const {data:archiveRows,error:archiveError}=await supabase.from("public_tournament_archives").select("id,name,finalized_at,config,champion,fixture,results").order("finalized_at",{ascending:true});
+    const organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||undefined;
+    const {data:archiveResponse,error:archiveError}=await supabase.functions.invoke("public-read-models",{
+     body:{kind:"archives",organizationSlug},
+    });
     if(archiveError)throw archiveError;
-    supabaseRows.push(...(archiveRows||[]).map((row:any)=>({
+    supabaseRows.push(...((archiveResponse?.data||[]) as Array<Record<string,any>>).map((row)=>({
       state_key:"pilot_tournament_archive_"+String(row.id),
       data:{id:row.id,name:row.name,finalizedAt:row.finalized_at,phase:"FINALIZADO",config:row.config,champion:row.champion,fixture:row.fixture,results:row.results}
     })));
-   }catch{}}
+   }catch(error){console.error("No se pudo cargar el historial público del club",error);}}
    const uniqueArchives=mergePlayerHistoryArchives(localArchives,supabaseRows);
    const historical=buildPlayerHistory(memberPlayerId,uniqueArchives);
 
