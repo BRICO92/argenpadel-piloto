@@ -102,7 +102,7 @@ export default function Jugadores(){
     const ranking=buildTournamentRanking(rawPairs.map((p: TournamentPairData)=>({id:Number(p.id),name:String(p.name||"Pareja")})),results.map((r: TournamentResultData & {status:"FINALIZADO"})=>({
       pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:toOptionalFiniteNumber(r.tbA),tbB:toOptionalFiniteNumber(r.tbB),status:r.status
     })));
-    const normalizedResults=results.map((r: TournamentResultData)=>({
+    const normalizedResults=results.map((r: TournamentResultData & {status:"FINALIZADO"})=>({
       pairA:Number(r.pairA),pairB:Number(r.pairB),scoreA:Number(r.scoreA||0),scoreB:Number(r.scoreB||0),tbA:toOptionalFiniteNumber(r.tbA),tbB:toOptionalFiniteNumber(r.tbB),status:r.status,date:r.date
     }));
     const iq=buildPadelIQState(ids,normalizedResults);
