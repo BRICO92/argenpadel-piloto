@@ -92,3 +92,21 @@ test("generic shared-state RPC allows finalization once but blocks all later tou
   assert.match(persist, /Archived tournaments are immutable/i);
   assert.match(persist, /ERRCODE = '55000'/i);
 });
+
+test("table triggers prevent direct PostgREST writes from changing finalized tournaments", () => {
+  assert.match(sql, /CREATE OR REPLACE FUNCTION private\.prevent_finalized_tournament_mutation\(\)[\s\S]*?SECURITY INVOKER/i);
+  assert.match(sql, /BEFORE INSERT OR UPDATE ON public\.app_shared_state[\s\S]*?EXECUTE FUNCTION private\.prevent_finalized_tournament_mutation\(\)/i);
+  assert.match(sql, /BEFORE UPDATE OR DELETE ON public\.tournaments[\s\S]*?EXECUTE FUNCTION private\.prevent_finalized_tournament_mutation\(\)/i);
+  assert.match(sql, /NEW\.state_key = 'pilot_tournament_state_' \|\| v_tournament_id[\s\S]*?v_new_state_final/i);
+  assert.match(sql, /Tournament archives are immutable/i);
+  assert.match(sql, /Finished or cancelled tournaments are immutable/i);
+  assert.match(sql, /REVOKE ALL ON FUNCTION private\.prevent_finalized_tournament_mutation\(\) FROM PUBLIC, anon, authenticated, service_role/i);
+});
+
+test("normal finalization batch remains possible as a one-way transition", () => {
+  const trigger = sql.split("CREATE OR REPLACE FUNCTION private.prevent_finalized_tournament_mutation()")[1]
+    ?.split("REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation")[0] || "";
+  assert.match(trigger, /TG_OP = 'UPDATE'[\s\S]*?NEW\.state_key = 'pilot_tournament_state_' \|\| v_tournament_id[\s\S]*?v_new_state_final/i);
+  assert.match(trigger, /The normal finalization batch writes the schedule, then the immutable archive, then the state row/i);
+  assert.match(sql, /ORDER BY entry\.value ->> 'state_key'/i);
+});
