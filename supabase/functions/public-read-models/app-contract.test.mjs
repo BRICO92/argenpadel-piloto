@@ -34,6 +34,22 @@ test("public tournament, pair and player pages use the allowlisted public read e
   assert.doesNotMatch(player, /from\(["']public_tournament_archives["']\)/);
 });
 
+test("court availability and final-court pages do not query protected views directly", async () => {
+  const reservations = await app("app/reservas/page.tsx");
+  const finalCourt = await app("app/mesa-cuadro-final/page.tsx");
+  assert.match(reservations, /kind:\s*"court_availability"/);
+  assert.doesNotMatch(reservations, /from\(["']public_court_availability["']\)/);
+  assert.match(finalCourt, /kind:\s*"tournament"/);
+  assert.doesNotMatch(finalCourt, /from\(["']public_tournament_state["']\)|from\(["']public_active_tournament["']\)/);
+});
+
+test("public tournament archive page selects one club and uses the read endpoint", async () => {
+  const history = await app("app/historial-torneos/page.tsx");
+  assert.match(history, /kind:\s*"organizations"/);
+  assert.match(history, /kind:\s*"archives"/);
+  assert.doesNotMatch(history, /from\(["']public_tournament_archives["']\)/);
+});
+
 test("public profile links preserve the selected tenant and tournament", async () => {
   const tournament = await app("app/torneo/page.tsx");
   const pair = await app("app/parejas/[id]/page.tsx");
