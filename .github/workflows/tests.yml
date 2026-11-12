@@ -34,6 +34,9 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      - name: Auditar vulnerabilidades de dependencias de producción
+        run: npm audit --omit=dev
+
       - name: Verificar tipos TypeScript
         run: npm run typecheck
 
