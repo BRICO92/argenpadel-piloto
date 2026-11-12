@@ -27,5 +27,5 @@ test("bootstrap is one-time and safe under concurrent requests", () => {
 test("bootstrap RPC is callable only by authenticated users", () => {
   assert.match(sql, /REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon/i);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION[\s\S]*TO authenticated/i);
-  assert.match(sql, /SET search_path = public, auth, pg_temp/i);
+  assert.match(sql, /SET search_path = public, pg_temp/i);
 });

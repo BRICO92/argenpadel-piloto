@@ -366,6 +366,9 @@ const LEGACY_AUTHENTICATED_RPCS = new Set([
   "record_match_point(uuid,match_side,uuid)",
   "undo_last_match_point(uuid)",
 ]);
+const AUTHENTICATED_BOOTSTRAP_RPCS = new Set([
+  "bootstrap_initial_superadmin(text,text)",
+]);
 const SERVICE_ONLY_RPCS = new Set([
   EXPECTED_SIGNATURE,
   "tournament_org_id(uuid)",
@@ -418,6 +421,10 @@ export function evaluateSecurityDefinerExposure(functions) {
         if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== true) {
           add("error", "AUTHENTICATED_RPC_ACL_CHANGED", `Los permisos esperados de la RPC autenticada ${signature} cambiaron.`);
         }
+      } else if (AUTHENTICATED_BOOTSTRAP_RPCS.has(signature)) {
+        if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== true || fn.serviceRoleCanExecute !== false) {
+          add("error", "AUTHENTICATED_BOOTSTRAP_RPC_ACL_CHANGED", `El bootstrap ${signature} debe ser ejecutable sólo por authenticated.`);
+        }
       } else if (SERVICE_ONLY_RPCS.has(signature)) {
         if (fn.anonCanExecute !== false || fn.authenticatedCanExecute !== false || fn.serviceRoleCanExecute !== true) {
           add("error", "SERVICE_ONLY_RPC_ACL_CHANGED", `La RPC de servicio ${signature} tiene permisos de ejecución inesperados.`);
@@ -431,7 +438,7 @@ export function evaluateSecurityDefinerExposure(functions) {
       }
     }
 
-    for (const signature of [...PRIVATE_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...SERVICE_ONLY_RPCS]) {
+    for (const signature of [...PRIVATE_RLS_HELPERS, ...AUTHENTICATED_RPCS, ...AUTHENTICATED_BOOTSTRAP_RPCS, ...SERVICE_ONLY_RPCS]) {
       if (!seen.has(signature)) {
         if (legacyRlsHelperState && PRIVATE_RLS_HELPERS.has(signature)) continue;
         if (legacyAuthenticatedRpcState && AUTHENTICATED_RPCS.has(signature)) continue;

@@ -229,6 +229,13 @@ const serviceOnlySignatures = [
   "tournament_org_id(uuid)",
 ];
 const healthyDefinerSnapshot = [
+  {
+    signature: "bootstrap_initial_superadmin(text,text)",
+    functionConfig: fixedPath,
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  },
   ...rlsHelperSignatures.map((signature) => ({
     signature, functionConfig: fixedPath, anonCanExecute: true,
     authenticatedCanExecute: true, serviceRoleCanExecute: true,
@@ -282,6 +289,23 @@ test("falla ante una nueva función SECURITY DEFINER ejecutable públicamente", 
   ]);
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "UNEXPECTED_SECURITY_DEFINER_EXECUTE"));
+});
+
+test("acepta el bootstrap SECURITY DEFINER con EXECUTE exclusivo de authenticated", () => {
+  const report = evaluateSecurityDefinerExposure(healthyDefinerSnapshot);
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "AUTHENTICATED_BOOTSTRAP_RPC_ACL_CHANGED"), false);
+});
+
+test("falla si anon o service_role pueden ejecutar el bootstrap SECURITY DEFINER", () => {
+  const functions = healthyDefinerSnapshot.map((item) =>
+    item.signature === "bootstrap_initial_superadmin(text,text)"
+      ? { ...item, anonCanExecute: true }
+      : item
+  );
+  const report = evaluateSecurityDefinerExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "AUTHENTICATED_BOOTSTRAP_RPC_ACL_CHANGED"));
 });
 
 test("falla si un helper RLS privado pierde ejecución requerida por políticas existentes", () => {

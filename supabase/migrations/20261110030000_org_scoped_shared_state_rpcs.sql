@@ -291,8 +291,7 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation()
-  FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation() FROM PUBLIC, anon, authenticated, service_role;
 
 DROP TRIGGER IF EXISTS prevent_finalized_tournament_state_mutation ON public.app_shared_state;
 CREATE TRIGGER prevent_finalized_tournament_state_mutation

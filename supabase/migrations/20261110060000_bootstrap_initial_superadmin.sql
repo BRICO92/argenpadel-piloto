@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION public.bootstrap_initial_superadmin(
 RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, auth, pg_temp
+SET search_path = public, pg_temp
 AS $function$
 DECLARE
   v_user_id uuid := auth.uid();
