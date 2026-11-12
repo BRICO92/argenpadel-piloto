@@ -53,7 +53,7 @@ async function resolveOrganization(admin: ReturnType<typeof createClient>, slug:
     query = query.eq("slug", slug);
   } else {
     // Backward compatibility is allowed only while exactly one active club exists.
-    const { data, error } = await query.order("created_at", { ascending: true }).limit(2);
+    const { data, error } = await query.limit(2);
     if (error) throw new Error("ORGANIZATION_LOOKUP_FAILED");
     if (!data || data.length !== 1) throw new Error("ORGANIZATION_SLUG_REQUIRED");
     return data[0];
