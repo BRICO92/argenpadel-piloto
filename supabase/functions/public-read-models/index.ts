@@ -46,7 +46,7 @@ function validId(value: unknown): value is string {
     && /^[a-zA-Z0-9_-]+$/.test(String(value));
 }
 
-type PublicReadAdmin = SupabaseClient<any, "public", "public", any, any>;
+type PublicReadAdmin = SupabaseClient;
 
 async function resolveOrganization(admin: PublicReadAdmin, slug: unknown) {
   let query = admin.from("organizations").select("id,slug,name,is_active").eq("is_active", true);
