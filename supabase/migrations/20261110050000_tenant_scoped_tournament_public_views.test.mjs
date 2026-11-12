@@ -68,3 +68,9 @@ test("legacy tournament view retirement tolerates clean schemas", () => {
   assert.match(sql, /to_regclass\('public\.public_active_tournament'\) IS NOT NULL/i);
   assert.match(sql, /to_regclass\('public\.public_club_info'\) IS NOT NULL/i);
 });
+
+test("tournament projections remain closed to API roles and are granted only to service_role", () => {
+  assert.match(sql, /REVOKE ALL ON public\\.public_tournament_registry FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /REVOKE ALL ON public\\.public_tournament_state FROM PUBLIC, anon, authenticated/i);
+  assert.match(sql, /GRANT SELECT ON public\\.public_tournament_registry,[\\s\\S]*public\\.public_tournament_state TO service_role/i);
+});
