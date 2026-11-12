@@ -58,11 +58,11 @@ export default function PartidosAbiertos() {
       try {
         setLoadError("");
         if (supabase) {
-          const { data, error } = await supabase
-            .from("public_open_matches")
-            .select("id,date,time,court,level,club,player_count,spots,status,duration");
+          const { data, error } = await supabase.functions.invoke("public-read-models", {
+            body: { kind: "open_matches" },
+          });
           if (error) throw error;
-          setMatches((data || []).map((row) => ({
+          setMatches(((data?.data || []) as Array<Record<string, unknown>>).map((row) => ({
             id: String(row.id),
             date: String(row.date ?? ""),
             time: String(row.time ?? ""),
