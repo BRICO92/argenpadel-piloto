@@ -3,9 +3,11 @@ export type PlayerHistoryArchive = {
   name?: string;
   finalizedAt?: string;
   config?: { tournamentName?: string };
-  results?: any[];
-  fixture?: any;
-  [key: string]: any;
+  phase?: string;
+  results?: unknown[];
+  fixture?: unknown;
+  knockout?: { rounds?: unknown[][] };
+  [key: string]: unknown;
 };
 
 export type SupabaseArchiveRow = {
