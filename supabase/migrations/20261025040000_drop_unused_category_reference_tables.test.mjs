@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const sql = readFileSync(
-  new URL("./20261025040000_drop_unused_category_reference_tables.sql", import.meta.url),
+  new URL("./20261024222743_drop_unused_category_reference_tables.sql", import.meta.url),
   "utf8",
 );
 const statements = sql.replace(/^\s*--.*$/gm, "");
