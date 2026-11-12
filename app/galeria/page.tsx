@@ -6,7 +6,7 @@ import { supabase } from "../../lib/supabase";
 import styles from "./galeria.module.css";
 
 type GalleryCategory="TORNEO"|"JUGADORES"|"PREDIO"|"PUBLICO"|"PATROCINADORES";
-type Photo={id:string;src:string;category:GalleryCategory;title:string};
+type Photo={id:string;src:string;category:GalleryCategory;title:string};\ntype ClubChoice={slug:string;name:string;city?:string;province?:string};
 const labels:Record<GalleryCategory,string>={TORNEO:"Fotos de torneo",JUGADORES:"Jugadores",PREDIO:"Predio",PUBLICO:"Público",PATROCINADORES:"Patrocinadores"};
 const defaults:Photo[]=[
  {id:"t1",src:"https://images.unsplash.com/photo-1622163642998-1ea32b0bbc67?auto=format&fit=crop&w=1400&q=88",category:"TORNEO",title:"Acción en cancha"},
@@ -39,12 +39,23 @@ async function makeBrandedImage(src:string, strength:"share"|"download", clubNam
 }
 
 export default function Galeria(){
- const [photos,setPhotos]=useState<Photo[]>(supabase?[]:defaults); const [filter,setFilter]=useState<GalleryCategory|"TODAS">("TODAS"); const [notice,setNotice]=useState(""); const [clubName,setClubName]=useState("OPEN CLUB PADEL"); const [loadError,setLoadError]=useState("");
+ const [photos,setPhotos]=useState<Photo[]>(supabase?[]:defaults); const [filter,setFilter]=useState<GalleryCategory|"TODAS">("TODAS"); const [notice,setNotice]=useState(""); const [clubName,setClubName]=useState("OPEN CLUB PADEL"); const [loadError,setLoadError]=useState(""); const [clubs,setClubs]=useState<ClubChoice[]>([]);
  useEffect(()=>{let active=true;(async()=>{
   try{
    setLoadError("");
    if(supabase){
-     const organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||undefined;
+     let organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||"";
+     if(!organizationSlug){
+       const {data:directory,error:directoryError}=await supabase.functions.invoke("public-read-models",{body:{kind:"organizations"}});
+       if(directoryError)throw directoryError;
+       const activeClubs=(directory?.data||[]) as ClubChoice[];
+       if(activeClubs.length!==1){
+         if(active)setClubs(activeClubs);
+         if(active&&activeClubs.length===0)setLoadError("Todavía no hay clubes activos para mostrar.");
+         return;
+       }
+       organizationSlug=activeClubs[0].slug;
+     }
      const {data,error}=await supabase.functions.invoke("public-read-models",{
        body:{kind:"gallery",organizationSlug},
      });
@@ -73,6 +84,7 @@ export default function Galeria(){
   <header><Link href="/" className={styles.back}>← Inicio</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/torneos" className={styles.back}>Torneos →</Link></header>
   <section className={styles.hero}><div className={styles.eyebrow}>ARGENPADEL · FOTOS</div><h1>GALERÍA <em>DEL CLUB</em></h1><p>Descargá tus fotos o compartilas directamente. Al compartir, la marca ARGENPADEL queda más suave para que la foto viaje con la app sin tapar el momento.</p></section>
   {loadError&&<p role="alert" className={styles.notice}>{loadError}</p>}
+  {clubs.length>1&&<section className={styles.controls} aria-label="Elegir club"><strong>Elegí el club para ver su galería</strong>{clubs.map(club=><Link key={club.slug} href={`/galeria?organizationSlug=${encodeURIComponent(club.slug)}`}>{club.name}{club.city? ` · ${club.city}`:""} →</Link>)}</section>}
   <section className={styles.controls}><Filter size={16}/>{(["TODAS",...Object.keys(labels)] as const).map(x=><button key={x} className={filter===x?styles.active:""} onClick={()=>setFilter(x as GalleryCategory|"TODAS")}>{x==="TODAS"?"Todas":labels[x as GalleryCategory]}</button>)}</section>
   <section className={styles.grid}>{visible.map(p=><article className={styles.card} key={p.id}><div className={styles.imageWrap}><img src={p.src} alt={p.title}/><span>{labels[p.category]}</span></div><div className={styles.body}><strong>{p.title}</strong><div className={styles.actions}><button onClick={()=>share(p)}><Share2 size={15}/> Compartir</button><button onClick={()=>download(p)}><Download size={15}/> Descargar</button></div></div></article>)}</section>
   {notice&&<div className={styles.notice} onClick={()=>setNotice("")}>{notice}</div>}
