@@ -43,7 +43,7 @@ export default function AdminRouteGuard({ children }: AdminRouteGuardProps) {
     return () => {
       mounted = false;
     };
-  }, [router]);
+  }, [localAdminModeAllowed, router]);
 
   if (checking) {
     return (
