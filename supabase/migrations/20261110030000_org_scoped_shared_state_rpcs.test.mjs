@@ -105,6 +105,21 @@ test("table triggers prevent direct PostgREST writes from changing finalized tou
   assert.match(sql, /REVOKE ALL ON FUNCTION private\.prevent_finalized_tournament_mutation\(\) FROM PUBLIC, anon, authenticated, service_role/i);
 });
 
+test("all tournament-scoped state keys are protected after finalization", () => {
+  const trigger = sql.split("CREATE OR REPLACE FUNCTION private.prevent_finalized_tournament_mutation()")[1]
+    ?.split("REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation")[0] || "";
+  assert.match(trigger, /pilot_\(\?:fixture\|results\|schedule\|tournament_state\|knockout\|padeliq\|pairs\)_\(\[0-9a-fA-F-\]\{36\}\)/i);
+  assert.match(trigger, /SELECT shared\.data[\s\S]*?shared\.state_key = 'pilot_tournament_state_' \|\| v_tournament_id[\s\S]*?FOR UPDATE/i);
+  assert.match(trigger, /IF v_state_final THEN[\s\S]*?Finalized tournaments are immutable/i);
+});
+
+test("archive rows accept the legacy tournamentId field but remain immutable", () => {
+  const trigger = sql.split("CREATE OR REPLACE FUNCTION private.prevent_finalized_tournament_mutation()")[1]
+    ?.split("REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation")[0] || "";
+  assert.match(trigger, /COALESCE\(NEW\.data ->> 'id', NEW\.data ->> 'tournamentId'\)/i);
+  assert.match(trigger, /IF TG_OP = 'UPDATE' THEN[\s\S]*?Tournament archives are immutable/i);
+});
+
 test("normal finalization batch remains possible as a one-way transition", () => {
   const trigger = sql.split("CREATE OR REPLACE FUNCTION private.prevent_finalized_tournament_mutation()")[1]
     ?.split("REVOKE ALL ON FUNCTION private.prevent_finalized_tournament_mutation")[0] || "";
