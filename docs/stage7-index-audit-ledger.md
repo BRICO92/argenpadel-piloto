@@ -33,6 +33,13 @@ Las estadísticas de escaneo son una fotografía de la ventana posterior al rese
 
 - **Hallazgo funcional abierto:** `idx_points_expiry` tiene un camino EXPLAIN válido, pero no se encontró job, cron, trigger, función ni ruta de aplicación que ejecute el barrido de vencimientos. La política RLS pública sólo filtra `is_active=true`; se debe resolver si existe un proceso externo o si la expiración automática está incompleta. No se modifica ni elimina el índice hasta aclarar esa regla.
 
+## Auditoría de índices respaldados por constraints
+
+- **Lote 05:** índices constraint-backed 1–24 documentados en `docs/stage7-index-audit-batch-05.md`.
+- **Avance:** 24 de los 96 índices que respaldan PRIMARY KEY/UNIQUE revisados.
+- Los PK/UNIQUE no se retiran por cero scans: sostienen integridad y reglas de negocio. Sólo se modifican cuando la clave global contradice el aislamiento tenant y se instala la nueva unicidad tenant-first dentro de la misma migración.
+- En el lote 05 se preparan dos cambios tenant-aware: `app_shared_state_pkey` y `club_financial_config_singleton_key_key`; ambos siguen pendientes de migración controlada.
+
 ## Método de decisión individual
 
 Para cada índice se registrará:
