@@ -45,16 +45,23 @@ test("hotfix workflow is manual, main-only, and confirmation-gated", () => {
   assert.match(workflow, /inputs\.confirm_apply/);
 });
 
-test("hotfix workflow isolates the single migration and verifies effective ACLs", () => {
+test("hotfix workflow isolates the two migrations and verifies effective ACLs", () => {
   assert.match(workflow, /20261025021850/);
   assert.match(workflow, /--workdir \/tmp\/argenpadel-security-hotfix/);
   assert.match(workflow, /cp supabase\/migrations\/20261110005000_revoke_anonymous_shared_state_select\.sql/);
+  assert.match(workflow, /cp supabase\/migrations\/20261110006000_restrict_public_sensitive_table_reads\.sql/);
   assert.match(workflow, /--dry-run/);
   assert.match(workflow, /actual.*20261110005000/s);
+  assert.match(workflow, /20261110006000/);
+  assert.match(workflow, /latest.*20261110006000/s);
   assert.match(workflow, /has_table_privilege\('anon','public\.app_shared_state','SELECT'\)/);
   assert.match(workflow, /has_table_privilege\('anon','public\.gallery_photos','SELECT'\)/);
   assert.match(workflow, /has_table_privilege\('authenticated','public\.gallery_photos','SELECT'\)/);
   assert.match(workflow, /has_table_privilege\('service_role','public\.gallery_photos','SELECT'\)/);
+  assert.match(workflow, /has_table_privilege\('anon','public\.organizations','SELECT'\)/);
+  assert.match(workflow, /has_table_privilege\('anon','public\.profiles','SELECT'\)/);
+  assert.match(workflow, /has_table_privilege\('anon','public\.sponsors','SELECT'\)/);
+  assert.match(workflow, /has_table_privilege\('anon','public\.tournaments','SELECT'\)/);
 });
 
 const sensitiveMigration = await readFile(
