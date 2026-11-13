@@ -80,8 +80,6 @@ CREATE INDEX financial_transactions_organization_date_idx
 -- and does not filter database reads by source_type/source_id. Do not replace
 -- the old global source_type index with a speculative tenant-first index.
 -- Add one only when a real server-side source lookup is introduced.
-CREATE INDEX club_financial_config_organization_idx
-  ON public.club_financial_config (organization_id);
 -- The application currently inserts a cash closing and returns that row,
 -- but has no organization-scoped history/list/filter query. cash_closings
 -- has no foreign-key lookup requirement. Do not replace the legacy date index
