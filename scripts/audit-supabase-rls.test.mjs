@@ -152,3 +152,47 @@ test("el baseline temporal sólo se permite antes de aplicar tenant-scope", () =
   assert.equal(resolveAllowKnownBaseline("false", false), false);
   assert.equal(resolveAllowKnownBaseline(undefined, false), false);
 });
+
+test("bloquea lecturas directas de organizaciones, perfiles y sponsors", () => {
+  for (const name of ["organizations", "profiles", "sponsors"]) {
+    const report = evaluateSupabaseRlsAudit({
+      tables: [table({
+        table: name,
+        privileges: {
+          anon: { select: true, insert: false, update: false, delete: false },
+          authenticated: { select: true, insert: false, update: false, delete: false },
+        },
+        policies: [{ name: "legacy_public_read", command: "SELECT", roles: ["anon", "authenticated"], using: "is_active = true" }],
+      })],
+    });
+    assert.equal(report.ok, false, name);
+    assert.ok(report.findings.some((item) => item.code === "RAW_TENANT_DATA_READ_EXPOSED"), name);
+  }
+});
+
+test("tournaments públicos sólo admiten lectura autenticada por organización", () => {
+  const unsafe = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "tournaments",
+      privileges: {
+        anon: { select: true, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "tournament_public_read", command: "SELECT", roles: ["anon", "authenticated"], using: "status <> 'DRAFT'" }],
+    })],
+  });
+  assert.equal(unsafe.ok, false);
+
+  const safe = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "tournaments",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "tournaments_org_manage_read", command: "SELECT", roles: ["authenticated"], using: "private.can_manage_org(organization_id)" }],
+    })],
+  });
+  assert.equal(safe.ok, true);
+  assert.equal(safe.findings.some((item) => item.code === "RAW_TENANT_DATA_READ_EXPOSED"), false);
+});
