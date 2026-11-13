@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, evaluatePublicAnonRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
+import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, evaluatePublicAnonRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure, resolveAllowKnownStage7Baseline, applyKnownStage7Baseline } from "./audit-supabase-rpc.mjs";
 
 const healthySnapshot = {
   functionFound: true,
@@ -399,4 +399,22 @@ test("rejects mutable or SECURITY DEFINER functions from the anonymous allowlist
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "ANON_RPC_SECURITY_DEFINER"));
   assert.ok(report.findings.some((item) => item.code === "ANON_RPC_NOT_IMMUTABLE"));
+});
+
+test("el baseline RPC sólo se tolera antes de completar la seguridad Stage 7", () => {
+  assert.equal(resolveAllowKnownStage7Baseline("true", false), true);
+  assert.equal(resolveAllowKnownStage7Baseline("true", true), false);
+  assert.equal(resolveAllowKnownStage7Baseline("false", false), false);
+});
+
+test("sólo convierte hallazgos Stage 7 conocidos en advertencias", () => {
+  const findings = [
+    { severity: "error", code: "TRANSACTIONAL_RPC_MISSING" },
+    { severity: "error", code: "UNREVIEWED_ANON_RPC" },
+    { severity: "error", code: "PADeliq_ANON_EXECUTE" },
+  ];
+  applyKnownStage7Baseline(findings, true);
+  assert.equal(findings[0].severity, "warning");
+  assert.equal(findings[1].severity, "warning");
+  assert.equal(findings[2].severity, "error");
 });
