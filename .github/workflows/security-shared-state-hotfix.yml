@@ -37,16 +37,23 @@ jobs:
           test "$current" = "20261025021850" || { echo "::error::Baseline inesperado ($current). Este hotfix debe ejecutarse antes de las migraciones tenant-scope."; exit 1; }
           present="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version = '20261110005000';")"
           test "$present" = "0" || { echo "::error::La migración hotfix ya figura aplicada."; exit 1; }
+      - name: Preparar proyecto aislado con una sola migración
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/argenpadel-security-hotfix/supabase/migrations
+          cp supabase/config.toml /tmp/argenpadel-security-hotfix/supabase/config.toml
+          cp supabase/migrations/20261110005000_revoke_anonymous_shared_state_select.sql /tmp/argenpadel-security-hotfix/supabase/migrations/
       - name: Previsualizar y exigir exactamente una migración
         shell: bash
         run: |
           set -euo pipefail
-          output="$(supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
+          output="$(supabase --workdir /tmp/argenpadel-security-hotfix db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
           printf '%s\n' "$output"
           actual="$(grep -Eo '20[0-9]{12}' <<< "$output" | sort -u || true)"
-          test "$actual" = "20261110005000" || { echo "::error::El dry-run no contiene exclusivamente 20261110005000. No se aplicó nada."; exit 1; }
+          test "$actual" = "20261110005000" || { echo "::error::El dry-run aislado no contiene exclusivamente 20261110005000. No se aplicó nada."; exit 1; }
       - name: Aplicar hotfix
-        run: supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --yes
+        run: supabase --workdir /tmp/argenpadel-security-hotfix db push --remote="$SUPABASE_MIGRATION_DB_URL" --yes
       - name: Verificar ACL efectiva y conservar RLS
         shell: bash
         run: |
@@ -55,4 +62,4 @@ jobs:
           test "$result" = "f|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
           latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
           test "$latest" = "20261110005000"
-          supabase migration list --remote="$SUPABASE_MIGRATION_DB_URL"
+          supabase --workdir /tmp/argenpadel-security-hotfix migration list --remote="$SUPABASE_MIGRATION_DB_URL"
