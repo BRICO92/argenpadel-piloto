@@ -58,8 +58,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          result="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT has_table_privilege('anon','public.app_shared_state','SELECT'), has_table_privilege('authenticated','public.app_shared_state','SELECT'), rowsecurity FROM pg_class WHERE oid='public.app_shared_state'::regclass;")"
-          test "$result" = "f|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
+          result="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT has_table_privilege('anon','public.app_shared_state','SELECT'), has_table_privilege('authenticated','public.app_shared_state','SELECT'), has_table_privilege('anon','public.gallery_photos','SELECT'), has_table_privilege('authenticated','public.gallery_photos','SELECT'), has_table_privilege('service_role','public.gallery_photos','SELECT'), (SELECT relrowsecurity FROM pg_class WHERE oid='public.app_shared_state'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.gallery_photos'::regclass);")"
+          test "$result" = "f|t|f|f|t|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
           latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
           test "$latest" = "20261110005000"
           supabase --workdir /tmp/argenpadel-security-hotfix migration list --remote="$SUPABASE_MIGRATION_DB_URL"
