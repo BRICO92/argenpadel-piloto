@@ -77,7 +77,6 @@ test("tenant-scoped indexes replace obsolete global financial lookup indexes", (
   assert.match(sql, /financial_transactions_org_source_lookup_idx[\s\S]*organization_id, source_type, source_id/i);
   assert.doesNotMatch(sql, /CREATE INDEX[^;]*cash_closings_organization_date_idx/i);
   assert.match(sql, /do not replace the legacy date index with another speculative index/i);
-  assert.match(sql, /DROP INDEX IF EXISTS public\\.cash_closings_date_idx/i);
   assert.match(sql, /DROP INDEX IF EXISTS public\.financial_transactions_transaction_date_idx/i);
   assert.match(sql, /DROP INDEX IF EXISTS public\.financial_transactions_source_type_idx/i);
   assert.match(sql, /DROP INDEX IF EXISTS public\.cash_closings_date_idx/i);
