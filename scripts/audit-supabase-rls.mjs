@@ -66,6 +66,22 @@ ROLLBACK;
 `;
 
 const WRITE_PRIVILEGES = ["select", "insert", "update", "delete"];
+const KNOWN_RAW_PUBLIC_READ_TABLES = new Set(["app_shared_state", "gallery_photos"]);
+
+function isOrganizationScopedSharedStatePolicy(policy) {
+  const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+  const rawRoles = policy?.roles;
+  const roles = Array.isArray(rawRoles)
+    ? rawRoles.map((role) => String(role).toLowerCase())
+    : typeof rawRoles === "string"
+      ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+      : ["public"];
+  const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+  return (command === "SELECT" || command === "ALL") &&
+    (roles.includes("authenticated") || roles.includes("public")) &&
+    predicate.includes("private.can_manage_org") &&
+    /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate);
+}
 
 function hasPublicRolePrivileges(privileges) {
   return ["anon", "authenticated"].some((role) =>
@@ -74,7 +90,7 @@ function hasPublicRolePrivileges(privileges) {
 }
 
 /** Evaluate a sanitized read-only snapshot of public tables, grants, RLS and policies. */
-export function evaluateSupabaseRlsAudit(snapshot) {
+export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false } = {}) {
   const findings = [];
   const add = (severity, code, message, table = undefined) => {
     findings.push({ severity, code, message, ...(table ? { table } : {}) });
@@ -88,6 +104,23 @@ export function evaluateSupabaseRlsAudit(snapshot) {
   for (const table of snapshot.tables) {
     const name = typeof table?.table === "string" ? table.table : "(tabla sin nombre)";
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
+    const anonSelect = table?.privileges?.anon?.select === true;
+    const authenticatedSelect = table?.privileges?.authenticated?.select === true;
+
+    if (KNOWN_RAW_PUBLIC_READ_TABLES.has(name)) {
+      const unsafeRead =
+        name === "app_shared_state"
+          ? anonSelect || (authenticatedSelect && (table.policies ?? []).some((policy) => !isOrganizationScopedSharedStatePolicy(policy)))
+          : anonSelect || authenticatedSelect;
+      if (unsafeRead) {
+        add(
+          allowKnownBaseline ? "warning" : "error",
+          "RAW_TENANT_DATA_READ_EXPOSED",
+          "La tabla " + name + " conserva lectura directa sin el límite de seguridad requerido; los clientes deben usar modelos públicos allowlisted o políticas tenant-scoped.",
+          name,
+        );
+      }
+    }
     if (table?.rlsEnabled !== true && hasPrivileges) {
       add("error", "PUBLIC_TABLE_WITHOUT_RLS", `La tabla public.${name} concede permisos a anon/authenticated pero RLS no está habilitado.`, name);
     } else if (table?.rlsEnabled !== true) {
@@ -194,7 +227,9 @@ async function main() {
     return;
   }
 
-  const report = evaluateSupabaseRlsAudit(snapshot);
+  const report = evaluateSupabaseRlsAudit(snapshot, {
+    allowKnownBaseline: process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE === "true",
+  });
   printReport(report);
   if (!report.ok) process.exitCode = 1;
 }

@@ -66,6 +66,7 @@ jobs:
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_EXPECTED_PROJECT_REF: wtxhxgzbbsnofnieivsy
+      SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE: 'true'
     steps:
       - name: Exigir conexión de auditoría configurada
         shell: bash

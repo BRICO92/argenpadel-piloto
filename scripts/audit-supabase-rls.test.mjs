@@ -84,3 +84,64 @@ test("no considera suficiente una lista de políticas que no puede inspeccionar"
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "RLS_POLICY_DETAILS_MISSING"));
 });
+
+test("falla si anon puede leer el estado operativo crudo", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: true, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "legacy_shared_read", command: "SELECT", roles: ["anon", "authenticated"], using: "state_key <> 'recurring_bookings'" }],
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "RAW_TENANT_DATA_READ_EXPOSED"));
+});
+
+test("permite advertir el baseline conocido sin ocultar el hallazgo", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: true, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "legacy_shared_read", command: "SELECT", roles: ["anon", "authenticated"], using: "state_key <> 'recurring_bookings'" }],
+    })],
+  }, { allowKnownBaseline: true });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "warning");
+  assert.ok(report.findings.some((item) => item.severity === "warning" && item.code === "RAW_TENANT_DATA_READ_EXPOSED"));
+});
+
+test("falla si gallery_photos es legible directamente por anon o authenticated", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "gallery_photos",
+      privileges: {
+        anon: { select: true, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: false, update: false, delete: false },
+      },
+      policies: [{ name: "gallery_public_read", command: "SELECT", roles: ["anon", "authenticated"], using: "active = true" }],
+    })],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "RAW_TENANT_DATA_READ_EXPOSED"));
+});
+
+test("acepta app_shared_state cuando SELECT autenticado exige membresía de la organización", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "app_shared_state",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "shared_state_org_read", command: "SELECT", roles: ["authenticated"], using: "private.can_manage_org(organization_id)" }],
+    })],
+  });
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "RAW_TENANT_DATA_READ_EXPOSED"), false);
+});
