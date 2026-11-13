@@ -160,3 +160,14 @@ Este corte **reemplaza los estados de CI y Preview históricos** descritos en la
 4. Auditorías RPC/RLS live; no considerar suficiente el CI porque el job live permanece manual y omitido en PR.
 5. Pruebas cloud de aislamiento entre dos organizaciones antes de cerrar Etapa 7.
 6. No mergear, no promover a Producción y no habilitar primer acceso hasta completar esos controles.
+
+
+## Corte de auditoría de índices — 2026-11-13
+
+- Se volvió a ejecutar inventario de índices y EXPLAIN read-only sobre el esquema live. Las tablas de negocio continúan sin filas estimadas y sin `ANALYZE`/`AUTOANALYZE`; por ello `idx_scan = 0` no es evidencia suficiente para retirar índices.
+- Se ejecutaron planes de consulta representativos: `idx_banners_active` es elegido para estado/vigencia; `idx_matches_status_time` es elegido para estado de partido y orden por horario; `idx_points_expiry` es elegido para vencimiento de puntos activos. Son candidatos funcionales confirmados por el planner, aunque el entorno vacío impide medir rendimiento real.
+- `cash_closings_date_idx` es elegido para ordenar cierres por fecha en el esquema live actual. La migración tenant-aware lo reemplaza por `(organization_id, closing_date DESC)`; no se debe evaluar ni borrar ese índice compuesto hasta aplicar y probar el esquema nuevo.
+- El plan de torneos usa hoy `idx_tournaments_org_status` para el filtro por organización, pero necesita ordenar aparte por `starts_at`. La migración #190 reemplaza `idx_tournaments_dates` por `tournaments_organization_dates_idx (organization_id, starts_at, ends_at)`, que alinea el prefijo con el filtro tenant y la ordenación temporal. Revalidar EXPLAIN tras migración y con estadísticas representativas.
+- `financial_transactions_payment_method_idx` permite un Index Scan si se consulta directamente por `payment_method`, pero la pantalla Finanzas trae un lote acotado de movimientos y calcula efectivo/banco en memoria; no filtra por medio de pago en SQL. Se agrega a la migración #190 su retiro, junto con una prueba estática que documenta la decisión. Si luego se agrega filtrado server-side, se reevaluará un índice compuesto tenant-first, no se restaurará ciegamente el índice global.
+- La consulta tenant-aware de `financial_transactions` no puede probarse contra el esquema live actual porque `organization_id` todavía no existe; hacerlo fallar es lo esperado antes de la migración. La migración crea `(organization_id, transaction_date DESC)` y ` (organization_id, source_type, source_id)`.
+- No se aplicó DDL a Supabase. Los cambios anteriores sólo se proponen en la rama PR #190 y requieren CI/Preview, aplicación autorizada de migraciones y EXPLAIN posterior.
