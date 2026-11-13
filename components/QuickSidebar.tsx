@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 import Link from "next/link";
-import { BarChart3, BookOpen, CalendarDays, Camera, LandPlot, LayoutDashboard, Medal, Search, Shuffle, Trophy, Users, Zap } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Camera, FileText, LandPlot, LayoutDashboard, Medal, Search, Shuffle, Trophy, Users, Zap } from "lucide-react";
 import "./quick-sidebar.css";
 
 const items=[
@@ -16,7 +16,7 @@ const items=[
   {href:"/cap",label:"CAP",icon:Medal},
   {href:"/nuevo-torneo",label:"Administración",icon:LayoutDashboard},
   {href:"/administracion/torneos",label:"Torneos del club",icon:Trophy},
-  {href:"/admin/finanzas",label:"Balance financiero",icon:BarChart3},{href:"/manual-admin",label:"Manual de administración",icon:BookOpen},
+  {href:"/admin/finanzas",label:"Balance financiero",icon:BarChart3},{href:"/reglamento",label:"Reglamento público",icon:FileText},{href:"/manual-admin",label:"Manual de administración",icon:BookOpen},
 ];
 
 export default function QuickSidebar(){
