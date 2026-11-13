@@ -47,6 +47,7 @@ jobs:
           mkdir -p /tmp/argenpadel-security-hotfix/supabase/migrations
           cp supabase/config.toml /tmp/argenpadel-security-hotfix/supabase/config.toml
           cp supabase/migrations/20261110005000_revoke_anonymous_shared_state_select.sql /tmp/argenpadel-security-hotfix/supabase/migrations/
+          cp supabase/migrations/20261110006000_restrict_public_sensitive_table_reads.sql /tmp/argenpadel-security-hotfix/supabase/migrations/
       - name: Previsualizar y exigir exactamente una migración
         shell: bash
         run: |
@@ -54,7 +55,8 @@ jobs:
           output="$(supabase --workdir /tmp/argenpadel-security-hotfix db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
           printf '%s\n' "$output"
           actual="$(grep -Eo '20[0-9]{12}' <<< "$output" | sort -u || true)"
-          test "$actual" = "20261110005000" || { echo "::error::El dry-run aislado no contiene exclusivamente 20261110005000. No se aplicó nada."; exit 1; }
+          expected="$(printf '%s\n' 20261110005000 20261110006000 | sort)"
+          test "$actual" = "$expected" || { echo "::error::El dry-run aislado no contiene exactamente las dos migraciones de seguridad. No se aplicó nada."; exit 1; }
       - name: Aplicar hotfix
         run: supabase --workdir /tmp/argenpadel-security-hotfix db push --remote="$SUPABASE_MIGRATION_DB_URL" --yes
       - name: Verificar ACL efectiva y conservar RLS
@@ -64,5 +66,5 @@ jobs:
           result="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT has_table_privilege('anon','public.app_shared_state','SELECT'), has_table_privilege('authenticated','public.app_shared_state','SELECT'), has_table_privilege('anon','public.gallery_photos','SELECT'), has_table_privilege('authenticated','public.gallery_photos','SELECT'), has_table_privilege('service_role','public.gallery_photos','SELECT'), (SELECT relrowsecurity FROM pg_class WHERE oid='public.app_shared_state'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.gallery_photos'::regclass);")"
           test "$result" = "f|t|f|f|t|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
           latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
-          test "$latest" = "20261110005000"
+          test "$latest" = "20261110006000"
           supabase --workdir /tmp/argenpadel-security-hotfix migration list --remote="$SUPABASE_MIGRATION_DB_URL"

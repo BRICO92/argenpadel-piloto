@@ -75,7 +75,14 @@ ROLLBACK;
 `;
 
 const WRITE_PRIVILEGES = ["select", "insert", "update", "delete"];
-const KNOWN_RAW_PUBLIC_READ_TABLES = new Set(["app_shared_state", "gallery_photos"]);
+const KNOWN_RAW_PUBLIC_READ_TABLES = new Set([
+  "app_shared_state",
+  "gallery_photos",
+  "organizations",
+  "profiles",
+  "sponsors",
+  "tournaments",
+]);
 
 function isOrganizationScopedSharedStatePolicy(policy) {
   const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
@@ -90,6 +97,27 @@ function isOrganizationScopedSharedStatePolicy(policy) {
     (roles.includes("authenticated") || roles.includes("public")) &&
     predicate.includes("private.can_manage_org") &&
     /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate);
+}
+
+function hasOrganizationScopedReadPolicy(table) {
+  const policies = Array.isArray(table?.policies) ? table.policies : [];
+  const applicable = policies.filter((policy) => {
+    const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+    const rawRoles = policy?.roles;
+    const roles = Array.isArray(rawRoles)
+      ? rawRoles.map((role) => String(role).toLowerCase())
+      : typeof rawRoles === "string"
+        ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+        : ["public"];
+    return (command === "SELECT" || command === "ALL") &&
+      (roles.includes("authenticated") || roles.includes("public"));
+  });
+  return applicable.length > 0 && applicable.every((policy) => {
+    const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+    return predicate.includes("private.can_manage_org") &&
+      /can_manage_org\\s*\\(\\s*organization_id\\s*\\)/i.test(predicate) &&
+      !/\\bor\\b|\\bnot\\b|<>|!=/i.test(predicate);
+  });
 }
 
 function hasPublicRolePrivileges(privileges) {
@@ -124,7 +152,9 @@ export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false 
       const unsafeRead =
         name === "app_shared_state"
           ? anonSelect || (authenticatedSelect && (table.policies ?? []).some((policy) => !isOrganizationScopedSharedStatePolicy(policy)))
-          : anonSelect || authenticatedSelect;
+          : name === "tournaments"
+            ? anonSelect || (authenticatedSelect && !hasOrganizationScopedReadPolicy(table))
+            : anonSelect || authenticatedSelect;
       if (unsafeRead) {
         add(
           allowKnownBaseline ? "warning" : "error",

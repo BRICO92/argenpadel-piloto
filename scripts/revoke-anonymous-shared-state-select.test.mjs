@@ -56,3 +56,15 @@ test("hotfix workflow isolates the single migration and verifies effective ACLs"
   assert.match(workflow, /has_table_privilege\('authenticated','public\.gallery_photos','SELECT'\)/);
   assert.match(workflow, /has_table_privilege\('service_role','public\.gallery_photos','SELECT'\)/);
 });
+
+const sensitiveMigration = await readFile(
+  "supabase/migrations/20261110006000_restrict_public_sensitive_table_reads.sql",
+  "utf8",
+);
+const sensitiveSql = sensitiveMigration.replace(/--.*$/gm, "");
+
+test("restringe tablas con datos personales y expone sólo modelos públicos", () => {
+  assert.match(sensitiveSql, /REVOKE\s+SELECT\s+ON\s+TABLE\s+public\.organizations\s*,\s*public\.profiles\s*,\s*public\.sponsors\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i);
+  assert.match(sensitiveSql, /GRANT\s+SELECT\s+ON\s+TABLE\s+public\.organizations\s*,\s*public\.profiles\s*,\s*public\.sponsors\s+TO\s+service_role/i);
+  assert.match(sensitiveSql, /REVOKE\s+SELECT\s+ON\s+TABLE\s+public\.tournaments\s+FROM\s+PUBLIC\s*,\s*anon/i);
+});
