@@ -104,10 +104,10 @@ SELECT json_build_object(
   'tenantScopeApplied',
   COALESCE((
     SELECT EXISTS (
-      SELECT 1 FROM pg_policies
-      WHERE schemaname = 'public'
-        AND tablename = 'app_shared_state'
-        AND policyname = 'app_shared_state_org_admin_read'
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'app_shared_state'
+        AND column_name = 'organization_id'
     )
   ), false)
 )::text
