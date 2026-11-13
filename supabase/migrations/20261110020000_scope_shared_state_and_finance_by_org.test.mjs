@@ -94,5 +94,5 @@ test("gallery photos are tenant-owned and are only readable through the trusted 
 
 
 test("unused payment-method lookup index is removed because the UI filters the bounded result in memory", () => {
-  assert.match(sql, /DROP INDEX IF EXISTS public\\.financial_transactions_payment_method_idx/i);
+  assert.ok(normalized.includes("drop index if exists public.financial_transactions_payment_method_idx"));
 });
