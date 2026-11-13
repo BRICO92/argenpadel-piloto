@@ -98,3 +98,9 @@ test("gallery photos are tenant-owned and are only readable through the trusted 
 test("unused payment-method lookup index is removed because the UI filters the bounded result in memory", () => {
   assert.ok(normalized.includes("drop index if exists public.financial_transactions_payment_method_idx"));
 });
+
+
+test("the tenant-scoped unique key also covers organization-only lookups without a duplicate index", () => {
+  assert.match(sql, /UNIQUE \(organization_id, singleton_key\)/i);
+  assert.doesNotMatch(sql, /CREATE INDEX[^;]*club_financial_config_organization_idx/i);
+});
