@@ -166,6 +166,8 @@ ALTER POLICY tournaments_update_manage ON public.tournaments TO authenticated;
 
 -- Administrators must be able to read DRAFT tournaments in their own tenant.
 -- The existing public policy intentionally exposes only non-DRAFT tournaments.
+DROP POLICY IF EXISTS tournament_public_read ON public.tournaments;
+REVOKE SELECT ON public.tournaments FROM PUBLIC, anon;
 DROP POLICY IF EXISTS tournaments_org_manage_read ON public.tournaments;
 CREATE POLICY tournaments_org_manage_read
   ON public.tournaments FOR SELECT TO authenticated
