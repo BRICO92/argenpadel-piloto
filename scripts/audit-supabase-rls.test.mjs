@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRlsAudit } from "./audit-supabase-rls.mjs";
+import { evaluateSupabaseRlsAudit, resolveAllowKnownBaseline } from "./audit-supabase-rls.mjs";
 
 const table = (overrides = {}) => ({
   schema: "public",
@@ -144,4 +144,11 @@ test("acepta app_shared_state cuando SELECT autenticado exige membresía de la o
   });
   assert.equal(report.ok, true);
   assert.equal(report.findings.some((item) => item.code === "RAW_TENANT_DATA_READ_EXPOSED"), false);
+});
+
+test("el baseline temporal sólo se permite antes de aplicar tenant-scope", () => {
+  assert.equal(resolveAllowKnownBaseline("true", false), true);
+  assert.equal(resolveAllowKnownBaseline("true", true), false);
+  assert.equal(resolveAllowKnownBaseline("false", false), false);
+  assert.equal(resolveAllowKnownBaseline(undefined, false), false);
 });

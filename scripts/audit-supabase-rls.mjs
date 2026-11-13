@@ -59,7 +59,14 @@ SELECT json_build_object(
     'privileges', role_privileges,
     'policyCount', policy_count,
     'policies', policies
-  ) ORDER BY table_name), '[]'::json)
+  ) ORDER BY table_name), '[]'::json),
+  'tenantScopeApplied',
+  COALESCE((
+    SELECT EXISTS (
+      SELECT 1 FROM supabase_migrations.schema_migrations
+      WHERE version = '20261110020000'
+    )
+  ), false)
 )::text
 FROM table_rows;
 ROLLBACK;
@@ -90,6 +97,10 @@ function hasPublicRolePrivileges(privileges) {
 }
 
 /** Evaluate a sanitized read-only snapshot of public tables, grants, RLS and policies. */
+export function resolveAllowKnownBaseline(flagValue, tenantScopeApplied) {
+  return flagValue === "true" && tenantScopeApplied === false;
+}
+
 export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false } = {}) {
   const findings = [];
   const add = (severity, code, message, table = undefined) => {
@@ -228,7 +239,10 @@ async function main() {
   }
 
   const report = evaluateSupabaseRlsAudit(snapshot, {
-    allowKnownBaseline: process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE === "true",
+    allowKnownBaseline: resolveAllowKnownBaseline(
+      process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE,
+      snapshot.tenantScopeApplied,
+    ),
   });
   printReport(report);
   if (!report.ok) process.exitCode = 1;
