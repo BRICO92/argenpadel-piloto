@@ -68,11 +68,11 @@ Para cada índice se registrará:
 
 La migración 20261110020000_scope_shared_state_and_finance_by_org.sql prepara índices tenant-first para consultas por organización:
 - finanzas por (organization_id, transaction_date DESC);
-- origen financiero por (organization_id, source_type, source_id), incluyendo filas con source_id IS NULL;
+- idempotencia financiera por `(organization_id, source_key)`; no se crea índice por `source_type/source_id`, porque no existe una consulta SQL actual que filtre por esos metadatos;
 - cierres por (organization_id, closing_date DESC);
 - torneos por (organization_id, starts_at, ends_at).
 
-También retira las rutas globales reemplazadas y financial_transactions_payment_method_idx, porque la pantalla actual trae hasta 100 transacciones por organización/fecha y calcula los medios de pago en memoria: no existe un filtro SQL por ese campo. Si en el futuro se incorpora ese filtro a la consulta server-side, se reevaluará un índice tenant-first.
+También retira las rutas globales reemplazadas y `financial_transactions_payment_method_idx`, porque la pantalla actual trae hasta 100 transacciones por organización/fecha y calcula los medios de pago en memoria: no existe un filtro SQL por ese campo. La migración tampoco crea un índice por `source_type/source_id`: la idempotencia actual usa `(organization_id, source_key)` y no hay una lectura SQL por esos metadatos. Si se incorpora un filtro server-side en el futuro, se reevaluará un índice tenant-first.
 
 Estos cambios siguen siendo migraciones pendientes, no cambios live. Se revalidarán con EXPLAIN después de la migración y antes de considerar cerrado el bloque.
 
@@ -83,7 +83,7 @@ Estos cambios siguen siendo migraciones pendientes, no cambios live. Se revalida
 - **Lote 03:** índices 61–90 documentados individualmente en `docs/stage7-index-audit-batch-03.md`.
 - **Lote 04:** índices 91–120 documentados individualmente en `docs/stage7-index-audit-batch-04.md`.
 - **Avance:** 120 de los 120 índices sin constraint asociada revisados; comienza la auditoría individual de los 96 constraint-backed. La revisión de los 96 constraint-backed continúa por separado.
-- **Decisiones programadas en PR #190:** retirar sin reemplazo `cash_closings_date_idx`, `financial_transactions_payment_method_idx` y `financial_transactions_source_type_idx`; reemplazar la unicidad global de `source_key` por unicidad tenant-first `(organization_id, source_key)`; reemplazar el índice global de fecha financiera por `(organization_id, transaction_date DESC)`; reemplazar `idx_org_members_user` por `(user_id, role)` para alinear `private.is_superadmin()` con sus dos filtros sin perder cobertura FK. La migración nueva está en #190.
+- **Decisiones programadas en PR #190:** retirar sin reemplazo `cash_closings_date_idx`, `financial_transactions_payment_method_idx` y `financial_transactions_source_type_idx`; reemplazar la unicidad global de `source_key` por unicidad tenant-first `(organization_id, source_key)`; reemplazar el índice global de fecha financiera por `(organization_id, transaction_date DESC)`; reemplazar `idx_org_members_user` por `(user_id, role)` para alinear `private.is_superadmin()` con sus dos filtros sin perder cobertura FK. La migración nueva está en #190. No se crea un índice sustituto por `source_type/source_id` porque no existe consumidor SQL actual.
 - **No se aplicó DDL live.** Hasta que se autoricen y ejecuten las migraciones, el catálogo live conserva su inventario anterior.
 
 ## Próxima secuencia
