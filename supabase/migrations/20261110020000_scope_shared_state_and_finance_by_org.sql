@@ -84,8 +84,8 @@ CREATE INDEX club_financial_config_organization_idx
   ON public.club_financial_config (organization_id);
 -- The application currently inserts a cash closing and returns that row,
 -- but has no organization-scoped history/list/filter query. cash_closings
--- has no foreign-key lookup requirement, so do not replace the legacy date
--- index with another speculative index. Add one only with a real read path.
+-- has no foreign-key lookup requirement. Do not replace the legacy date index
+-- with another speculative index; add one only when a real read path exists.
 
 
 -- Tenant-first date access path for tournament listings. The previous
