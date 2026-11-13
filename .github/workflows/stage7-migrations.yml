@@ -41,7 +41,7 @@ jobs:
           IFS='|' read -r db_user schema_usage history_select public_create <<< "$identity"
           test "$schema_usage" = "t" && test "$history_select" = "t" && test "$public_create" = "t" || { echo "::error::Permisos insuficientes; no se aplicó nada."; exit 1; }
           current="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
-          test "$current" = "20261025021850" || { echo "::error::Baseline inesperado ($current); no se aplicó nada."; exit 1; }
+          test "$current" = "20261110005000" || { echo "::error::Baseline inesperado ($current); no se aplicó nada."; exit 1; }
           pending="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000','20261113010000');")"
           test "$pending" = "0" || { echo "::error::Hay versiones objetivo ya registradas; reconciliar antes de continuar."; exit 1; }
       - name: Previsualizar las nueve migraciones exactas
