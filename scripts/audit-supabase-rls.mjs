@@ -59,13 +59,84 @@ SELECT json_build_object(
     'privileges', role_privileges,
     'policyCount', policy_count,
     'policies', policies
-  ) ORDER BY table_name), '[]'::json)
+  ) ORDER BY table_name), '[]'::json),
+  'stage7SecurityApplied',
+  (
+    EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'app_shared_state'
+        AND column_name = 'organization_id'
+    )
+    AND to_regprocedure('public.bootstrap_initial_superadmin(text,text)') IS NOT NULL
+    AND to_regprocedure('public.persist_app_shared_state_batch(uuid,jsonb)') IS NOT NULL
+    AND to_regprocedure('private.current_legacy_org_id()') IS NOT NULL
+    AND to_regclass('public.public_tournament_registry') IS NOT NULL
+    AND to_regclass('public.organization_members_user_role_idx') IS NOT NULL
+    AND NOT has_table_privilege('anon', 'public.app_shared_state', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.gallery_photos', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.gallery_photos', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.organizations', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.organizations', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.profiles', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.profiles', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.sponsors', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.sponsors', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.tournaments', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.americano_configs', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.americano_configs', 'INSERT')
+    AND NOT has_function_privilege('anon', 'public.fixture_candidate_penalty(uuid,uuid,uuid,uuid,uuid)', 'EXECUTE')
+  )
 )::text
 FROM table_rows;
 ROLLBACK;
 `;
 
 const WRITE_PRIVILEGES = ["select", "insert", "update", "delete"];
+const KNOWN_RAW_PUBLIC_READ_TABLES = new Set([
+  "app_shared_state",
+  "gallery_photos",
+  "organizations",
+  "profiles",
+  "sponsors",
+  "tournaments",
+]);
+
+function isOrganizationScopedSharedStatePolicy(policy) {
+  const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+  const rawRoles = policy?.roles;
+  const roles = Array.isArray(rawRoles)
+    ? rawRoles.map((role) => String(role).toLowerCase())
+    : typeof rawRoles === "string"
+      ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+      : ["public"];
+  const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+  return (command === "SELECT" || command === "ALL") &&
+    (roles.includes("authenticated") || roles.includes("public")) &&
+    predicate.includes("private.can_manage_org") &&
+    /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate);
+}
+
+function hasOrganizationScopedReadPolicy(table) {
+  const policies = Array.isArray(table?.policies) ? table.policies : [];
+  const applicable = policies.filter((policy) => {
+    const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+    const rawRoles = policy?.roles;
+    const roles = Array.isArray(rawRoles)
+      ? rawRoles.map((role) => String(role).toLowerCase())
+      : typeof rawRoles === "string"
+        ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+        : ["public"];
+    return (command === "SELECT" || command === "ALL") &&
+      (roles.includes("authenticated") || roles.includes("public"));
+  });
+  return applicable.length > 0 && applicable.every((policy) => {
+    const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+    return predicate.includes("private.can_manage_org") &&
+      /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate) &&
+      !/\bor\b|\bnot\b|<>|!=/i.test(predicate);
+  });
+}
 
 function hasPublicRolePrivileges(privileges) {
   return ["anon", "authenticated"].some((role) =>
@@ -74,7 +145,11 @@ function hasPublicRolePrivileges(privileges) {
 }
 
 /** Evaluate a sanitized read-only snapshot of public tables, grants, RLS and policies. */
-export function evaluateSupabaseRlsAudit(snapshot) {
+export function resolveAllowKnownBaseline(flagValue, stage7SecurityApplied) {
+  return flagValue === "true" && stage7SecurityApplied === false;
+}
+
+export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false } = {}) {
   const findings = [];
   const add = (severity, code, message, table = undefined) => {
     findings.push({ severity, code, message, ...(table ? { table } : {}) });
@@ -88,6 +163,25 @@ export function evaluateSupabaseRlsAudit(snapshot) {
   for (const table of snapshot.tables) {
     const name = typeof table?.table === "string" ? table.table : "(tabla sin nombre)";
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
+    const anonSelect = table?.privileges?.anon?.select === true;
+    const authenticatedSelect = table?.privileges?.authenticated?.select === true;
+
+    if (KNOWN_RAW_PUBLIC_READ_TABLES.has(name)) {
+      const unsafeRead =
+        name === "app_shared_state"
+          ? anonSelect || (authenticatedSelect && (table.policies ?? []).some((policy) => !isOrganizationScopedSharedStatePolicy(policy)))
+          : name === "tournaments"
+            ? anonSelect || (authenticatedSelect && !hasOrganizationScopedReadPolicy(table))
+            : anonSelect || authenticatedSelect;
+      if (unsafeRead) {
+        add(
+          allowKnownBaseline ? "warning" : "error",
+          "RAW_TENANT_DATA_READ_EXPOSED",
+          "La tabla " + name + " conserva lectura directa sin el límite de seguridad requerido; los clientes deben usar modelos públicos allowlisted o políticas tenant-scoped.",
+          name,
+        );
+      }
+    }
     if (table?.rlsEnabled !== true && hasPrivileges) {
       add("error", "PUBLIC_TABLE_WITHOUT_RLS", `La tabla public.${name} concede permisos a anon/authenticated pero RLS no está habilitado.`, name);
     } else if (table?.rlsEnabled !== true) {
@@ -194,7 +288,12 @@ async function main() {
     return;
   }
 
-  const report = evaluateSupabaseRlsAudit(snapshot);
+  const report = evaluateSupabaseRlsAudit(snapshot, {
+    allowKnownBaseline: resolveAllowKnownBaseline(
+      process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE,
+      snapshot.stage7SecurityApplied,
+    ),
+  });
   printReport(report);
   if (!report.ok) process.exitCode = 1;
 }
