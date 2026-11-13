@@ -60,15 +60,33 @@ SELECT json_build_object(
     'policyCount', policy_count,
     'policies', policies
   ) ORDER BY table_name), '[]'::json),
-  'tenantScopeApplied',
-  COALESCE((
-    SELECT EXISTS (
+  'stage7SecurityApplied',
+  (
+    EXISTS (
       SELECT 1 FROM information_schema.columns
       WHERE table_schema = 'public'
         AND table_name = 'app_shared_state'
         AND column_name = 'organization_id'
     )
-  ), false)
+    AND to_regprocedure('public.bootstrap_initial_superadmin(text,text)') IS NOT NULL
+    AND to_regprocedure('public.persist_app_shared_state_batch(uuid,jsonb)') IS NOT NULL
+    AND to_regprocedure('private.current_legacy_org_id()') IS NOT NULL
+    AND to_regclass('public.public_tournament_registry') IS NOT NULL
+    AND to_regclass('public.organization_members_user_role_idx') IS NOT NULL
+    AND NOT has_table_privilege('anon', 'public.app_shared_state', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.gallery_photos', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.gallery_photos', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.organizations', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.organizations', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.profiles', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.profiles', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.sponsors', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.sponsors', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.tournaments', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.americano_configs', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.americano_configs', 'INSERT')
+    AND NOT has_function_privilege('anon', 'public.fixture_candidate_penalty(uuid,uuid,uuid,uuid,uuid)', 'EXECUTE')
+  )
 )::text
 FROM table_rows;
 ROLLBACK;
@@ -127,8 +145,8 @@ function hasPublicRolePrivileges(privileges) {
 }
 
 /** Evaluate a sanitized read-only snapshot of public tables, grants, RLS and policies. */
-export function resolveAllowKnownBaseline(flagValue, tenantScopeApplied) {
-  return flagValue === "true" && tenantScopeApplied === false;
+export function resolveAllowKnownBaseline(flagValue, stage7SecurityApplied) {
+  return flagValue === "true" && stage7SecurityApplied === false;
 }
 
 export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false } = {}) {
@@ -273,7 +291,7 @@ async function main() {
   const report = evaluateSupabaseRlsAudit(snapshot, {
     allowKnownBaseline: resolveAllowKnownBaseline(
       process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE,
-      snapshot.tenantScopeApplied,
+      snapshot.stage7SecurityApplied,
     ),
   });
   printReport(report);
