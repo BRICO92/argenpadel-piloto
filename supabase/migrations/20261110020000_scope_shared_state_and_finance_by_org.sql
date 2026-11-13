@@ -81,8 +81,11 @@ CREATE INDEX financial_transactions_org_source_lookup_idx
   ON public.financial_transactions (organization_id, source_type, source_id);
 CREATE INDEX club_financial_config_organization_idx
   ON public.club_financial_config (organization_id);
-CREATE INDEX cash_closings_organization_date_idx
-  ON public.cash_closings (organization_id, closing_date DESC);
+-- The application currently inserts a cash closing and returns that row,
+-- but has no organization-scoped history/list/filter query. cash_closings
+-- has no foreign-key lookup requirement, so do not replace the legacy date
+-- index with another speculative index. Add one only with a real read path.
+
 
 -- Tenant-first date access path for tournament listings. The previous
 -- global date index did not lead with organization_id and was less selective
