@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   apply-stage7-migrations:
-    if: ${{ github.ref == 'refs/heads/fix/stage7-org-scope-foundation' && inputs.confirm_apply }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_apply }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
