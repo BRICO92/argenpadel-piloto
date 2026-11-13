@@ -133,6 +133,10 @@ const ANON_SELECT_DENYLIST = new Set([
   "moderation_actions",
   "moderation_queue",
   "gallery_photos",
+  "organizations",
+  "profiles",
+  "sponsors",
+  "tournaments",
   "organization_members",
   "player_availability",
   "registrations",
@@ -142,6 +146,27 @@ const ANON_SELECT_DENYLIST = new Set([
   "tournament_seeds",
 ]);
 const ANON_SEQUENCE_USAGE_ALLOWLIST = new Set(["banner_clicks_id_seq", "banner_impressions_id_seq"]);
+
+function hasOrganizationScopedSelectPolicy(table) {
+  const policies = Array.isArray(table?.policies) ? table.policies : [];
+  const applicable = policies.filter((policy) => {
+    const command = String(policy?.command ?? policy?.cmd ?? "").toUpperCase();
+    const rawRoles = policy?.roles;
+    const roles = Array.isArray(rawRoles)
+      ? rawRoles.map((role) => String(role).toLowerCase())
+      : typeof rawRoles === "string"
+        ? rawRoles.replace(/[{}]/g, "").split(",").map((role) => role.trim().toLowerCase())
+        : ["public"];
+    return (command === "SELECT" || command === "ALL") &&
+      (roles.includes("authenticated") || roles.includes("public"));
+  });
+  return applicable.length > 0 && applicable.every((policy) => {
+    const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
+    return predicate.includes("private.can_manage_org") &&
+      /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate) &&
+      !/\bor\b|\bnot\b|<>|!=/i.test(predicate);
+  });
+}
 
 function hasPublicRolePrivileges(privileges) {
   return ["anon", "authenticated"].some((role) =>
@@ -170,6 +195,24 @@ export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false 
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
     const anonPrivileges = table?.privileges?.anon ?? {};
     const authenticatedPrivileges = table?.privileges?.authenticated ?? {};
+    if (["organizations", "profiles", "sponsors"].includes(name) &&
+        (anonPrivileges.select === true || authenticatedPrivileges.select === true)) {
+      add(
+        "error",
+        "SENSITIVE_TABLE_READ_PRIVILEGE",
+        "La tabla " + name + " contiene datos personales o de contacto y no debe ser legible directamente por roles cliente.",
+        name,
+      );
+    }
+    if (name === "tournaments" &&
+        (anonPrivileges.select === true || (authenticatedPrivileges.select === true && !hasOrganizationScopedSelectPolicy(table)))) {
+      add(
+        "error",
+        "TOURNAMENT_RAW_READ_NOT_TENANT_SCOPED",
+        "La tabla tournaments debe leerse por organización; los datos públicos se sirven mediante read models allowlisted.",
+        name,
+      );
+    }
     if (name === "gallery_photos" && (anonPrivileges.select === true || authenticatedPrivileges.select === true)) {
       add(
         "error",
@@ -338,8 +381,10 @@ export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false 
       const knownPreTenantFindings =
         finding.code === "SHARED_STATE_ANON_READ_ALLOWED" ||
         finding.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED" ||
-        (finding.code === "ANON_TABLE_READ_PRIVILEGE" && finding.table === "gallery_photos") ||
-        finding.code === "GALLERY_DIRECT_READ_EXPOSED";
+        (finding.code === "ANON_TABLE_READ_PRIVILEGE" && ["gallery_photos", "organizations", "profiles", "sponsors", "tournaments"].includes(finding.table)) ||
+        finding.code === "GALLERY_DIRECT_READ_EXPOSED" ||
+        finding.code === "SENSITIVE_TABLE_READ_PRIVILEGE" ||
+        finding.code === "TOURNAMENT_RAW_READ_NOT_TENANT_SCOPED";
       if (knownPreTenantFindings) finding.severity = "warning";
     }
   }
