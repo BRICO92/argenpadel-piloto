@@ -38,7 +38,9 @@ LEFT JOIN pg_stat_user_indexes st ON st.indexrelid = i.indexrelid
 LEFT JOIN pg_stat_user_tables stats ON stats.relid = tbl.oid
 LEFT JOIN pg_stat_database db ON db.datname = current_database()
 LEFT JOIN LATERAL (
-  SELECT string_agg(DISTINCT c.contype::text, ',' ORDER BY c.contype::text) AS constraint_types
+  SELECT string_agg(
+    DISTINCT c.contype::text, ',' ORDER BY c.contype::text
+  ) AS constraint_types
   FROM pg_constraint c
   WHERE c.conindid = i.indexrelid
 ) cons ON true
@@ -50,6 +52,11 @@ LEFT JOIN LATERAL (
   FROM pg_constraint c
   WHERE c.contype = 'f'
     AND c.conrelid = i.indrelid
+    AND am.amname = 'btree'
+    AND i.indisvalid AND i.indisready AND i.indislive
+    AND i.indpred IS NULL
+    AND i.indexprs IS NULL
+    AND i.indnkeyatts >= cardinality(c.conkey)
     AND (i.indkey::smallint[])[0:cardinality(c.conkey)-1] = c.conkey
 ) fk ON true
 WHERE ns.nspname = 'public'
@@ -84,15 +91,29 @@ WITH foreign_keys AS (
 SELECT
   count(*) AS public_foreign_keys,
   count(*) FILTER (WHERE EXISTS (
-    SELECT 1 FROM pg_index i
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_am am ON am.oid = idx.relam
     WHERE i.indrelid = f.conrelid
+      AND am.amname = 'btree'
       AND i.indisvalid AND i.indisready AND i.indislive
+      AND i.indpred IS NULL
+      AND i.indexprs IS NULL
+      AND i.indnkeyatts >= cardinality(f.conkey)
       AND (i.indkey::smallint[])[0:cardinality(f.conkey)-1] = f.conkey
   )) AS foreign_keys_with_supporting_index,
   count(*) FILTER (WHERE NOT EXISTS (
-    SELECT 1 FROM pg_index i
+    SELECT 1
+    FROM pg_index i
+    JOIN pg_class idx ON idx.oid = i.indexrelid
+    JOIN pg_am am ON am.oid = idx.relam
     WHERE i.indrelid = f.conrelid
+      AND am.amname = 'btree'
       AND i.indisvalid AND i.indisready AND i.indislive
+      AND i.indpred IS NULL
+      AND i.indexprs IS NULL
+      AND i.indnkeyatts >= cardinality(f.conkey)
       AND (i.indkey::smallint[])[0:cardinality(f.conkey)-1] = f.conkey
   )) AS foreign_keys_without_supporting_index
 FROM foreign_keys f;
