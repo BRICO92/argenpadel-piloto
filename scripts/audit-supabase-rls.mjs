@@ -115,8 +115,8 @@ function hasOrganizationScopedReadPolicy(table) {
   return applicable.length > 0 && applicable.every((policy) => {
     const predicate = String(policy?.using ?? policy?.qual ?? "").toLowerCase();
     return predicate.includes("private.can_manage_org") &&
-      /can_manage_org\\s*\\(\\s*organization_id\\s*\\)/i.test(predicate) &&
-      !/\\bor\\b|\\bnot\\b|<>|!=/i.test(predicate);
+      /can_manage_org\s*\(\s*organization_id\s*\)/i.test(predicate) &&
+      !/\bor\b|\bnot\b|<>|!=/i.test(predicate);
   });
 }
 
