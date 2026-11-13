@@ -65,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_EXPECTED_PROJECT_REF: wtxhxgzbbsnofnieivsy
     steps:
       - name: Exigir conexión de auditoría configurada
         shell: bash
@@ -90,6 +91,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
+
+      - name: Verificar que la auditoría apunta al proyecto Supabase correcto
+        run: node scripts/assert-supabase-target.mjs
 
       - name: Auditar permisos reales de la RPC PadelIQ
         run: npm run audit:supabase-rpc

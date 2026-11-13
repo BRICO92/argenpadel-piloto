@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 15
     env:
       SUPABASE_MIGRATION_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+      SUPABASE_EXPECTED_PROJECT_REF: wtxhxgzbbsnofnieivsy
     steps:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v3
@@ -28,6 +29,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
+      - name: Verificar que la conexión de migraciones apunta al proyecto correcto
+        run: node scripts/assert-supabase-target.mjs
       - name: Verificar destino y baseline
         shell: bash
         run: |
