@@ -75,10 +75,11 @@ CREATE INDEX app_shared_state_org_updated_idx
   ON public.app_shared_state (organization_id, updated_at DESC);
 CREATE INDEX financial_transactions_organization_date_idx
   ON public.financial_transactions (organization_id, transaction_date DESC);
--- Keep NULL source_id rows searchable too: unlike the old single-column
--- index, this tenant-first index must not be partial.
-CREATE INDEX financial_transactions_org_source_lookup_idx
-  ON public.financial_transactions (organization_id, source_type, source_id);
+-- source_type/source_id are stored as transaction provenance, but the
+-- current application resolves idempotency through (organization_id, source_key)
+-- and does not filter database reads by source_type/source_id. Do not replace
+-- the old global source_type index with a speculative tenant-first index.
+-- Add one only when a real server-side source lookup is introduced.
 CREATE INDEX club_financial_config_organization_idx
   ON public.club_financial_config (organization_id);
 -- The application currently inserts a cash closing and returns that row,
