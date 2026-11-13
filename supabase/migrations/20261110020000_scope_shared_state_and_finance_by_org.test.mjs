@@ -62,7 +62,9 @@ test("organization policies remove all historical permissive cross-tenant reads"
   }
 });
 
-test("organization managers can read their own draft tournaments", () => {
+test("raw public tournament reads are removed and only tenant admins can read the table", () => {
+  assert.match(sql, /DROP POLICY IF EXISTS tournament_public_read ON public\.tournaments/i);
+  assert.match(sql, /REVOKE SELECT ON public\.tournaments FROM PUBLIC, anon/i);
   assert.match(sql, /CREATE POLICY tournaments_org_manage_read[\s\S]*FOR SELECT TO authenticated[\s\S]*private\.can_manage_org\(organization_id\)/i);
 });
 
