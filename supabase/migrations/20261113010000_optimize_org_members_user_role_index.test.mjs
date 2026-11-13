@@ -6,7 +6,7 @@ const sql = readFileSync(
   new URL("./20261113010000_optimize_org_members_user_role_index.sql", import.meta.url),
   "utf8",
 );
-const normalized = sql.replace(/\s+/g, " ").toLowerCase();
+const normalized = sql.replace(/\s+/g, " ").trim().toLowerCase();
 
 test("organization membership index matches the superadmin RLS lookup", () => {
   assert.match(normalized, /create index if not exists organization_members_user_role_idx on public\.organization_members \(user_id, role\)/);
