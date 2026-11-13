@@ -31,7 +31,7 @@ La prueba test/stage7-index-inventory.test.mjs protege el carácter read-only y 
 
 Las estadísticas de escaneo son una fotografía de la ventana posterior al reset de estadísticas, no un historial vitalicio. Los planes EXPLAIN se deben interpretar junto con el tamaño estimado de tablas y la falta de carga multi-organización representativa. No se deben crear datos artificiales en Producción para forzar scans.
 
-- **Hallazgo funcional abierto:** `idx_points_expiry` tiene un camino EXPLAIN válido, pero no se encontró job, cron, trigger, función ni ruta de aplicación que ejecute el barrido de vencimientos. La política RLS pública sólo filtra `is_active=true`; se debe resolver si existe un proceso externo o si la expiración automática está incompleta. No se modifica ni elimina el índice hasta aclarar esa regla.
+- **Hallazgo funcional abierto:** `idx_points_expiry` tiene un camino EXPLAIN válido, pero no se encontró job, cron, trigger, función ni ruta de aplicación que ejecute el barrido de vencimientos. La verificación read-only de Supabase del 2026-11-13 confirmó: tabla `tournament_points` sin filas (0 totales), sin triggers, extensión `pg_cron` no instalada y sin relación `cron.job`; la única política RLS observada es SELECT público con `is_active = true`. `expires_at` admite NULL y `is_active` tiene default `true`. Esto confirma que hoy no existe un mecanismo de expiración dentro de este proyecto Supabase, pero no define por sí solo la regla de negocio. No se modifica ni elimina el índice hasta aclarar si el ranking debe excluir automáticamente puntos vencidos.
 
 ## Auditoría de índices respaldados por constraints
 
