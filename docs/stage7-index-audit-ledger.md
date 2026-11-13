@@ -1,0 +1,78 @@
+# Auditoría individual de índices — Etapa 7
+
+## Objetivo
+
+Dar una explicación verificable a cada índice de public: qué estructura mantiene, qué restricción protege, qué clave foránea ayuda a resolver, qué consulta real lo necesita, qué plan elige PostgreSQL, cuánto ocupa y qué evidencia falta antes de modificarlo.
+
+No se eliminan índices para reducir el contador del Performance Advisor. Tampoco se considera que idx_scan = 0 sea prueba de inutilidad: depende del reinicio de estadísticas, volumen de datos, carga y rutas realmente ejercitadas.
+
+## Herramienta reproducible
+
+Ejecutar en modo de solo lectura:
+
+    psql "$SUPABASE_DB_URL" -X -f scripts/audit-indexes.sql
+
+El inventario informa definición completa, método, predicado parcial, expresiones, restricciones, claves foráneas cuyo prefijo coincide, validez, disponibilidad, tamaño, estadísticas de uso, estimación de filas y fechas de ANALYZE. Incluye totales y un control independiente de cobertura de claves foráneas. El script termina con ROLLBACK y no modifica objetos.
+
+La prueba test/stage7-index-inventory.test.mjs protege el carácter read-only y los campos críticos del inventario.
+
+## Corte live verificado — 2026-11-13
+
+- Índices en public: **216**.
+- Válidos, listos y live: **216**.
+- Inválidos/no listos/no live: **0**.
+- Índices que respaldan constraints: **96**.
+- Índices ordinarios sin constraint asociada: **117**.
+- Índices únicos no primarios sin constraint asociada: **3**.
+- Con idx_scan = 0: **214**; con al menos un scan: **2**.
+- Tamaño total: **1,826,816 bytes (aprox. 1.78 MiB)**.
+- Performance Advisor: **117** avisos unused_index, nivel INFO.
+- Claves foráneas públicas: **136**; cubiertas por un índice válido cuyo prefijo de columnas coincide en orden: **136**; sin cobertura: **0**.
+
+Las estadísticas de escaneo son una fotografía de la ventana posterior al reset de estadísticas, no un historial vitalicio. Los planes EXPLAIN se deben interpretar junto con el tamaño estimado de tablas y la falta de carga multi-organización representativa. No se deben crear datos artificiales en Producción para forzar scans.
+
+## Método de decisión individual
+
+Para cada índice se registrará:
+
+1. **Identidad:** tabla, nombre, definición exacta, tipo, predicado y columnas/expresiones.
+2. **Integridad:** PK/UNIQUE/EXCLUDE, FK soportadas, validez y estado ready/live.
+3. **Uso funcional:** rutas, RPC, vistas, políticas RLS, triggers, cron/jobs y consultas SQL del repositorio que coinciden con el prefijo.
+4. **Plan:** EXPLAIN de consulta representativa, con filtros, orden, límite y tenant; nunca inferir rendimiento real sólo por el tipo de plan.
+5. **Costo:** bytes, escrituras sobre tabla, selectividad/cardinalidad y solapamiento con otros índices.
+6. **Decisión:** mantener, documentar, reemplazar, combinar, rediseñar o retirar; con justificación y prueba.
+7. **Validación:** test de migración, CI, Preview cuando corresponda y verificación live posterior autorizada.
+
+### Estados permitidos
+
+- **Protegido por constraint:** no se retira como optimización ordinaria.
+- **Cobertura FK:** se mantiene o se sustituye por otro índice con el mismo prefijo útil antes de retirar el actual.
+- **Consulta comprobada:** se conserva o mejora según EXPLAIN y patrón real.
+- **Candidato sin consumidor localizado:** queda en investigación; no se borra hasta revisar código, SQL, RLS, funciones y carga.
+- **Redundante confirmado:** sólo se retira si no respalda constraint/FK y se demuestra que otro índice cubre las consultas.
+- **Tenant-scope pendiente:** se revalida tras aplicar las migraciones de aislamiento, nunca contra un esquema que todavía no tiene organization_id.
+
+## Cambios ya preparados en PR #190
+
+La migración 20261110020000_scope_shared_state_and_finance_by_org.sql prepara índices tenant-first para consultas por organización:
+- finanzas por (organization_id, transaction_date DESC);
+- origen financiero por (organization_id, source_type, source_id), incluyendo filas con source_id IS NULL;
+- cierres por (organization_id, closing_date DESC);
+- torneos por (organization_id, starts_at, ends_at).
+
+También retira las rutas globales reemplazadas y financial_transactions_payment_method_idx, porque la pantalla actual trae hasta 100 transacciones por organización/fecha y calcula los medios de pago en memoria: no existe un filtro SQL por ese campo. Si en el futuro se incorpora ese filtro a la consulta server-side, se reevaluará un índice tenant-first.
+
+Estos cambios siguen siendo migraciones pendientes, no cambios live. Se revalidarán con EXPLAIN después de la migración y antes de considerar cerrado el bloque.
+
+## Próxima secuencia
+
+1. Exportar el inventario completo y segmentarlo por tabla/función.
+2. Revisar primero todos los índices no constraint-backed y los 117 avisos, contrastándolos con código y SQL.
+3. Auditar por separado los 96 índices constraint-backed para explicar cada constraint y sus efectos.
+4. Probar planes de consulta representativos, priorizando tablas de torneos, partidos, ranking, resultados, finanzas, galería y estado compartido.
+5. Revalidar todos los índices tenant-first después de la migración de organización.
+6. Actualizar este ledger con una disposición individual para los 216; no cerrar el trabajo con un resumen agregado.
+
+## Límites
+
+Este documento no afirma que todos los índices estén óptimos ni que todos los avisos sean inocuos. Confirma únicamente el estado catalogado arriba y define una herramienta repetible para profundizar. No se ejecutó DDL live.
