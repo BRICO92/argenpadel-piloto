@@ -10,14 +10,14 @@ const sql = migration.replace(/--.*$/gm, "");
 
 test("revokes raw shared-state SELECT from anon and PUBLIC", () => {
   assert.match(
-    migration,
+    sql,
     /REVOKE\s+SELECT\s+ON\s+TABLE\s+public\.app_shared_state\s+FROM\s+PUBLIC\s*,\s*anon/i,
   );
 });
 
 test("does not revoke authenticated reads or modify RLS policies", () => {
-  assert.doesNotMatch(migration, /FROM\s+[^;]*authenticated/i);
-  assert.doesNotMatch(migration, /DROP\s+POLICY|ALTER\s+POLICY|CREATE\s+POLICY/i);
+  assert.doesNotMatch(sql, /FROM\s+[^;]*authenticated/i);
+  assert.doesNotMatch(sql, /DROP\s+POLICY|ALTER\s+POLICY|CREATE\s+POLICY/i);
 });
 
 const workflow = await readFile(
