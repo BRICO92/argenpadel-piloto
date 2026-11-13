@@ -20,9 +20,14 @@ test("index inventory reports definitions, health, size and usage context", () =
   ]) assert.ok(normalized.includes(field), "missing audit field: " + field);
 });
 
-test("foreign-key coverage checks ordered leading key columns and index health", () => {
+test("foreign-key coverage excludes partial, expression, non-btree and non-key-column matches", () => {
   assert.match(normalized, /contype = 'f'/);
   assert.match(normalized, /indisvalid and i\.indisready and i\.indislive/);
+  assert.match(normalized, /am\.amname = 'btree'/);
+  assert.match(normalized, /i\.indpred is null/);
+  assert.match(normalized, /i\.indexprs is null/);
+  assert.match(normalized, /i\.indnkeyatts >= cardinality\(/);
   assert.match(normalized, /cardinality\(f\.conkey\)/);
   assert.match(normalized, /foreign_keys_without_supporting_index/);
+  assert.equal((normalized.match(/i\.indpred is null/g) || []).length, 3);
 });
