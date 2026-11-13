@@ -1,0 +1,54 @@
+name: Security hotfix - revoke anonymous shared-state reads
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_apply:
+        description: "Confirmar únicamente la migración de revocación de SELECT anónimo"
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: supabase-security-hotfix
+  cancel-in-progress: false
+jobs:
+  apply-security-hotfix:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm_apply }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_MIGRATION_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ^3.1.0
+      - name: Verificar destino y baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_MIGRATION_DB_URL" || { echo "::error::Falta SUPABASE_MIGRATION_DB_URL."; exit 1; }
+          current="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
+          test "$current" = "20261025021850" || { echo "::error::Baseline inesperado ($current). Este hotfix debe ejecutarse antes de las migraciones tenant-scope."; exit 1; }
+          present="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version = '20261110005000';")"
+          test "$present" = "0" || { echo "::error::La migración hotfix ya figura aplicada."; exit 1; }
+      - name: Previsualizar y exigir exactamente una migración
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$(supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
+          printf '%s\n' "$output"
+          actual="$(grep -Eo '20[0-9]{12}' <<< "$output" | sort -u || true)"
+          test "$actual" = "20261110005000" || { echo "::error::El dry-run no contiene exclusivamente 20261110005000. No se aplicó nada."; exit 1; }
+      - name: Aplicar hotfix
+        run: supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --yes
+      - name: Verificar ACL efectiva y conservar RLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          result="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT has_table_privilege('anon','public.app_shared_state','SELECT'), has_table_privilege('authenticated','public.app_shared_state','SELECT'), rowsecurity FROM pg_class WHERE oid='public.app_shared_state'::regclass;")"
+          test "$result" = "f|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
+          latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
+          test "$latest" = "20261110005000"
+          supabase migration list --remote="$SUPABASE_MIGRATION_DB_URL"
