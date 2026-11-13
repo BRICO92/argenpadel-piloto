@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_apply:
-        description: "Confirmar aplicación de las ocho migraciones versionadas de Etapa 7"
+        description: "Confirmar aplicación de las nueve migraciones versionadas de Etapa 7"
         required: true
         default: false
         type: boolean
@@ -42,19 +42,19 @@ jobs:
           test "$schema_usage" = "t" && test "$history_select" = "t" && test "$public_create" = "t" || { echo "::error::Permisos insuficientes; no se aplicó nada."; exit 1; }
           current="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
           test "$current" = "20261025021850" || { echo "::error::Baseline inesperado ($current); no se aplicó nada."; exit 1; }
-          pending="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000');")"
+          pending="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000','20261113010000');")"
           test "$pending" = "0" || { echo "::error::Hay versiones objetivo ya registradas; reconciliar antes de continuar."; exit 1; }
-      - name: Previsualizar las ocho migraciones exactas
+      - name: Previsualizar las nueve migraciones exactas
         shell: bash
         run: |
           set -euo pipefail
           output="$(supabase db push --remote="$SUPABASE_MIGRATION_DB_URL" --dry-run 2>&1)"
           printf '%s\n' "$output"
-          expected="$(printf '%s\n' 20261110010000 20261110020000 20261110030000 20261110040000 20261110050000 20261110060000 20261111070000 20261111080000 | sort)"
+          expected="$(printf '%s\n' 20261110010000 20261110020000 20261110030000 20261110040000 20261110050000 20261110060000 20261111070000 20261111080000 20261113010000 | sort)"
           actual="$(grep -Eo '20[0-9]{12}' <<< "$output" | sort -u || true)"
           printf 'Versiones esperadas:\n%s\nVersiones detectadas:\n%s\n' "$expected" "$actual"
           if [[ "$actual" != "$expected" ]]; then
-            echo "::error::El dry-run no contiene exactamente las ocho migraciones autorizadas. No se aplicó nada."
+            echo "::error::El dry-run no contiene exactamente las nueve migraciones autorizadas. No se aplicó nada."
             exit 1
           fi
       - name: Aplicar migraciones versionadas
@@ -63,9 +63,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          applied="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000');")"
+          applied="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110010000','20261110020000','20261110030000','20261110040000','20261110050000','20261110060000','20261111070000','20261111080000','20261113010000');")"
           latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
-          test "$applied" = "8" && test "$latest" = "20261111080000"
+          test "$applied" = "9" && test "$latest" = "20261113010000"
           supabase migration list --remote="$SUPABASE_MIGRATION_DB_URL"
   live-supabase-audit:
     needs: apply-stage7-migrations
