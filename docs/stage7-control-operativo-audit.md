@@ -77,10 +77,10 @@ El campo `pg_stat_database.stats_reset` está en `NULL` y la aplicación todaví
 
 | Índice | Disposición |
 |---|---|
-| `idx_banners_active` | Conservar hasta medir la consulta pública de banners. |
-| `cash_closings_date_idx` | Reemplazar por `(organization_id, closing_date DESC)`; la migración ya crea el compuesto y retira el global. |
-| `financial_transactions_payment_method_idx` | Conservar por ahora; no hay workload suficiente para justificar su retiro. |
-| `financial_transactions_source_type_idx` | Reemplazar por `(organization_id, source_type, source_id)`; la migración ya crea el compuesto y retira el global. |
+| `idx_banners_active` | Mantener: la política RLS pública filtra estado/vigencia y EXPLAIN elige el índice. |
+| `cash_closings_date_idx` | Retirar sin reemplazo: la aplicación sólo inserta cierres; no existe consulta/listado por fecha ni FK que requiera este índice. |
+| `financial_transactions_payment_method_idx` | Retirar: la pantalla calcula el medio de pago en memoria y no filtra por esa columna en SQL. |
+| `financial_transactions_source_type_idx` | Retirar sin reemplazo: no hay lectura SQL por `source_type/source_id`; la idempotencia usa `(organization_id, source_key)`. |
 | `financial_transactions_transaction_date_idx` | Reemplazar por `(organization_id, transaction_date DESC)`; la migración ya crea el compuesto y retira el global. |
 | `idx_matches_status_time` | Conservar para el ciclo de partidos y programación hasta medir carga real. |
 | `idx_points_expiry` | Conservar para el ciclo de vencimiento de puntos. |
@@ -166,8 +166,8 @@ Este corte **reemplaza los estados de CI y Preview históricos** descritos en la
 
 - Se volvió a ejecutar inventario de índices y EXPLAIN read-only sobre el esquema live. Las tablas de negocio continúan sin filas estimadas y sin `ANALYZE`/`AUTOANALYZE`; por ello `idx_scan = 0` no es evidencia suficiente para retirar índices.
 - Se ejecutaron planes de consulta representativos: `idx_banners_active` es elegido para estado/vigencia; `idx_matches_status_time` es elegido para estado de partido y orden por horario; `idx_points_expiry` es elegido para vencimiento de puntos activos. Son candidatos funcionales confirmados por el planner, aunque el entorno vacío impide medir rendimiento real.
-- `cash_closings_date_idx` es elegido para ordenar cierres por fecha en el esquema live actual. La migración tenant-aware lo reemplaza por `(organization_id, closing_date DESC)`; no se debe evaluar ni borrar ese índice compuesto hasta aplicar y probar el esquema nuevo.
+- `cash_closings_date_idx` puede servir para un ORDER BY sintético, pero el código actual sólo inserta el cierre y recupera la fila insertada; no hay pantalla/consulta de historial ni FK que lo use. La migración #190 lo elimina sin crear un índice tenant-first especulativo. Si se implementa historial, se diseñará el índice a partir de sus filtros y orden reales.
 - El plan de torneos usa hoy `idx_tournaments_org_status` para el filtro por organización, pero necesita ordenar aparte por `starts_at`. La migración #190 reemplaza `idx_tournaments_dates` por `tournaments_organization_dates_idx (organization_id, starts_at, ends_at)`, que alinea el prefijo con el filtro tenant y la ordenación temporal. Revalidar EXPLAIN tras migración y con estadísticas representativas.
 - `financial_transactions_payment_method_idx` permite un Index Scan si se consulta directamente por `payment_method`, pero la pantalla Finanzas trae un lote acotado de movimientos y calcula efectivo/banco en memoria; no filtra por medio de pago en SQL. Se agrega a la migración #190 su retiro, junto con una prueba estática que documenta la decisión. Si luego se agrega filtrado server-side, se reevaluará un índice compuesto tenant-first, no se restaurará ciegamente el índice global.
-- La consulta tenant-aware de `financial_transactions` no puede probarse contra el esquema live actual porque `organization_id` todavía no existe; hacerlo fallar es lo esperado antes de la migración. La migración crea `(organization_id, transaction_date DESC)` y ` (organization_id, source_type, source_id)`.
+- La consulta tenant-aware de `financial_transactions` no puede probarse contra el esquema live actual porque `organization_id` todavía no existe; hacerlo fallar es lo esperado antes de la migración. La migración conserva únicamente `(organization_id, transaction_date DESC)` para el listado real acotado por organización y fecha. No crea un compuesto por `source_type/source_id`: el código usa `source_key` para idempotencia y no filtra lecturas por esos metadatos.
 - No se aplicó DDL a Supabase. Los cambios anteriores sólo se proponen en la rama PR #190 y requieren CI/Preview, aplicación autorizada de migraciones y EXPLAIN posterior.
