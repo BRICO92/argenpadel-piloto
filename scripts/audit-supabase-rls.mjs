@@ -63,8 +63,10 @@ SELECT json_build_object(
   'tenantScopeApplied',
   COALESCE((
     SELECT EXISTS (
-      SELECT 1 FROM supabase_migrations.schema_migrations
-      WHERE version = '20261110020000'
+      SELECT 1 FROM pg_policies
+      WHERE schemaname = 'public'
+        AND tablename = 'app_shared_state'
+        AND policyname = 'app_shared_state_org_admin_read'
     )
   ), false)
 )::text
