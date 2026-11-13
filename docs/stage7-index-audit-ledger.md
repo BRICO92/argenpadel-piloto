@@ -68,8 +68,9 @@ Estos cambios siguen siendo migraciones pendientes, no cambios live. Se revalida
 
 - **Lote 01:** índices 1–30 de los no asociados directamente a constraints, documentados individualmente en `docs/stage7-index-audit-batch-01.md`.
 - **Lote 02:** índices 31–60 documentados individualmente en `docs/stage7-index-audit-batch-02.md`.
-- **Avance:** 60 de los 120 índices sin constraint asociada revisados. La revisión de los 96 constraint-backed continúa por separado.
-- **Decisiones programadas en PR #190:** retirar sin reemplazo `cash_closings_date_idx`, `financial_transactions_payment_method_idx` y `financial_transactions_source_type_idx`; reemplazar la unicidad global de `source_key` por unicidad tenant-first `(organization_id, source_key)`; reemplazar el índice global de fecha financiera por `(organization_id, transaction_date DESC)`.
+- **Lote 03:** índices 61–90 documentados individualmente en `docs/stage7-index-audit-batch-03.md`.
+- **Avance:** 90 de los 120 índices sin constraint asociada revisados. La revisión de los 96 constraint-backed continúa por separado.
+- **Decisiones programadas en PR #190:** retirar sin reemplazo `cash_closings_date_idx`, `financial_transactions_payment_method_idx` y `financial_transactions_source_type_idx`; reemplazar la unicidad global de `source_key` por unicidad tenant-first `(organization_id, source_key)`; reemplazar el índice global de fecha financiera por `(organization_id, transaction_date DESC)`; reemplazar `idx_org_members_user` por `(user_id, role)` para alinear `private.is_superadmin()` con sus dos filtros sin perder cobertura FK.
 - **No se aplicó DDL live.** Hasta que se autoricen y ejecuten las migraciones, el catálogo live conserva su inventario anterior.
 
 ## Próxima secuencia
