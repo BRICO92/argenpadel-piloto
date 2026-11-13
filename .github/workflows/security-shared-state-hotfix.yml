@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_apply:
-        description: "Confirmar únicamente la migración de revocación de SELECT anónimo"
+        description: "Confirmar únicamente las dos migraciones de cierre de lecturas públicas directas"
         required: true
         default: false
         type: boolean
@@ -38,9 +38,9 @@ jobs:
           test -n "$SUPABASE_MIGRATION_DB_URL" || { echo "::error::Falta SUPABASE_MIGRATION_DB_URL."; exit 1; }
           current="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT COALESCE(MAX(version), 'none') FROM supabase_migrations.schema_migrations;")"
           test "$current" = "20261025021850" || { echo "::error::Baseline inesperado ($current). Este hotfix debe ejecutarse antes de las migraciones tenant-scope."; exit 1; }
-          present="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version = '20261110005000';")"
-          test "$present" = "0" || { echo "::error::La migración hotfix ya figura aplicada."; exit 1; }
-      - name: Preparar proyecto aislado con una sola migración
+          present="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version IN ('20261110005000','20261110006000');")"
+          test "$present" = "0" || { echo "::error::Una o ambas migraciones hotfix ya figuran aplicadas; reconciliar antes de continuar."; exit 1; }
+      - name: Preparar proyecto aislado con sólo las dos migraciones hotfix
         shell: bash
         run: |
           set -euo pipefail
@@ -48,7 +48,7 @@ jobs:
           cp supabase/config.toml /tmp/argenpadel-security-hotfix/supabase/config.toml
           cp supabase/migrations/20261110005000_revoke_anonymous_shared_state_select.sql /tmp/argenpadel-security-hotfix/supabase/migrations/
           cp supabase/migrations/20261110006000_restrict_public_sensitive_table_reads.sql /tmp/argenpadel-security-hotfix/supabase/migrations/
-      - name: Previsualizar y exigir exactamente una migración
+      - name: Previsualizar y exigir exactamente las dos migraciones
         shell: bash
         run: |
           set -euo pipefail
@@ -63,8 +63,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          result="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT has_table_privilege('anon','public.app_shared_state','SELECT'), has_table_privilege('authenticated','public.app_shared_state','SELECT'), has_table_privilege('anon','public.gallery_photos','SELECT'), has_table_privilege('authenticated','public.gallery_photos','SELECT'), has_table_privilege('service_role','public.gallery_photos','SELECT'), (SELECT relrowsecurity FROM pg_class WHERE oid='public.app_shared_state'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.gallery_photos'::regclass);")"
-          test "$result" = "f|t|f|f|t|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
+          result="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT has_table_privilege('anon','public.app_shared_state','SELECT'), has_table_privilege('authenticated','public.app_shared_state','SELECT'), has_table_privilege('anon','public.gallery_photos','SELECT'), has_table_privilege('authenticated','public.gallery_photos','SELECT'), has_table_privilege('service_role','public.gallery_photos','SELECT'), has_table_privilege('anon','public.organizations','SELECT'), has_table_privilege('authenticated','public.organizations','SELECT'), has_table_privilege('service_role','public.organizations','SELECT'), has_table_privilege('anon','public.profiles','SELECT'), has_table_privilege('authenticated','public.profiles','SELECT'), has_table_privilege('service_role','public.profiles','SELECT'), has_table_privilege('anon','public.sponsors','SELECT'), has_table_privilege('authenticated','public.sponsors','SELECT'), has_table_privilege('service_role','public.sponsors','SELECT'), has_table_privilege('anon','public.tournaments','SELECT'), has_table_privilege('authenticated','public.tournaments','SELECT'), (SELECT relrowsecurity FROM pg_class WHERE oid='public.app_shared_state'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.gallery_photos'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.organizations'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.profiles'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.sponsors'::regclass), (SELECT relrowsecurity FROM pg_class WHERE oid='public.tournaments'::regclass);")"
+          test "$result" = "f|t|f|f|t|f|f|t|f|f|t|f|f|t|f|t|t|t|t|t|t|t" || { echo "::error::ACL/RLS inesperado después del hotfix: $result"; exit 1; }
           latest="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT max(version) FROM supabase_migrations.schema_migrations;")"
           test "$latest" = "20261110006000"
           supabase --workdir /tmp/argenpadel-security-hotfix migration list --remote="$SUPABASE_MIGRATION_DB_URL"
