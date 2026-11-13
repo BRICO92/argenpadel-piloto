@@ -38,7 +38,8 @@ Las estadísticas de escaneo son una fotografía de la ventana posterior al rese
 - **Lote 05:** índices constraint-backed 1–24 documentados en `docs/stage7-index-audit-batch-05.md`.
 - **Lote 06:** índices constraint-backed 25–48 documentados en `docs/stage7-index-audit-batch-06.md`.
 - **Lote 07:** índices constraint-backed 49–72 documentados en `docs/stage7-index-audit-batch-07.md`.
-- **Avance:** 72 de los 96 índices que respaldan PRIMARY KEY/UNIQUE revisados.
+- **Lote 08:** índices constraint-backed 73–96 documentados en `docs/stage7-index-audit-batch-08.md`.
+- **Avance:** 96 de los 96 índices que respaldan PRIMARY KEY/UNIQUE revisados.
 - Los PK/UNIQUE no se retiran por cero scans: sostienen integridad y reglas de negocio. Sólo se modifican cuando la clave global contradice el aislamiento tenant y se instala la nueva unicidad tenant-first dentro de la misma migración.
 - En el lote 05 se preparan dos cambios tenant-aware: `app_shared_state_pkey` y `club_financial_config_singleton_key_key`; ambos siguen pendientes de migración controlada.
 
