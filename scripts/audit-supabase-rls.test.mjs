@@ -516,3 +516,37 @@ test("tournaments requiere lectura autenticada limitada a la organización", () 
   assert.equal(safe.ok, true);
   assert.equal(safe.findings.some((item) => item.code === "TOURNAMENT_RAW_READ_NOT_TENANT_SCOPED"), false);
 });
+
+test("el baseline permite advertir grants anónimos legacy hasta el cierre Stage 7", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "ad_spots",
+      privileges: {
+        anon: { select: true, insert: true, update: true, delete: true, truncate: false, references: false, trigger: false, maintain: true },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "legacy_public_policy", command: "ALL", roles: "{anon,authenticated}", using: "true", withCheck: "true" }],
+    })],
+    sequences: [],
+    defaultPrivileges: [],
+  }, { allowKnownBaseline: true });
+  assert.equal(report.ok, true);
+  assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE" && item.severity === "warning"));
+});
+
+test("sin baseline los grants anónimos legacy vuelven a ser errores", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "ad_spots",
+      privileges: {
+        anon: { select: true, insert: true, update: true, delete: true, truncate: false, references: false, trigger: false, maintain: true },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "legacy_public_policy", command: "ALL", roles: "{anon,authenticated}", using: "true", withCheck: "true" }],
+    })],
+    sequences: [],
+    defaultPrivileges: [],
+  });
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_TABLE_WRITE_PRIVILEGE" && item.severity === "error"));
+});
