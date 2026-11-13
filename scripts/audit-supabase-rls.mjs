@@ -100,7 +100,16 @@ SELECT json_build_object(
     LEFT JOIN pg_roles grantee_role ON grantee_role.oid = acl_entry.grantee
     WHERE default_schema.nspname = 'public'
       AND (acl_entry.grantee = 0 OR grantee_role.rolname = 'anon')
-  ), '[]'::json)
+  ), '[]'::json),
+  'tenantScopeApplied',
+  COALESCE((
+    SELECT EXISTS (
+      SELECT 1 FROM pg_policies
+      WHERE schemaname = 'public'
+        AND tablename = 'app_shared_state'
+        AND policyname = 'app_shared_state_org_admin_read'
+    )
+  ), false)
 )::text
 FROM table_rows;
 ROLLBACK;
@@ -123,6 +132,7 @@ const ANON_SELECT_DENYLIST = new Set([
   "match_reschedules",
   "moderation_actions",
   "moderation_queue",
+  "gallery_photos",
   "organization_members",
   "player_availability",
   "registrations",
@@ -140,7 +150,11 @@ function hasPublicRolePrivileges(privileges) {
 }
 
 /** Evaluate a sanitized read-only snapshot of public tables, grants, RLS and policies. */
-export function evaluateSupabaseRlsAudit(snapshot) {
+export function resolveAllowKnownBaseline(flagValue, tenantScopeApplied) {
+  return flagValue === "true" && tenantScopeApplied === false;
+}
+
+export function evaluateSupabaseRlsAudit(snapshot, { allowKnownBaseline = false } = {}) {
   const findings = [];
   const add = (severity, code, message, table = undefined) => {
     findings.push({ severity, code, message, ...(table ? { table } : {}) });
@@ -156,6 +170,14 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     const hasPrivileges = hasPublicRolePrivileges(table?.privileges);
     const anonPrivileges = table?.privileges?.anon ?? {};
     const authenticatedPrivileges = table?.privileges?.authenticated ?? {};
+    if (name === "gallery_photos" && (anonPrivileges.select === true || authenticatedPrivileges.select === true)) {
+      add(
+        "error",
+        "GALLERY_DIRECT_READ_EXPOSED",
+        "public.gallery_photos permite lectura directa sin resolver la organización; la galería pública debe pasar por public-read-models.",
+        name,
+      );
+    }
     const viewReadableByApiRole =
       anonPrivileges.select === true || authenticatedPrivileges.select === true;
     if (
@@ -311,6 +333,17 @@ export function evaluateSupabaseRlsAudit(snapshot) {
     }
   }
 
+  if (allowKnownBaseline) {
+    for (const finding of findings) {
+      const knownPreTenantFindings =
+        finding.code === "SHARED_STATE_ANON_READ_ALLOWED" ||
+        finding.code === "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED" ||
+        (finding.code === "ANON_TABLE_READ_PRIVILEGE" && finding.table === "gallery_photos") ||
+        finding.code === "GALLERY_DIRECT_READ_EXPOSED";
+      if (knownPreTenantFindings) finding.severity = "warning";
+    }
+  }
+
   const errors = findings.filter((item) => item.severity === "error").length;
   const warnings = findings.filter((item) => item.severity === "warning").length;
   const info = findings.filter((item) => item.severity === "info").length;
@@ -400,7 +433,12 @@ async function main() {
     return;
   }
 
-  const report = evaluateSupabaseRlsAudit(snapshot);
+  const report = evaluateSupabaseRlsAudit(snapshot, {
+    allowKnownBaseline: resolveAllowKnownBaseline(
+      process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE,
+      snapshot.tenantScopeApplied,
+    ),
+  });
   printReport(report);
   if (!report.ok) process.exitCode = 1;
 }

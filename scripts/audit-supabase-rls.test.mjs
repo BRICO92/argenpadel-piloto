@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRlsAudit } from "./audit-supabase-rls.mjs";
+import { evaluateSupabaseRlsAudit, resolveAllowKnownBaseline } from "./audit-supabase-rls.mjs";
 
 const table = (overrides = {}) => ({
   schema: "public",
@@ -433,4 +433,41 @@ test("clasifica defaults del rol administrado por Supabase como advertencia no e
   assert.equal(report.ok, true);
   assert.equal(report.status, "warning");
   assert.ok(report.findings.some((item) => item.code === "PLATFORM_MANAGED_DEFAULT_PRIVILEGE"));
+});
+
+test("marca las lecturas crudas conocidas como advertencia sólo antes de tenant-scope", () => {
+  const report = evaluateSupabaseRlsAudit({
+    tables: [
+      table({
+        table: "app_shared_state",
+        privileges: {
+          anon: { select: true, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false, maintain: false },
+          authenticated: { select: true, insert: true, update: true, delete: true },
+        },
+        policies: [{
+          name: "app_shared_state_read",
+          command: "SELECT",
+          roles: "{anon,authenticated}",
+          using: "state_key <> 'recurring_bookings'",
+        }],
+      }),
+      table({
+        table: "gallery_photos",
+        privileges: {
+          anon: { select: true, insert: false, update: false, delete: false, truncate: false, references: false, trigger: false, maintain: false },
+          authenticated: { select: true, insert: false, update: false, delete: false },
+        },
+        policies: [{ name: "gallery_public_read", command: "SELECT", roles: "{anon,authenticated}", using: "active = true" }],
+      }),
+    ],
+  }, { allowKnownBaseline: true });
+  assert.equal(report.ok, true);
+  assert.equal(report.status, "warning");
+  assert.equal(report.findings.filter((item) => item.severity === "warning" && ["SHARED_STATE_ANON_READ_ALLOWED", "SHARED_STATE_AUTH_READ_NOT_ADMIN_SCOPED", "ANON_TABLE_READ_PRIVILEGE", "GALLERY_DIRECT_READ_EXPOSED"].includes(item.code)).length >= 3, true);
+});
+
+test("no tolera lecturas crudas después de aplicar tenant-scope", () => {
+  assert.equal(resolveAllowKnownBaseline("true", false), true);
+  assert.equal(resolveAllowKnownBaseline("true", true), false);
+  assert.equal(resolveAllowKnownBaseline("false", false), false);
 });
