@@ -31,6 +31,8 @@ La prueba test/stage7-index-inventory.test.mjs protege el carácter read-only y 
 
 Las estadísticas de escaneo son una fotografía de la ventana posterior al reset de estadísticas, no un historial vitalicio. Los planes EXPLAIN se deben interpretar junto con el tamaño estimado de tablas y la falta de carga multi-organización representativa. No se deben crear datos artificiales en Producción para forzar scans.
 
+- **Hallazgo funcional abierto:** `idx_points_expiry` tiene un camino EXPLAIN válido, pero no se encontró job, cron, trigger, función ni ruta de aplicación que ejecute el barrido de vencimientos. La política RLS pública sólo filtra `is_active=true`; se debe resolver si existe un proceso externo o si la expiración automática está incompleta. No se modifica ni elimina el índice hasta aclarar esa regla.
+
 ## Método de decisión individual
 
 Para cada índice se registrará:
@@ -69,8 +71,9 @@ Estos cambios siguen siendo migraciones pendientes, no cambios live. Se revalida
 - **Lote 01:** índices 1–30 de los no asociados directamente a constraints, documentados individualmente en `docs/stage7-index-audit-batch-01.md`.
 - **Lote 02:** índices 31–60 documentados individualmente en `docs/stage7-index-audit-batch-02.md`.
 - **Lote 03:** índices 61–90 documentados individualmente en `docs/stage7-index-audit-batch-03.md`.
-- **Avance:** 90 de los 120 índices sin constraint asociada revisados. La revisión de los 96 constraint-backed continúa por separado.
-- **Decisiones programadas en PR #190:** retirar sin reemplazo `cash_closings_date_idx`, `financial_transactions_payment_method_idx` y `financial_transactions_source_type_idx`; reemplazar la unicidad global de `source_key` por unicidad tenant-first `(organization_id, source_key)`; reemplazar el índice global de fecha financiera por `(organization_id, transaction_date DESC)`; reemplazar `idx_org_members_user` por `(user_id, role)` para alinear `private.is_superadmin()` con sus dos filtros sin perder cobertura FK.
+- **Lote 04:** índices 91–120 documentados individualmente en `docs/stage7-index-audit-batch-04.md`.
+- **Avance:** 120 de los 120 índices sin constraint asociada revisados; comienza la auditoría individual de los 96 constraint-backed. La revisión de los 96 constraint-backed continúa por separado.
+- **Decisiones programadas en PR #190:** retirar sin reemplazo `cash_closings_date_idx`, `financial_transactions_payment_method_idx` y `financial_transactions_source_type_idx`; reemplazar la unicidad global de `source_key` por unicidad tenant-first `(organization_id, source_key)`; reemplazar el índice global de fecha financiera por `(organization_id, transaction_date DESC)`; reemplazar `idx_org_members_user` por `(user_id, role)` para alinear `private.is_superadmin()` con sus dos filtros sin perder cobertura FK. La migración nueva está en #190.
 - **No se aplicó DDL live.** Hasta que se autoricen y ejecuten las migraciones, el catálogo live conserva su inventario anterior.
 
 ## Próxima secuencia
