@@ -83,6 +83,13 @@ CREATE INDEX club_financial_config_organization_idx
 CREATE INDEX cash_closings_organization_date_idx
   ON public.cash_closings (organization_id, closing_date DESC);
 
+-- Tenant-first date access path for tournament listings. The previous
+-- global date index did not lead with organization_id and was less selective
+-- for the normal tenant-scoped access pattern.
+DROP INDEX IF EXISTS public.idx_tournaments_dates;
+CREATE INDEX tournaments_organization_dates_idx
+  ON public.tournaments (organization_id, starts_at, ends_at);
+
 -- Tenant-scoped composite indexes replace the old single-column access paths.
 -- All current application queries filter financial/cash data by organization.
 DROP INDEX IF EXISTS public.financial_transactions_transaction_date_idx;
