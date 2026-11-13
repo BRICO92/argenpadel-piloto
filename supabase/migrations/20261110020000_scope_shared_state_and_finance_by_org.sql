@@ -75,9 +75,10 @@ CREATE INDEX app_shared_state_org_updated_idx
   ON public.app_shared_state (organization_id, updated_at DESC);
 CREATE INDEX financial_transactions_organization_date_idx
   ON public.financial_transactions (organization_id, transaction_date DESC);
+-- Keep NULL source_id rows searchable too: unlike the old single-column
+-- index, this tenant-first index must not be partial.
 CREATE INDEX financial_transactions_org_source_lookup_idx
-  ON public.financial_transactions (organization_id, source_type, source_id)
-  WHERE source_type IS NOT NULL AND source_id IS NOT NULL;
+  ON public.financial_transactions (organization_id, source_type, source_id);
 CREATE INDEX club_financial_config_organization_idx
   ON public.club_financial_config (organization_id);
 CREATE INDEX cash_closings_organization_date_idx
