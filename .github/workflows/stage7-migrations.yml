@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 25
     env:
       SUPABASE_MIGRATION_DB_URL: ${{ secrets.SUPABASE_MIGRATION_DB_URL }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,6 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$SUPABASE_MIGRATION_DB_URL" || { echo "::error::Falta SUPABASE_MIGRATION_DB_URL; no se aplicó nada."; exit 1; }
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Falta SUPABASE_DB_URL para auditoría; no se aplicó nada."; exit 1; }
+          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -Atc "SELECT 1;" >/dev/null || { echo "::error::La conexión de auditoría no funciona; no se aplicó nada."; exit 1; }
           identity="$(psql "$SUPABASE_MIGRATION_DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' -c "SELECT current_user, has_schema_privilege(current_user, 'supabase_migrations', 'USAGE'), has_table_privilege(current_user, (SELECT c.oid FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'supabase_migrations' AND c.relname = 'schema_migrations'), 'SELECT'), has_schema_privilege(current_user, 'public', 'CREATE');")"
           echo "Identidad y permisos (sin credenciales): $identity"
           IFS='|' read -r db_user schema_usage history_select public_create <<< "$identity"
