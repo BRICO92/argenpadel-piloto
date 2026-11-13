@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/aislar-datos-por-torneo
+      - audit/stage7-index-inventory
   pull_request:
     branches:
       - main
