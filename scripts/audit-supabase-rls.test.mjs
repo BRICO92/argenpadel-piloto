@@ -471,3 +471,48 @@ test("no tolera lecturas crudas después de aplicar tenant-scope", () => {
   assert.equal(resolveAllowKnownBaseline("true", true), false);
   assert.equal(resolveAllowKnownBaseline("false", false), false);
 });
+
+test("detecta lectura directa de tablas con datos personales o de contacto", () => {
+  for (const name of ["organizations", "profiles", "sponsors"]) {
+    const report = evaluateSupabaseRlsAudit({
+      tables: [table({
+        table: name,
+        privileges: {
+          anon: { select: true, insert: false, update: false, delete: false },
+          authenticated: { select: true, insert: false, update: false, delete: false },
+        },
+        policies: [{ name: "legacy_public_read", command: "SELECT", roles: "{anon,authenticated}", using: "is_active = true" }],
+      })],
+    }, { allowKnownBaseline: true });
+    assert.equal(report.ok, true, name);
+    assert.ok(report.findings.some((item) => item.code === "SENSITIVE_TABLE_READ_PRIVILEGE" && item.severity === "warning"), name);
+  }
+});
+
+test("tournaments requiere lectura autenticada limitada a la organización", () => {
+  const unsafe = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "tournaments",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "tournament_public_read", command: "SELECT", roles: "{anon,authenticated}", using: "status <> 'DRAFT'" }],
+    })],
+  }, { allowKnownBaseline: true });
+  assert.equal(unsafe.ok, true);
+  assert.ok(unsafe.findings.some((item) => item.code === "TOURNAMENT_RAW_READ_NOT_TENANT_SCOPED" && item.severity === "warning"));
+
+  const safe = evaluateSupabaseRlsAudit({
+    tables: [table({
+      table: "tournaments",
+      privileges: {
+        anon: { select: false, insert: false, update: false, delete: false },
+        authenticated: { select: true, insert: true, update: true, delete: true },
+      },
+      policies: [{ name: "tournaments_org_manage_read", command: "SELECT", roles: "{authenticated}", using: "private.can_manage_org(organization_id)" }],
+    })],
+  });
+  assert.equal(safe.ok, true);
+  assert.equal(safe.findings.some((item) => item.code === "TOURNAMENT_RAW_READ_NOT_TENANT_SCOPED"), false);
+});
