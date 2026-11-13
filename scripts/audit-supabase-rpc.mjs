@@ -82,6 +82,18 @@ SELECT json_build_object(
       AND p.prokind = 'f'
     ),
     '[]'::json
+  ),
+  'stage7SecurityApplied',
+  (
+    EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'app_shared_state'
+        AND column_name = 'organization_id'
+    )
+    AND to_regprocedure('public.bootstrap_initial_superadmin(text,text)') IS NOT NULL
+    AND to_regprocedure('public.persist_app_shared_state_batch(uuid,jsonb)') IS NOT NULL
+    AND to_regprocedure('private.current_legacy_org_id()') IS NOT NULL
   )
 )::text;
 ROLLBACK;
@@ -213,6 +225,37 @@ export function evaluateSupabaseRpcAudit(snapshot) {
     warnings,
     findings,
   };
+}
+
+const KNOWN_STAGE7_BASELINE_CODES = new Set([
+  "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING",
+  "TRANSACTIONAL_RPC_MISSING",
+  "LEGACY_RPC_COMPATIBILITY_MISSING",
+  "LEGACY_RPC_COMPATIBILITY_SECURITY_DEFINER",
+  "LEGACY_RPC_COMPATIBILITY_SEARCH_PATH",
+  "LEGACY_RPC_COMPATIBILITY_ANON_EXECUTE",
+  "LEGACY_RPC_COMPATIBILITY_AUTH_EXECUTE",
+  "LEGACY_RPC_COMPATIBILITY_SERVICE_EXECUTE",
+  "LEGACY_RPC_COMPATIBILITY_TENANT_RESOLUTION",
+  "LEGACY_RPC_COMPATIBILITY_DELEGATION",
+  "LEGACY_ORG_RESOLVER_MISSING",
+  "UNREVIEWED_ANON_RPC",
+]);
+
+export function resolveAllowKnownStage7Baseline(flagValue, stage7SecurityApplied) {
+  return flagValue === "true" && stage7SecurityApplied === false;
+}
+
+export function applyKnownStage7Baseline(findings, allowKnownBaseline) {
+  if (!Array.isArray(findings)) return [];
+  if (allowKnownBaseline) {
+    for (const finding of findings) {
+      if (KNOWN_STAGE7_BASELINE_CODES.has(finding.code) && finding.severity === "error") {
+        finding.severity = "warning";
+      }
+    }
+  }
+  return findings;
 }
 
 const ANON_EXECUTE_ALLOWLIST = new Set([
@@ -544,9 +587,15 @@ async function main() {
   const transactionalReport = evaluateTransactionalRpcExposure(snapshot?.transactionalRpcs);
   const anonymousRpcReport = evaluatePublicAnonRpcExposure(snapshot?.anonymousFunctions);
   report.findings.push(...exposureReport.findings, ...transactionalReport.findings, ...anonymousRpcReport.findings);
-  report.errors += exposureReport.errors + transactionalReport.errors + anonymousRpcReport.errors;
-  report.warnings += exposureReport.warnings + transactionalReport.warnings + anonymousRpcReport.warnings;
+  const allowKnownBaseline = resolveAllowKnownStage7Baseline(
+    process.env.SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE,
+    snapshot?.stage7SecurityApplied,
+  );
+  applyKnownStage7Baseline(report.findings, allowKnownBaseline);
+  report.errors = report.findings.filter((item) => item.severity === "error").length;
+  report.warnings = report.findings.filter((item) => item.severity === "warning").length;
   report.anonymousFunctionsChecked = anonymousRpcReport.functionsChecked;
+  report.stage7SecurityApplied = snapshot?.stage7SecurityApplied === true;
   report.ok = report.errors === 0;
   report.status = report.errors ? "failed" : report.warnings ? "warning" : "passed";
   report.securityDefinerFunctionsChecked = Array.isArray(snapshot?.securityDefinerFunctions)
