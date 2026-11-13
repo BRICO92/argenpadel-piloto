@@ -94,6 +94,21 @@ SELECT json_build_object(
     AND to_regprocedure('public.bootstrap_initial_superadmin(text,text)') IS NOT NULL
     AND to_regprocedure('public.persist_app_shared_state_batch(uuid,jsonb)') IS NOT NULL
     AND to_regprocedure('private.current_legacy_org_id()') IS NOT NULL
+    AND to_regclass('public.public_tournament_registry') IS NOT NULL
+    AND to_regclass('public.organization_members_user_role_idx') IS NOT NULL
+    AND NOT has_table_privilege('anon', 'public.app_shared_state', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.gallery_photos', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.gallery_photos', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.organizations', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.organizations', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.profiles', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.profiles', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.sponsors', 'SELECT')
+    AND NOT has_table_privilege('authenticated', 'public.sponsors', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.tournaments', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.americano_configs', 'SELECT')
+    AND NOT has_table_privilege('anon', 'public.americano_configs', 'INSERT')
+    AND NOT has_function_privilege('anon', 'public.fixture_candidate_penalty(uuid,uuid,uuid,uuid,uuid)', 'EXECUTE')
   )
 )::text;
 ROLLBACK;
