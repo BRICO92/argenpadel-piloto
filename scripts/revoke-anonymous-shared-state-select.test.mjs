@@ -33,6 +33,8 @@ test("hotfix workflow is manual, main-only, and confirmation-gated", () => {
 
 test("hotfix workflow rejects unexpected migration batches before applying", () => {
   assert.match(workflow, /20261025021850/);
+  assert.match(workflow, /--workdir \/tmp\/argenpadel-security-hotfix/);
+  assert.match(workflow, /cp supabase\/migrations\/20261110005000_revoke_anonymous_shared_state_select\.sql/);
   assert.match(workflow, /--dry-run/);
   assert.match(workflow, /actual.*20261110005000/s);
   assert.match(workflow, /20261110005000/);
