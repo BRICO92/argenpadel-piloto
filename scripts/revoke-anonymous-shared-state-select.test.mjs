@@ -19,3 +19,21 @@ test("does not revoke authenticated reads or modify RLS policies", () => {
   assert.doesNotMatch(migration, /FROM\s+[^;]*authenticated/i);
   assert.doesNotMatch(migration, /DROP\s+POLICY|ALTER\s+POLICY|CREATE\s+POLICY/i);
 });
+
+const workflow = await readFile(
+  ".github/workflows/security-shared-state-hotfix.yml",
+  "utf8",
+);
+
+test("hotfix workflow is manual, main-only, and confirmation-gated", () => {
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /github\.ref\s*==\s*'refs\/heads\/main'/);
+  assert.match(workflow, /inputs\.confirm_apply/);
+});
+
+test("hotfix workflow rejects unexpected migration batches before applying", () => {
+  assert.match(workflow, /20261025021850/);
+  assert.match(workflow, /--dry-run/);
+  assert.match(workflow, /actual.*20261110005000/s);
+  assert.match(workflow, /20261110005000/);
+});
