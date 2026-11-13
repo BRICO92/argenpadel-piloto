@@ -8,4 +8,11 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 // been validated end-to-end against the secured database. Enabling Supabase
 // must be an explicit rollout decision, not an accidental side effect of
 // adding URL/key environment variables.
-export const supabase = enabled && url && key ? createClient(url, key) : null;
+export const supabase = enabled && url && key
+  ? createClient(url, key, {
+      auth: {
+        flowType: "pkce",
+        detectSessionInUrl: true,
+      },
+    })
+  : null;

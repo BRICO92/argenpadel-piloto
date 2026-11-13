@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("tournament creation initializes all scoped and global state atomically under RLS", async () => {
-  const sql = await readFile("supabase/migrations/20261025060000_create_tournament_transaction.sql", "utf8");
+  const sql = await readFile("supabase/migrations/20261025021850_create_tournament_transaction.sql", "utf8");
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.create_tournament_transaction\(\s*p_tournament_id text,\s*p_entries jsonb/i);
   assert.match(sql, /SECURITY INVOKER/i);
   assert.match(sql, /SET search_path = public, pg_temp/i);

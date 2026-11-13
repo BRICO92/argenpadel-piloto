@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { BarChart3, CalendarDays, CircleDot, MessageCircle, Repeat2, Trophy, Users, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth.mjs";
+import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 import { readSharedState } from "../../../lib/shared-state";
 import styles from "./operacion.module.css";
 
@@ -23,10 +23,15 @@ export default function OperacionPro(){
  const [monthExpense,setMonthExpense]=useState(0);
  const [activePlayers,setActivePlayers]=useState(0);
  const [loadError,setLoadError]=useState("");
+ const [recurringState,setRecurringState]=useState<Recurring[]>(recurring);
  useEffect(()=>{(async()=>{
    if(!supabase){router.replace("/admin/login");return;}
-   const {data:{user}}=await supabase.auth.getUser();
-   if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
+   let organizationId: string;
+   try {
+     ({organizationId}=await resolveManagedOrganizationContext());
+   } catch {
+     router.replace("/admin/login?error=forbidden"); return;
+   }
    try{
      setLoadError("");
      const sharedSlots=await readSharedState<{slots?:Slot[]}>("court_slots");
@@ -37,7 +42,7 @@ export default function OperacionPro(){
      setOpenMatches(Array.isArray(sharedOpen?.matches)?sharedOpen.matches:[]);
      try{const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{/* El contacto local no bloquea la carga cloud. */}
      const start=new Date();start.setDate(1);start.setHours(0,0,0,0);
-     const {data:transactions,error:transactionsError}=await supabase.from("financial_transactions").select("kind,amount").gte("transaction_date",start.toISOString().slice(0,10));
+     const {data:transactions,error:transactionsError}=await supabase.from("financial_transactions").select("kind,amount").eq("organization_id",organizationId).gte("transaction_date",start.toISOString().slice(0,10));
      if(transactionsError)throw transactionsError;
      if(Array.isArray(transactions)){
        setMonthIncome(transactions.filter(x=>x.kind==="INGRESO").reduce((sum:number,x:{amount:number|string|null})=>sum+Number(x.amount||0),0));
@@ -52,12 +57,11 @@ export default function OperacionPro(){
      setSlots([]);setRecurringState([]);setOpenMatches([]);
    }
  })()},[router]);
- const [recurringState,setRecurringState]=useState<Recurring[]>(recurring);
  const reserved=useMemo(()=>slots.filter(s=>s.status==="RESERVADA").length,[slots]);
  const free=slots.length-reserved;
  const occupancy=slots.length?Math.round(reserved/slots.length*100):0;
  return <main className={styles.page}>
-  <header><Link href="/nuevo-torneo">← Administración</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><Link href="/admin/canchas">Agenda de canchas →</Link></header>
+  <header><Link href="/nuevo-torneo">← Administración</Link><div className={styles.brand}><Trophy size={21}/> ARGEN<span>PADEL</span></div><nav style={{display:"flex",gap:12,alignItems:"center"}}><Link href="/admin/organizaciones">Alta de clubes</Link><Link href="/admin/canchas">Agenda de canchas →</Link></nav></header>
   <section className={styles.hero}><div className={styles.eyebrow}>PLAN PRO · OPERACIÓN</div><h1>El club, <em>de un vistazo.</em></h1><p>Una mesa central para ver reservas, actividades, partidos abiertos, torneos y los números que importan.</p></section>
   {loadError&&<p role="alert" className={styles.panel}>{loadError}</p>}
   <section className={styles.kpis}><div><CircleDot/><span>OCUPACIÓN</span><strong>{occupancy}%</strong><small>agenda cargada</small></div><div><CalendarDays/><span>RESERVAS HOY</span><strong>{reserved}</strong><small>{free} turnos libres</small></div><div><Users/><span>JUGADORES ACTIVOS</span><strong>{activePlayers}</strong><small>perfiles registrados</small></div><div><BarChart3/><span>INGRESOS</span><strong>{monthIncome?"$"+Math.round(monthIncome).toLocaleString("es-AR"):"$0"}</strong><small>mes actual · ver balance →</small></div></section>

@@ -1,0 +1,3 @@
+[functions.public-read-models]
+# Public read-only endpoint. It performs its own strict CORS and input validation.
+verify_jwt = false

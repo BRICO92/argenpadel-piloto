@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const sql = readFileSync(
-  new URL("./20261025050000_persist_app_shared_state_batch.sql", import.meta.url),
+  new URL("./20261025013043_persist_app_shared_state_batch.sql", import.meta.url),
   "utf8",
 );
 

@@ -6,8 +6,8 @@ import { CalendarPlus, Save, Trash2, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "./canchas-admin.module.css";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 import { buildCourtReservationTransactions } from "../../../lib/court-financial-sync.mjs";
+import { resolveManagedOrganizationContext } from "../../../lib/organization-context";
 
 type PaymentMethod="EFECTIVO"|"TRANSFERENCIA_BANCARIA";
 type Slot={id:string;date:string;time:string;court:string;duration:60|90;status:"LIBRE"|"RESERVADA";name?:string;surname?:string;paymentMethod?:PaymentMethod};
@@ -27,14 +27,18 @@ export default function AdminCanchas(){
 
  useEffect(()=>{(async()=>{
    if(!supabase){router.replace("/admin/login");return;}
-   const {data:{user}}=await supabase.auth.getUser();
-   if(!hasAdminRole(user)){router.replace("/admin/login?error=forbidden");return;}
+   let organizationId: string;
+   try {
+     ({organizationId}=await resolveManagedOrganizationContext());
+   } catch {
+     router.replace("/admin/login?error=forbidden"); return;
+   }
    try{
      setLoadError("");
-     const {data,error}=await supabase.from("app_shared_state").select("data").eq("state_key","court_slots").maybeSingle();
+     const {data,error}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","court_slots").maybeSingle();
      if(error)throw error;
      setSlots(Array.isArray(data?.data?.slots)?data.data.slots:[]);
-     const {data:rec,error:recError}=await supabase.from("app_shared_state").select("data").eq("state_key","recurring_bookings").maybeSingle();
+     const {data:rec,error:recError}=await supabase.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","recurring_bookings").maybeSingle();
      if(recError)throw recError;
      setRecurring(Array.isArray(rec?.data?.items)?rec.data.items:[]);
      try{const n=localStorage.getItem("argenpadel-court-whatsapp");if(n)setWa(n)}catch{/* El contacto local no bloquea la carga cloud. */}
@@ -48,9 +52,10 @@ export default function AdminCanchas(){
  const save=async(next:Slot[]):Promise<boolean>=>{
    const client=supabase;
    if(!client)return false;
+   const {organizationId}=await resolveManagedOrganizationContext();
    const {error}=await client.from("app_shared_state").upsert(
-     {state_key:"court_slots",data:{slots:next},updated_at:new Date().toISOString()},
-     {onConflict:"state_key"}
+     {organization_id:organizationId,state_key:"court_slots",data:{slots:next},updated_at:new Date().toISOString()},
+     {onConflict:"organization_id,state_key"}
    );
    if(error){
      setLoadError("No se pudo guardar la agenda en el servidor. No se aplicó el cambio.");
@@ -71,7 +76,8 @@ export default function AdminCanchas(){
    if(!await save(next))return;
 
    if(supabase){
-     const {data:cfg,error:configError}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").limit(1).maybeSingle();
+     const {organizationId}=await resolveManagedOrganizationContext();
+     const {data:cfg,error:configError}=await supabase.from("club_financial_config").select("court_cost_60,court_cost_90,court_price_60,court_price_90").eq("organization_id",organizationId).limit(1).maybeSingle();
      if(configError){setLoadError("La reserva se guardó, pero no se pudo leer la configuración financiera. Revisá el panel antes de cerrar caja.");return;}
      if(cfg){
        const price=reserved.duration===60?Number(cfg.court_price_60):Number(cfg.court_price_90);
@@ -87,14 +93,16 @@ export default function AdminCanchas(){
        const {data:existingRows,error:existingError}=await supabase
          .from("financial_transactions")
          .select("id,kind")
+         .eq("organization_id",organizationId)
          .eq("source_type","COURT_RESERVATION")
          .eq("source_id",reserved.id);
        if(existingError){setLoadError("La reserva se guardó, pero no se pudo verificar su sincronización financiera. Revisá el panel antes de cerrar caja.");return;}
        for(const row of rows){
+         const scopedRow={...row,organization_id:organizationId};
          const existing=existingRows?.find((item:{kind:string})=>item.kind===row.kind);
          const result=existing
-           ? await supabase.from("financial_transactions").update(row).eq("id",existing.id)
-           : await supabase.from("financial_transactions").insert(row);
+           ? await supabase.from("financial_transactions").update(scopedRow).eq("id",existing.id).eq("organization_id",organizationId)
+           : await supabase.from("financial_transactions").insert(scopedRow);
          if(result.error){setLoadError("La reserva se guardó, pero quedó pendiente la sincronización financiera. Volvé a intentar antes de cerrar caja.");return;}
        }
      }
@@ -103,8 +111,8 @@ export default function AdminCanchas(){
  };
 
  const free=async(id:string)=>{await save(slots.map(s=>s.id===id?{...s,status:"LIBRE",name:undefined,surname:undefined,paymentMethod:undefined}:s));};
- const addRecurring=async()=>{if(!supabase){setRecurringError("La autenticación del servidor no está disponible.");return;}if(!rf.responsible.trim()||!rf.from||!rf.to||rf.to<rf.from){setRecurringError("Completá el responsable y un rango de fechas válido.");return;}const next=[...recurring,{...rf,id:crypto.randomUUID(),responsible:rf.responsible.trim()}];if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error){setRecurringError("No se pudo guardar la regla en el servidor. No se modificó la agenda.");return;}}setRecurring(next);try{localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next))}catch{/* La caché local es opcional. */}setRecurringError("");setRf({...rf,responsible:""});};
- const removeRecurring=async(id:string)=>{if(!supabase){setRecurringError("La autenticación del servidor no está disponible.");return;}const next=recurring.filter(item=>item.id!==id);if(supabase){const {error}=await supabase.from("app_shared_state").upsert({state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"state_key"});if(error){setRecurringError("No se pudo eliminar la regla en el servidor.");return;}}localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next));setRecurring(next);setRecurringError("");};
+ const addRecurring=async()=>{if(!supabase){setRecurringError("La autenticación del servidor no está disponible.");return;}if(!rf.responsible.trim()||!rf.from||!rf.to||rf.to<rf.from){setRecurringError("Completá el responsable y un rango de fechas válido.");return;}const next=[...recurring,{...rf,id:crypto.randomUUID(),responsible:rf.responsible.trim()}];if(supabase){const {organizationId}=await resolveManagedOrganizationContext();const {error}=await supabase.from("app_shared_state").upsert({organization_id:organizationId,state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"organization_id,state_key"});if(error){setRecurringError("No se pudo guardar la regla en el servidor. No se modificó la agenda.");return;}}setRecurring(next);try{localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next))}catch{/* La caché local es opcional. */}setRecurringError("");setRf({...rf,responsible:""});};
+ const removeRecurring=async(id:string)=>{if(!supabase){setRecurringError("La autenticación del servidor no está disponible.");return;}const next=recurring.filter(item=>item.id!==id);if(supabase){const {organizationId}=await resolveManagedOrganizationContext();const {error}=await supabase.from("app_shared_state").upsert({organization_id:organizationId,state_key:"recurring_bookings",data:{items:next},updated_at:new Date().toISOString()},{onConflict:"organization_id,state_key"});if(error){setRecurringError("No se pudo eliminar la regla en el servidor.");return;}}localStorage.setItem("argenpadel-recurring-bookings",JSON.stringify(next));setRecurring(next);setRecurringError("");};
 
  return <main className={styles.page}>
  <header><Link href="/canchas">← Ver disponibilidad</Link><div className={styles.brand}>ARGEN<span>PADEL</span></div><div className={styles.headerLinks}><Link href="/admin/operacion-pro">Operación PRO</Link><Link href="/torneos">Torneos</Link></div></header>

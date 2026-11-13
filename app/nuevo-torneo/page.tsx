@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../lib/tournament-state";
+import { resolveManagedOrganizationContext } from "../../lib/organization-context";
 import { buildInitialTournamentStates } from "../../lib/tournament-initial-state.mjs";
 import { mergeTournamentRegistry } from "../../lib/tournament-registry.mjs";
 import Link from "next/link";
@@ -24,13 +25,14 @@ export default function NuevoTorneo(){
    await resolveActiveTournamentId();
    saveGallery();
    const normalizedCourtNames=Array.from({length:courts},(_,i)=>(courtNames[i]||`Cancha ${i+1}`).trim()||`Cancha ${i+1}`);
-   const tournamentId=new Date().toISOString();
+   const tournamentId=crypto.randomUUID();const createdAt=new Date().toISOString();
    const db=supabase;
-   let registry:any[]=[];
+   const organizationId=db?(await resolveManagedOrganizationContext()).organizationId:"";
+   let registry:Array<Record<string,unknown>>=[];
    try{const localRegistry=JSON.parse(localStorage.getItem("argenpadel-tournament-registry")||"[]");if(Array.isArray(localRegistry))registry=localRegistry;}catch{}
    const currentConfig=(()=>{try{return JSON.parse(localStorage.getItem("argenpadel-pilot-config")||"null")}catch{return null}})();
    if(db){
-    const {data:registryRow,error:registryError}=await db.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
+    const {data:registryRow,error:registryError}=await db.from("app_shared_state").select("data").eq("organization_id",organizationId).eq("state_key","pilot_tournament_list").maybeSingle();
     if(registryError)throw registryError;
     if(Array.isArray(registryRow?.data?.tournaments)){
      registry=mergeTournamentRegistry(registry,registryRow.data.tournaments);
@@ -39,28 +41,28 @@ export default function NuevoTorneo(){
    if(currentConfig?.id){
     const oldId=String(currentConfig.id);
     const keys=["pilot_fixture","pilot_results","pilot_schedule","pilot_tournament_state","pilot_knockout","pilot_padeliq","pilot_pairs"].map((baseKey)=>tournamentSharedKey(baseKey,oldId));
-    const snapshot:Record<string,any>={};
+    const snapshot:Record<string,unknown>={};
     if(db){
-     const {data:oldRows,error:oldRowsError}=await db.from("app_shared_state").select("state_key,data").in("state_key",keys);
+     const {data:oldRows,error:oldRowsError}=await db.from("app_shared_state").select("state_key,data").eq("organization_id",organizationId).in("state_key",keys);
      if(oldRowsError)throw oldRowsError;
-     (oldRows||[]).forEach((row:any)=>snapshot[row.state_key.replace("_"+oldId,"")]=row.data);
+     (oldRows||[]).forEach((row)=>snapshot[row.state_key.replace("_"+oldId,"")]=row.data);
     }
     for(const [stateKey,localBase] of [["pilot_fixture","argenpadel-piloto-fixture"],["pilot_results","argenpadel-piloto-results"],["pilot_schedule","argenpadel-piloto-schedule"],["pilot_tournament_state","argenpadel-piloto-tournament-state"],["pilot_knockout","argenpadel-piloto-knockout"],["pilot_padeliq","argenpadel-piloto-padeliq"],["pilot_pairs","argenpadel-piloto-pairs"]] as string[][]){
      const localKey=tournamentLocalKey(localBase,oldId);
      if(snapshot[stateKey]===undefined){try{const raw=localStorage.getItem(localKey);if(raw)snapshot[stateKey]=JSON.parse(raw)}catch{}}
     }
-    const entry={id:oldId,name:currentConfig.tournamentName||[currentConfig.clubName||"Torneo",currentConfig.type,currentConfig.category||(currentConfig.suma?"SUMA "+currentConfig.suma:"")].filter(Boolean).join(" · "),type:currentConfig.type||"TORNEO",category:currentConfig.category,gender:currentConfig.gender,phase:snapshot.pilot_tournament_state?.phase||"EN CURSO",createdAt:currentConfig.createdAt||oldId,courts:currentConfig.courts,config:currentConfig,snapshot};
-    registry=registry.filter((x:any)=>String(x.id)!==oldId).concat(entry);
+    const entry={id:oldId,name:currentConfig.tournamentName||[currentConfig.clubName||"Torneo",currentConfig.type,currentConfig.category||(currentConfig.suma?"SUMA "+currentConfig.suma:"")].filter(Boolean).join(" · "),type:currentConfig.type||"TORNEO",category:currentConfig.category,gender:currentConfig.gender,phase:(typeof snapshot.pilot_tournament_state==="object"&&snapshot.pilot_tournament_state!==null&&"phase" in snapshot.pilot_tournament_state&&typeof snapshot.pilot_tournament_state.phase==="string"?snapshot.pilot_tournament_state.phase:"EN CURSO"),createdAt:currentConfig.createdAt||oldId,courts:currentConfig.courts,config:currentConfig,snapshot};
+    registry=registry.filter((x)=>String(x.id)!==oldId).concat(entry);
    }
-   const newConfig={id:tournamentId,clubName,tournamentName:tournamentName.trim(),type,gender,category:type==="SUMA"?null:category,suma:type==="SUMA"?suma:null,pairCount:americano||sumaType?pairCount:null,americanoDuration:americano?americanoDuration:null,courts,courtNames:normalizedCourtNames,weatherMode,whatsapp,antiFraud,clubRanking,dragDrop,prize:{description:prizeDescription,sponsor:prizeSponsor,cost:Number(prizeCost)||0,image:prizeImage,sponsorLogo:prizeSponsorLogo},createdAt:tournamentId};
+   const newConfig={id:tournamentId,clubName,tournamentName:tournamentName.trim(),type,gender,category:type==="SUMA"?null:category,suma:type==="SUMA"?suma:null,pairCount:americano||sumaType?pairCount:null,americanoDuration:americano?americanoDuration:null,courts,courtNames:normalizedCourtNames,weatherMode,whatsapp,antiFraud,clubRanking,dragDrop,prize:{description:prizeDescription,sponsor:prizeSponsor,cost:Number(prizeCost)||0,image:prizeImage,sponsorLogo:prizeSponsorLogo},createdAt};
    const updatedAt=new Date().toISOString();
    const initialStates=buildInitialTournamentStates(tournamentId,updatedAt);
-   const newEntry={id:tournamentId,name:tournamentName.trim()||[clubName,type,type==="SUMA"?"SUMA "+suma:category,gender].filter(Boolean).join(" · "),type,gender,category:type==="SUMA"?null:category,createdAt:tournamentId,courts,config:newConfig,phase:"CONFIGURACION",snapshot:initialStates};
-   registry=registry.filter((x:any)=>String(x.id)!==tournamentId).concat(newEntry);
+   const newEntry={id:tournamentId,name:tournamentName.trim()||[clubName,type,type==="SUMA"?"SUMA "+suma:category,gender].filter(Boolean).join(" · "),type,gender,category:type==="SUMA"?null:category,createdAt,courts,config:newConfig,phase:"CONFIGURACION",snapshot:initialStates};
+   registry=registry.filter((x)=>String(x.id)!==tournamentId).concat(newEntry);
    if(db){
     const scopedStateKeys={fixture:tournamentSharedKey("pilot_fixture",tournamentId),results:tournamentSharedKey("pilot_results",tournamentId),schedule:tournamentSharedKey("pilot_schedule",tournamentId),knockout:tournamentSharedKey("pilot_knockout",tournamentId),padeliq:tournamentSharedKey("pilot_padeliq",tournamentId),pairs:tournamentSharedKey("pilot_pairs",tournamentId),tournamentState:tournamentSharedKey("pilot_tournament_state",tournamentId)};
     const entries=[...Object.entries(initialStates).map(([name,data])=>({state_key:scopedStateKeys[name as keyof typeof scopedStateKeys],data,updated_at:updatedAt})),{state_key:"club_info",data:{name:clubName},updated_at:updatedAt},{state_key:"active_tournament",data:{...newConfig,name:newConfig.tournamentName||clubName},updated_at:updatedAt},{state_key:"pilot_tournament_list",data:{tournaments:registry},updated_at:updatedAt}];
-    const {error}=await db.rpc("create_tournament_transaction",{p_tournament_id:tournamentId,p_entries:entries});
+    const {error}=await db.rpc("create_tournament_transaction",{p_organization_id:organizationId,p_tournament_id:tournamentId,p_entries:entries});
     if(error)throw error;
    }
    for(const key of ["argenpadel-piloto-fixture","argenpadel-piloto-results","argenpadel-piloto-schedule","argenpadel-piloto-tournament-state","argenpadel-piloto-knockout","argenpadel-piloto-padeliq","argenpadel-piloto-pairs"])localStorage.removeItem(key);

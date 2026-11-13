@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure } from "./audit-supabase-rpc.mjs";
+import { evaluateSupabaseRpcAudit, evaluateSecurityDefinerExposure, evaluateTransactionalRpcExposure, evaluatePublicAnonRpcExposure, parsePsqlSnapshot, parseConnectionString, classifyConnectionFailure, resolveAllowKnownStage7Baseline, applyKnownStage7Baseline } from "./audit-supabase-rpc.mjs";
 
 const healthySnapshot = {
   functionFound: true,
@@ -105,23 +105,52 @@ test("clasifica problemas de DNS y timeout", () => {
 });
 
 const healthyTransactionalRpcs = [
-  "persist_app_shared_state_batch(jsonb)",
-  "create_tournament_transaction(text,jsonb)",
-].map((signature) => ({
-  signature,
-  securityDefiner: false,
-  functionConfig: ["search_path=public, pg_temp"],
-  anonCanExecute: false,
-  authenticatedCanExecute: true,
-  serviceRoleCanExecute: false,
-}));
+  ...[
+    "persist_app_shared_state_batch(uuid,jsonb)",
+    "create_tournament_transaction(uuid,text,jsonb)",
+  ].map((signature) => ({
+    signature,
+    securityDefiner: false,
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "IF NOT private.can_manage_org(p_organization_id) THEN RAISE EXCEPTION; END IF; INSERT INTO app_shared_state (...) ON CONFLICT (organization_id, state_key) DO UPDATE;",
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  })),
+  ...[
+    {
+      signature: "persist_app_shared_state_batch(jsonb)",
+      definition: "PERFORM public.persist_app_shared_state_batch(private.current_legacy_org_id(), p_entries);",
+    },
+    {
+      signature: "create_tournament_transaction(text,jsonb)",
+      definition: "PERFORM public.create_tournament_transaction(private.current_legacy_org_id(), p_tournament_id, p_entries);",
+    },
+  ].map((fn) => ({
+    ...fn,
+    securityDefiner: false,
+    functionConfig: ["search_path=public, pg_temp"],
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  })),
+  {
+    signature: "private.current_legacy_org_id()",
+    securityDefiner: false,
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "SELECT count(DISTINCT membership.organization_id) FROM public.organization_members membership WHERE membership.user_id = auth.uid() AND private.can_manage_org(membership.organization_id); IF v_organization_count <> 1 THEN RAISE EXCEPTION;",
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  },
+];
 
 test("aprueba RPC transaccionales solo con SECURITY INVOKER y ACL mínimos", () => {
   const report = evaluateTransactionalRpcExposure(healthyTransactionalRpcs);
   assert.equal(report.ok, true);
   assert.equal(report.status, "passed");
   assert.equal(report.errors, 0);
-  assert.equal(report.functionsChecked, 2);
+  assert.equal(report.functionsChecked, 5);
 });
 
 test("falla si una RPC transaccional queda ejecutable por anon", () => {
@@ -145,13 +174,38 @@ test("falla si una RPC transaccional pasa a SECURITY DEFINER o pierde search_pat
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SEARCH_PATH_UNSAFE"));
 });
 
-test("falla si falta una RPC transaccional o service_role obtiene EXECUTE", () => {
-  const report = evaluateTransactionalRpcExposure([
-    { ...healthyTransactionalRpcs[0], serviceRoleCanExecute: true },
-  ]);
+test("falla si falta una RPC tenant-aware o service_role obtiene EXECUTE", () => {
+  const report = evaluateTransactionalRpcExposure(
+    healthyTransactionalRpcs.filter((fn) => fn.signature !== "create_tournament_transaction(uuid,text,jsonb)")
+      .map((fn) => fn.signature === "persist_app_shared_state_batch(uuid,jsonb)" ? { ...fn, serviceRoleCanExecute: true } : fn),
+  );
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_MISSING"));
   assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_SERVICE_ROLE_EXECUTE"));
+});
+
+test("falla si el adaptador legacy no verifica tenant o deja ejecutar anon", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature === "persist_app_shared_state_batch(jsonb)"
+      ? { ...fn, anonCanExecute: true, definition: "PERFORM public.persist_app_shared_state_batch(p_entries);" }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_RPC_COMPATIBILITY_ANON_EXECUTE"));
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_RPC_COMPATIBILITY_TENANT_RESOLUTION"));
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_RPC_COMPATIBILITY_DELEGATION"));
+});
+
+test("falla si el resolvedor legacy acepta organizaciones ambiguas", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature === "private.current_legacy_org_id()"
+      ? { ...fn, definition: "SELECT organization_id FROM organization_members LIMIT 1;" }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "LEGACY_ORG_RESOLVER_AMBIGUOUS"));
 });
 
 const fixedPath = ["search_path=public, pg_temp"];
@@ -175,6 +229,13 @@ const serviceOnlySignatures = [
   "tournament_org_id(uuid)",
 ];
 const healthyDefinerSnapshot = [
+  {
+    signature: "bootstrap_initial_superadmin(text,text)",
+    functionConfig: fixedPath,
+    anonCanExecute: false,
+    authenticatedCanExecute: true,
+    serviceRoleCanExecute: false,
+  },
   ...rlsHelperSignatures.map((signature) => ({
     signature, functionConfig: fixedPath, anonCanExecute: true,
     authenticatedCanExecute: true, serviceRoleCanExecute: true,
@@ -230,6 +291,23 @@ test("falla ante una nueva función SECURITY DEFINER ejecutable públicamente", 
   assert.ok(report.findings.some((item) => item.code === "UNEXPECTED_SECURITY_DEFINER_EXECUTE"));
 });
 
+test("acepta el bootstrap SECURITY DEFINER con EXECUTE exclusivo de authenticated", () => {
+  const report = evaluateSecurityDefinerExposure(healthyDefinerSnapshot);
+  assert.equal(report.ok, true);
+  assert.equal(report.findings.some((item) => item.code === "AUTHENTICATED_BOOTSTRAP_RPC_ACL_CHANGED"), false);
+});
+
+test("falla si anon o service_role pueden ejecutar el bootstrap SECURITY DEFINER", () => {
+  const functions = healthyDefinerSnapshot.map((item) =>
+    item.signature === "bootstrap_initial_superadmin(text,text)"
+      ? { ...item, anonCanExecute: true }
+      : item
+  );
+  const report = evaluateSecurityDefinerExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "AUTHENTICATED_BOOTSTRAP_RPC_ACL_CHANGED"));
+});
+
 test("falla si un helper RLS privado pierde ejecución requerida por políticas existentes", () => {
   const functions = healthyDefinerSnapshot.map((item) =>
     item.signature === "private.match_org_id(uuid)" ? { ...item, anonCanExecute: false } : item
@@ -253,4 +331,90 @@ test("falla si falta una función esperada en el inventario live", () => {
   const report = evaluateSecurityDefinerExposure(functions);
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((item) => item.code === "EXPECTED_SECURITY_DEFINER_FUNCTION_MISSING"));
+});
+
+
+test("falla si una RPC transaccional no comprueba membresía o clave compuesta por organización", () => {
+  const functions = healthyTransactionalRpcs.map((fn) =>
+    fn.signature.startsWith("create_tournament_transaction")
+      ? { ...fn, definition: "INSERT INTO app_shared_state (...) ON CONFLICT (state_key) DO UPDATE;" }
+      : fn
+  );
+  const report = evaluateTransactionalRpcExposure(functions);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ORG_MEMBERSHIP_MISSING"));
+  assert.ok(report.findings.some((item) => item.code === "TRANSACTIONAL_RPC_ORG_COMPOSITE_KEY_MISSING"));
+});
+
+test("allows only reviewed immutable pure functions for anon", () => {
+  const functions = [
+    "fixture_quality_score(numeric,numeric,numeric,numeric,numeric)",
+    "normalized_player_pair(uuid,uuid)",
+    "padeliq_confidence_multiplier(integer)",
+    "padeliq_expected_score(numeric,numeric)",
+    "padeliq_margin_multiplier(integer,integer)",
+    "padeliq_pair_balance_penalty(numeric,numeric)",
+    "padeliq_upset_multiplier(numeric,numeric)",
+  ].map((signature) => ({
+    signature,
+    securityDefiner: false,
+    volatility: "i",
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "select greatest(0, 1);",
+  }));
+  const report = evaluatePublicAnonRpcExposure(functions);
+  assert.equal(report.ok, true);
+  assert.equal(report.functionsChecked, 7);
+});
+
+test("rejects data-reading, trigger and unreviewed anonymous RPCs", () => {
+  const report = evaluatePublicAnonRpcExposure([
+    {
+      signature: "fixture_candidate_penalty(uuid,uuid,uuid,uuid,uuid)",
+      securityDefiner: false,
+      volatility: "s",
+      functionConfig: ["search_path=public, pg_temp"],
+      definition: "select penalty from tournament_player_rating;",
+    },
+    {
+      signature: "set_updated_at()",
+      securityDefiner: false,
+      volatility: "v",
+      functionConfig: ["search_path=public, pg_temp"],
+      definition: "new.updated_at := now();",
+    },
+  ]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "UNREVIEWED_ANON_RPC"));
+});
+
+test("rejects mutable or SECURITY DEFINER functions from the anonymous allowlist", () => {
+  const report = evaluatePublicAnonRpcExposure([{
+    signature: "padeliq_expected_score(numeric,numeric)",
+    securityDefiner: true,
+    volatility: "s",
+    functionConfig: ["search_path=public, pg_temp"],
+    definition: "select 1;",
+  }]);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((item) => item.code === "ANON_RPC_SECURITY_DEFINER"));
+  assert.ok(report.findings.some((item) => item.code === "ANON_RPC_NOT_IMMUTABLE"));
+});
+
+test("el baseline RPC sólo se tolera antes de completar la seguridad Stage 7", () => {
+  assert.equal(resolveAllowKnownStage7Baseline("true", false), true);
+  assert.equal(resolveAllowKnownStage7Baseline("true", true), false);
+  assert.equal(resolveAllowKnownStage7Baseline("false", false), false);
+});
+
+test("sólo convierte hallazgos Stage 7 conocidos en advertencias", () => {
+  const findings = [
+    { severity: "error", code: "TRANSACTIONAL_RPC_MISSING" },
+    { severity: "error", code: "UNREVIEWED_ANON_RPC" },
+    { severity: "error", code: "PADeliq_ANON_EXECUTE" },
+  ];
+  applyKnownStage7Baseline(findings, true);
+  assert.equal(findings[0].severity, "warning");
+  assert.equal(findings[1].severity, "warning");
+  assert.equal(findings[2].severity, "error");
 });

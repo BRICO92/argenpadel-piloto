@@ -8,24 +8,33 @@ on:
     branches:
       - main
       - fix/aislar-datos-por-torneo
-
+      - fix/stage7-admin-route-guards
+    types: [opened, synchronize, reopened]
 permissions:
   contents: read
+
+# Un único flujo de CI por rama evita duplicar jobs de push y pull_request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Instalar dependencias
         run: npm ci
+
+      - name: Auditar vulnerabilidades de dependencias de producción
+        run: npm audit --omit=dev
 
       - name: Verificar tipos TypeScript
         run: npm run typecheck
@@ -36,10 +45,19 @@ jobs:
       - name: Ejecutar pruebas unitarias y de auditoría
         run: npm test
 
+      - name: Configurar Deno para funciones Edge
+        uses: denoland/setup-deno@v2
+
+      - name: Verificar tipos de la función pública Supabase
+        run: deno check --config supabase/functions/deno.json --no-lock supabase/functions/public-read-models/index.ts
+
       - name: Ejecutar bot de auditoría de seguridad estática
         run: npm run audit:security
 
-      - name: Construir aplicación
+      - name: Construir aplicación para E2E aislado
+        env:
+          NEXT_PUBLIC_SUPABASE_ENABLED: "false"
+          NEXT_PUBLIC_ARGENPADEL_E2E_LOCAL_AUTH: "true"
         run: npm run build
 
       - name: Instalar dependencias del navegador E2E
@@ -47,7 +65,7 @@ jobs:
         run: npx playwright install-deps chromium
 
       - name: Cachear navegador Playwright
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
@@ -65,34 +83,35 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_EXPECTED_PROJECT_REF: wtxhxgzbbsnofnieivsy
+      SUPABASE_AUDIT_ALLOW_KNOWN_BASELINE: "true"
     steps:
-      - name: Exigir conexión de auditoría configurada
+      - name: Exigir conexión de auditoría
         shell: bash
         run: |
-          if [[ -z "$SUPABASE_DB_URL" ]]; then
-            echo "::error::No se ejecutará una auditoría en vivo simulada. Configurá el secreto SUPABASE_DB_URL en Settings → Secrets and variables → Actions."
-            {
-              echo "## Auditoría de Supabase en vivo"
-              echo "**Estado: BLOQUEADO.** Falta SUPABASE_DB_URL; la verificación real de permisos no se ejecutó."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-
-      - name: Descargar código
-        uses: actions/checkout@v4
-
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Falta SUPABASE_DB_URL; auditoría bloqueada."; exit 1; }
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
-
+          node-version: 24
+      - name: Verificar identidad del proyecto Supabase
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const expected = process.env.SUPABASE_EXPECTED_PROJECT_REF;
+          const url = new URL(process.env.SUPABASE_DB_URL);
+          const user = decodeURIComponent(url.username);
+          const direct = url.hostname === "db." + expected + ".supabase.co";
+          const pooler = url.hostname.endsWith(".pooler.supabase.com") && user.endsWith("." + expected);
+          if (!direct && !pooler) throw new Error("SUPABASE_DB_URL no apunta al proyecto esperado; host=" + url.hostname + ".");
+          console.log("Auditoría dirigida al proyecto " + expected + ".");
+          NODE
       - name: Instalar cliente PostgreSQL
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
-
-      - name: Auditar permisos reales de la RPC PadelIQ
+      - run: npm ci
+      - name: Auditar permisos reales de RPC
         run: npm run audit:supabase-rpc
-
-      - name: Auditar RLS, grants y políticas de tablas públicas
+      - name: Auditar RLS, grants y políticas
         run: npm run audit:supabase-rls

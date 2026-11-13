@@ -5,10 +5,10 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState, buildIndividualPadelIQState, type PadelIQState, type PadelIQEvolution } from "../../../lib/padeliq-engine";
 import { buildPlayerHistory, type PlayerHistory } from "../../../lib/player-history";
-import { mergePlayerHistoryArchives, parseArchiveList, buildArchiveLookupIds, type PlayerHistoryArchive, type SupabaseArchiveRow } from "../../../lib/player-history-sources";
+import { mergePlayerHistoryArchives, parseArchiveList, type PlayerHistoryArchive, type SupabaseArchiveRow } from "../../../lib/player-history-sources";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
 import styles from "./perfil.module.css";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../../lib/tournament-state";
 
 type ProfilePair={id:number|string;name:string;a?:number|string;b?:number|string;playerIds?:number[];[key:string]:unknown};
 type ProfileResult={id?:number|string;pairA?:number|string;pairB?:number|string;scoreA?:number|string;scoreB?:number|string;tbA?:number|string;tbB?:number|string;status?:string;date?:string;[key:string]:unknown};
@@ -20,10 +20,25 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
  const [live,setLive]=useState<ProfileLive|null>(null);
  useEffect(()=>{let active=true;(async()=>{
   try{
-   const activeTournamentId=await resolveActiveTournamentId();
+   let activeTournamentId="";
    let state:ProfileState|null=null;
-   if(supabase){const {data}=await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();state=data?.data||null}
-   if(!state){const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));state=raw?JSON.parse(raw):null}
+   const requestedTournamentId=typeof window!=="undefined"?new URLSearchParams(window.location.search).get("tournamentId")?.trim()||"": "";
+   if(supabase){
+    activeTournamentId=requestedTournamentId;
+    if(activeTournamentId){
+     const organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||undefined;
+     const {data,error}=await supabase.functions.invoke("public-read-models",{
+      body:{kind:"tournament",tournamentId:activeTournamentId,organizationSlug},
+     });
+     if(error)throw error;
+     const row=data?.state;
+     if(row)state={tournamentId:row.tournament_id,phase:row.phase,tournament:row.tournament,fixture:row.fixture,results:row.results,schedule:row.schedule,knockout:row.knockout} as ProfileState;
+    }
+   }else{
+    activeTournamentId=requestedTournamentId||await resolveActiveTournamentId();
+    const raw=localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
+    state=raw?JSON.parse(raw):null;
+   }
    const resolvedParams=await params;
    const rawPlayerRoute=String(resolvedParams.id);
    const legacyParts=rawPlayerRoute.split("-");
@@ -60,30 +75,38 @@ export default function JugadorProfile({params}:{params:Promise<{id:string}>}){
    const individualIQ=persistedIndividualIQ||calculatedIndividualIQ;
 
    let localArchives:PlayerHistoryArchive[]=[];
-   localArchives.push(...parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history")));
-   try{
-    const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-    const ids=[...new Set(registry.map((item)=>String(item.id)).filter(Boolean))];
-    const localById=ids.map((id:string)=>{
-      const keys=["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id];
-      for(const key of keys){
-        const parsed=parseArchiveList(localStorage.getItem(key));
-        if(parsed.length)return parsed[0];
-      }
-      return null;
-    }).filter((archive):archive is PlayerHistoryArchive=>archive!==null&&archive!==undefined);
-    localArchives=[...localArchives,...localById];
-   }catch{}
+   if(!supabase){
+    localArchives.push(...parseArchiveList(localStorage.getItem("argenpadel-piloto-tournament-history")));
+    try{
+     const registry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
+     const ids=[...new Set(registry.map((item)=>String(item.id)).filter(Boolean))];
+     const localById=ids.map((id:string)=>{
+       const keys=["argenpadel-piloto-tournament-archive-"+id,"argenpadel-piloto-archive-"+id];
+       for(const key of keys){
+         const parsed=parseArchiveList(localStorage.getItem(key));
+         if(parsed.length)return parsed[0];
+       }
+       return null;
+     }).filter((archive):archive is PlayerHistoryArchive=>archive!==null&&archive!==undefined);
+     localArchives=[...localArchives,...localById];
+    }catch{}
+   }
    const supabaseRows:SupabaseArchiveRow[]=[];
    if(supabase){try{
-    const {data:listData}=await supabase.from("app_shared_state").select("data").eq("state_key","pilot_tournament_list").maybeSingle();
-    const localRegistry=parseArchiveList(localStorage.getItem("argenpadel-tournament-registry"));
-    const ids=buildArchiveLookupIds(localRegistry,Array.isArray(listData?.data?.tournaments)?listData.data.tournaments:[],localArchives);
-    if(ids.length){
-      const {data:archiveRows}=await supabase.from("app_shared_state").select("state_key,data").in("state_key",ids.map((id:string)=>"pilot_tournament_archive_"+id));
-      supabaseRows.push(...(archiveRows||[]));
-    }
-   }catch{}}
+    const organizationSlug=new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase()||undefined;
+    const {data:archiveResponse,error:archiveError}=await supabase.functions.invoke("public-read-models",{
+     body:{kind:"archives",organizationSlug},
+    });
+    if(archiveError)throw archiveError;
+    const archiveRows=(archiveResponse?.data||[]) as Array<{
+     id:string|number;name:string;finalized_at?:string;config?:PlayerHistoryArchive["config"];
+     champion?:PlayerHistoryArchive["champion"];fixture?:PlayerHistoryArchive["fixture"];results?:PlayerHistoryArchive["results"];
+    }>;
+    supabaseRows.push(...archiveRows.map((row)=>({
+      state_key:"pilot_tournament_archive_"+String(row.id),
+      data:{id:row.id,name:row.name,finalizedAt:row.finalized_at,phase:"FINALIZADO",config:row.config,champion:row.champion,fixture:row.fixture,results:row.results}
+    })));
+   }catch(error){console.error("No se pudo cargar el historial público del club",error);}}
    const uniqueArchives=mergePlayerHistoryArchives(localArchives,supabaseRows);
    const historical=buildPlayerHistory(memberPlayerId,uniqueArchives);
 

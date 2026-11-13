@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { buildPadelIQState } from "../../../lib/padeliq-engine";
 import { buildTournamentRanking } from "../../../lib/tournament-ranking";
-import { resolveActiveTournamentId, tournamentLocalKey, tournamentSharedKey } from "../../../lib/tournament-state";
+import { resolveActiveTournamentId, tournamentLocalKey } from "../../../lib/tournament-state";
 
 const fallback = {
   "1": { name: "Pareja 1", category: "6ta · Masculino", members: ["Jugador 1", "Jugador 2"] },
@@ -29,13 +29,22 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     let cancelled = false;
     (async () => {
       try {
-        const activeTournamentId = await resolveActiveTournamentId();
+        let activeTournamentId = "";
         let state:TournamentState|null = null;
+        const requestedTournamentId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("tournamentId")?.trim() || "" : "";
         if (supabase) {
-          const { data } = await supabase.from("app_shared_state").select("data").eq("state_key",tournamentSharedKey("pilot_tournament_state",activeTournamentId)).maybeSingle();
-          state = data?.data || null;
-        }
-        if (!state) {
+          activeTournamentId = requestedTournamentId;
+          if (activeTournamentId) {
+            const organizationSlug = new URLSearchParams(window.location.search).get("organizationSlug")?.trim().toLowerCase() || undefined;
+            const { data, error } = await supabase.functions.invoke("public-read-models", {
+              body: { kind: "tournament", tournamentId: activeTournamentId, organizationSlug },
+            });
+            if (error) throw error;
+            const row = data?.state;
+            if (row) state = { tournamentId: row.tournament_id, phase: row.phase, tournament: row.tournament, fixture: row.fixture, results: row.results, schedule: row.schedule, knockout: row.knockout } as TournamentState;
+          }
+        } else {
+          activeTournamentId = requestedTournamentId || await resolveActiveTournamentId();
           const raw = localStorage.getItem(tournamentLocalKey("argenpadel-piloto-tournament-state",activeTournamentId));
           state = raw ? JSON.parse(raw) : null;
         }
@@ -99,7 +108,7 @@ export default function ParejaProfile({ params }: { params: { id: string } }) {
     </section>
 
     <section style={{maxWidth:1120,margin:"18px auto",display:"grid",gridTemplateColumns:"1fr 1fr",gap:18}}>
-      <div className="panel" style={{margin:0}}><div className="eyebrow">MIEMBROS</div><h2>Los dos jugadores</h2>{pair.members.map((member:string,i:number)=><Link href={`/jugadores/${params.id}-${i}`} key={member} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 0",borderTop:"1px solid #edf0ee",textDecoration:"none",color:"inherit"}}><span style={{width:42,height:42,borderRadius:"50%",background:"#12314a",color:"#e8f5ff",display:"grid",placeItems:"center",fontWeight:900}}>{member.split(" ").map(x=>x[0]).join("")}</span><strong style={{flex:1}}>{member}</strong><ChevronRight size={16}/></Link>)}</div>
+      <div className="panel" style={{margin:0}}><div className="eyebrow">MIEMBROS</div><h2>Los dos jugadores</h2>{pair.members.map((member:string,i:number)=><Link href={`/jugadores/${params.id}-${i}${typeof window !== "undefined" ? window.location.search : ""}`} key={member} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 0",borderTop:"1px solid #edf0ee",textDecoration:"none",color:"inherit"}}><span style={{width:42,height:42,borderRadius:"50%",background:"#12314a",color:"#e8f5ff",display:"grid",placeItems:"center",fontWeight:900}}>{member.split(" ").map(x=>x[0]).join("")}</span><strong style={{flex:1}}>{member}</strong><ChevronRight size={16}/></Link>)}</div>
       <div className="panel" style={{margin:0}}><div className="eyebrow">FORMA RECIENTE</div><h2>Últimos 5 partidos</h2><div style={{display:"flex",gap:8,margin:"18px 0"}}>{stats.form.map((v,i)=><span key={i} style={{width:42,height:42,borderRadius:"50%",display:"grid",placeItems:"center",fontWeight:900,background:v==="V"?"#14533b":"#6a2b32",color:"#ffffff"}}>{v}</span>)}</div><p className="muted">La racha acompaña al ranking y ayuda a entender el momento actual de la dupla.</p></div>
     </section>
 

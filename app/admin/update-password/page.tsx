@@ -2,7 +2,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../../../lib/supabase";
-import { hasAdminRole } from "../../../lib/admin-auth.mjs";
 
 export default function AdminUpdatePassword() {
   const [checking, setChecking] = useState(true);
@@ -17,19 +16,19 @@ export default function AdminUpdatePassword() {
     let mounted = true;
     const client = supabase;
     if (!client) { setError("La autenticación todavía no está configurada."); setChecking(false); return; }
-    client.auth.getSession().then(({ data, error: sessionError }) => {
+    client.auth.getUser().then(({ data, error: userError }) => {
       if (!mounted) return;
-      const user = data.session?.user;
-      if (sessionError || !user) {
-        setError("El enlace de recuperación venció o no es válido. Solicitá uno nuevo desde el acceso de administración.");
-      } else if (!hasAdminRole(user)) {
-        setError("Este usuario no tiene permisos para cambiar la contraseña de administración.");
-        void client.auth.signOut({ scope: "local" });
-      } else setAuthorized(true);
+      if (userError || !data.user) {
+        setError("El enlace de invitación o recuperación venció, ya fue utilizado o no creó una sesión. Volvé a solicitarlo cuando la configuración esté lista.");
+      } else {
+        // A valid invite proves control of this mailbox. Setting that user's
+        // own password does not grant an admin role or authorize admin routes.
+        setAuthorized(true);
+      }
       setChecking(false);
     }).catch(() => {
       if (!mounted) return;
-      setError("No pudimos verificar el enlace. Solicitá uno nuevo desde el acceso de administración.");
+      setError("No pudimos verificar el enlace. Solicitá uno nuevo cuando la configuración esté lista.");
       setChecking(false);
     });
     return () => { mounted = false; };
@@ -53,7 +52,7 @@ export default function AdminUpdatePassword() {
   return (
     <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
       <section style={{ width: "100%", maxWidth: 420, display: "grid", gap: 16 }}>
-        <div><strong>ARGENPADEL</strong><h1>Restablecer contraseña</h1><p>Elegí una contraseña nueva para tu acceso de administración.</p></div>
+        <div><strong>ARGENPADEL</strong><h1>Crear contraseña</h1><p>Elegí una contraseña para tu cuenta. Esto no activa permisos de administración; esos permisos se asignan por separado y de forma segura.</p></div>
         {checking && <p role="status">Verificando enlace…</p>}
         {!checking && error && <p role="alert">{error}</p>}
         {!checking && authorized && !completed && (
@@ -64,7 +63,7 @@ export default function AdminUpdatePassword() {
             <button type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar contraseña"}</button>
           </form>
         )}
-        {completed && <div><p role="status">La contraseña se actualizó correctamente. Volvé a ingresar con tu nueva contraseña.</p><Link href="/admin/login">Ir al acceso de administración</Link></div>}
+        {completed && <div><p role="status">La contraseña se actualizó correctamente. Ya podés ingresar; si tu cuenta todavía no tiene permisos administrativos, el acceso privado seguirá bloqueado hasta que se complete la asignación segura del rol.</p><Link href="/admin/login">Ir al acceso de administración</Link></div>}
         {!checking && !authorized && <Link href="/admin/login">Volver al acceso de administración</Link>}
       </section>
     </main>
