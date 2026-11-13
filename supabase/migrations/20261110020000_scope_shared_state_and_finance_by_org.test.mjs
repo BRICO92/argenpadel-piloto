@@ -91,3 +91,8 @@ test("gallery photos are tenant-owned and are only readable through the trusted 
   assert.match(sql, /GRANT SELECT ON public\.gallery_photos TO service_role/i);
   assert.match(sql, /gallery_photos_organization_active_created_idx[\s\S]*organization_id, created_at DESC/i);
 });
+
+
+test("unused payment-method lookup index is removed because the UI filters the bounded result in memory", () => {
+  assert.match(sql, /DROP INDEX IF EXISTS public\\.financial_transactions_payment_method_idx/i);
+});
