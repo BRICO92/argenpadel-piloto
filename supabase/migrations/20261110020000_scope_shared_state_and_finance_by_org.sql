@@ -168,3 +168,8 @@ DROP POLICY IF EXISTS tournaments_org_manage_read ON public.tournaments;
 CREATE POLICY tournaments_org_manage_read
   ON public.tournaments FOR SELECT TO authenticated
   USING ((SELECT private.can_manage_org(organization_id)));
+
+-- Payment method is currently consumed only after the bounded transaction read;
+-- the application does not filter/order database queries by this column.
+-- Avoid maintaining a write-amplifying single-column index without a query path.
+DROP INDEX IF EXISTS public.financial_transactions_payment_method_idx;
