@@ -6,6 +6,7 @@ const migration = await readFile(
   "supabase/migrations/20261110005000_revoke_anonymous_shared_state_select.sql",
   "utf8",
 );
+const sql = migration.replace(/--.*$/gm, "");
 
 test("revokes raw shared-state SELECT from anon and PUBLIC", () => {
   assert.match(
