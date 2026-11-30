@@ -55,22 +55,6 @@ jobs:
       - name: Probar circuitos principales en navegador
         run: npm run test:e2e
 
-      - name: Publicar estado verificable sobre el SHA integrado
-        if: success()
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const targetSha = context.sha;
-
-            await github.rest.repos.createCommitStatus({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              sha: targetSha,
-              state: "success",
-              context: "Main Integrity Check",
-              description: "Unit, auditoría estática, build y E2E validados sobre el SHA integrado.",
-            });
-
   live-supabase-audit:
     name: Verificar permisos reales de Supabase
     needs: validate-main
@@ -107,3 +91,40 @@ jobs:
       - name: Auditar RLS, grants y políticas de tablas públicas
         run: npm run audit:supabase-rls
 
+  publish-main-integrity:
+    name: Publicar resultado final de Main Integrity
+    needs:
+      - validate-main
+      - live-supabase-audit
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publicar estado final del SHA integrado
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          VALIDATE_RESULT: ${{ needs.validate-main.result }}
+          LIVE_AUDIT_RESULT: ${{ needs.live-supabase-audit.result }}
+        with:
+          script: |
+            const targetSha = context.sha;
+            const validateResult = process.env.VALIDATE_RESULT;
+            const liveAuditResult = process.env.LIVE_AUDIT_RESULT;
+            const passed =
+              validateResult === "success" &&
+              liveAuditResult === "success";
+
+            const details = `validación=${validateResult}; auditoría_supabase=${liveAuditResult}`;
+
+            await github.rest.repos.createCommitStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              sha: targetSha,
+              state: passed ? "success" : "failure",
+              context: "Main Integrity Check",
+              description: passed
+                ? "Validación completa y auditoría live de Supabase aprobadas."
+                : `Main Integrity bloqueado: ${details}.`,
+            });
+
+            core.info(`Main Integrity para ${targetSha}: ${passed ? "success" : "failure"} (${details})`);
